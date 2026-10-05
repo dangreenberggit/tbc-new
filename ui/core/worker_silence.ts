@@ -9,15 +9,14 @@
  *
  * Each arm sets one timer. A timer that fires more than FREEZE_MS after its due time is read
  * as a frozen page or a sleeping machine, not as a silent worker, and re-arms a full limit
- * (ticket 553). Chrome freezes a page's dedicated workers with the page, so their silence
- * then says nothing. A hidden tab delays a single timer by only about 1 s, because only timer
- * chains are throttled to once a minute
- * (https://developer.chrome.com/blog/timer-throttling-in-chrome-88), so a dead worker in a
- * hidden tab is still failed at about its limit. Two costs: a worker that died before a
- * freeze or sleep is failed up to one limit after it ends; and a freeze or sleep that ends
- * 0-5 s after the due time still fails a healthy worker (at the Upgrades tab's limits, a
- * freeze of about 29-35 s in the main loop or 108-125 s in a warm-up), unless the worker's
- * queued message runs before the overdue timer, an order Chrome does not document
+ * (ticket 553). Chrome freezes a page's dedicated workers with the page (Chromium
+ * `core/workers/dedicated_worker.cc:662-674`, read for ticket 553), so their silence then says
+ * nothing. A hidden tab only delays a timer a little (see FREEZE_MS), so a dead worker in a
+ * hidden tab is still failed at about its limit. Two costs. A worker that died before a freeze
+ * or sleep is failed up to one limit after it ends. And a healthy worker is failed by a freeze
+ * or sleep that ends with less of the limit left than the worker needs for its next message, or
+ * that ends at most FREEZE_MS after the due time; in the second case the worker survives only
+ * if its queued message runs before the overdue timer, an order Chrome does not document
  * (hypothesis, untested).
  */
 
@@ -36,8 +35,9 @@ export type SilenceLimits = {
 	presimMs?: number;
 };
 
-// A hidden tab delays a single timer by about 1 s; a freeze or sleep delays it by its whole
-// length. 5 s sits between the two.
+// A hidden tab delays a single timer by only about 1 s, because Chrome throttles only timer
+// chains to once a minute (https://developer.chrome.com/blog/timer-throttling-in-chrome-88); a
+// freeze or sleep delays it by its whole length. 5 s sits between the two.
 const FREEZE_MS = 5_000;
 
 export type SilenceHooks = {
@@ -64,6 +64,8 @@ export class SilenceMonitor {
 	private regime: SilenceRegime = 'start';
 	private handle: unknown;
 	private armed = false;
+	/** When the current timer's limit started: the last message, or the request or late fire that armed it. */
+	private basisAt = 0;
 	private disposed = false;
 
 	constructor(
@@ -85,10 +87,24 @@ export class SilenceMonitor {
 		this.arm();
 	}
 
+	/**
+	 * A regime change is not a sign of life, so it keeps the time the timer was armed and applies
+	 * the new limit from there (ticket 556). A second sim posted to a worker that answers nothing
+	 * is therefore failed at the worker's last message plus the presim limit, not at the post plus
+	 * the presim limit: up to `presimMs - runMs` later than the earlier request's run deadline,
+	 * which ticket 556 accepts by decision. A worker that answers the second request's id re-arms
+	 * a full limit on that message, as on every message.
+	 *
+	 * When a change that is not a message shortens the limit below the time already passed
+	 * (presim to run when a request ends), the timer fires at 0 ms: the late-fire check fails the
+	 * worker at once if it is at most FREEZE_MS past the due time, else reads it as a freeze and
+	 * arms a fresh full limit. That needs a request to end with no message and no expiry, which
+	 * has not been seen (hypothesis, untested).
+	 */
 	setRegime(regime: SilenceRegime) {
 		if (regime === this.regime) return;
 		this.regime = regime;
-		this.arm();
+		this.arm(this.armed ? this.basisAt : Date.now());
 	}
 
 	dispose() {
@@ -107,25 +123,30 @@ export class SilenceMonitor {
 		}
 	}
 
-	private arm() {
+	// Wall clock, not performance.now(): it keeps counting through system sleep (hypothesis,
+	// untested in Chrome), and vitest's fake performance.now() ignores setSystemTime (measured on
+	// vitest 3.2.7: `performance.now()` unchanged after `vi.setSystemTime`; its bundled
+	// fake-timers 14.0.0 subtracts the system-time adjustment in `hrtime`).
+	private arm(basisAt = Date.now()) {
 		if (this.disposed) return;
 		this.stop();
 		const regime = this.regime;
 		const limitMs = this.limitMs();
-		// Wall clock, not performance.now(): it keeps counting through system sleep (hypothesis,
-		// untested in Chrome), and vitest's fake performance.now() ignores setSystemTime.
-		const armedAt = Date.now();
+		this.basisAt = basisAt;
 		this.armed = true;
-		this.handle = this.timers.set(() => {
-			this.armed = false;
-			this.handle = undefined;
-			if (this.disposed || !this.hooks.hasWaiters()) return;
-			if (Date.now() - armedAt - limitMs > FREEZE_MS) {
-				this.arm();
-				return;
-			}
-			this.hooks.onExpire(regime, limitMs);
-		}, limitMs);
+		this.handle = this.timers.set(
+			() => {
+				this.armed = false;
+				this.handle = undefined;
+				if (this.disposed || !this.hooks.hasWaiters()) return;
+				if (Date.now() - basisAt - limitMs > FREEZE_MS) {
+					this.arm();
+					return;
+				}
+				this.hooks.onExpire(regime, limitMs);
+			},
+			Math.max(0, basisAt + limitMs - Date.now()),
+		);
 	}
 
 	private stop() {

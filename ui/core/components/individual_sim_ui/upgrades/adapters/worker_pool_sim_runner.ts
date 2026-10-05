@@ -51,28 +51,53 @@ export const DEFAULT_WORKER_COUNT = 4;
 
 /**
  * How long a tab worker may send nothing while a request waits on it before
- * the request fails and the worker restarts (tickets 545, 553). Measured in the
- * browser build (tbc-gear-prio `.scratch/stage-gate/545-worker-silence-check/measurement.md`
- * and `.scratch/stage-gate/553-554-silence-followups/probe.md`):
- * - start-up: ten times the longest silence from creation to `ready` (1.8 s),
- *   plus 120 s for the wasm download, which localhost cannot measure;
- * - presim: ten times the longest warm-up pass at the default boss health, from
- *   a sim's post to its first `PresimRunning: false`;
+ * the request fails and the worker restarts (tickets 545, 553, 556, 557). Measured in the
+ * browser build (tbc-gear-prio `.scratch/stage-gate/545-worker-silence-check/measurement.md`,
+ * `.scratch/stage-gate/553-554-silence-followups/probe.md` and
+ * `.scratch/stage-gate/555-557-silence-followups/557-page-sims.md`):
+ * - start-up: ten times 1.777 s plus 120 s = 137.8 s, rounded up to the next 10 s
+ *   (measurement.md:13); 1.777 s is the longest silence from creation to `ready`, and the
+ *   120 s is for the wasm download, which localhost cannot measure;
+ * - presim: ten times the longest warm-up pass at the default boss health (enhancement
+ *   shaman, 21.43 s, 557-page-sims.md), rounded up to the next 10 s: 214.3 → 220 s; 120 s
+ *   until ticket 557, from feral's 11.7 s. A warm-up pass runs from a sim's post to its
+ *   first `PresimRunning: false`;
  * - run: the 30 s floor, not ten times a measurement; the longest main-loop
  *   silence measured is listed below.
- * The factor of ten is a margin, not derived from a measurement. Warm-up time
- * does not follow fight length: shadow priest's 3,822 s fight warmed up in
- * 4.5 s and feral's 2,691 s fight in 11.7 s (probe.md, measurement.md). A spec not listed
- * below may warm up for longer than feral, and a slower machine stretches
- * every number (both hypotheses, untested).
+ * The factor of ten is a margin, not derived from a measurement. The 545 plan's claim C17
+ * reads "Margin: 10× covers a 1,000-DPS spec (2.5×) and a machine 4× slower" (hypothesis,
+ * untested). Its 2.5× rests on "the presim scales with fight length" (545 plan.md:33), and
+ * the measured warm-ups contradict that: enhancement shaman's 3,039 s fight warmed up in
+ * 21.4 s and shadow priest's 3,822 s fight in 4.5 s (557-page-sims.md, probe.md). 220 s is
+ * 10.3× the longest measured warm-up (220 / 21.43). A spec not listed below may warm up for
+ * longer, and a slower machine stretches every number (both hypotheses, untested).
+ *
+ * The warm-up is a fixed 100-iteration run (`sim/core/presim.go:35`), run only when the fight
+ * ends at a health value (`presim.go:66`), and one round for DPS specs because the only
+ * presimmer is the tank healing model (`sim/core/health.go:272`). So the 220 s limit fails a
+ * spec whose single iteration at default boss health takes more than 2.2 s (slowest
+ * measured: 214 ms, enhancement shaman).
+ *
+ * Silence is per worker: a second sim posted to a worker is judged from that worker's last
+ * message, and the worker's answer to the second request's id counts as a message
+ * (ticket 556).
+ *
+ * At these limits a freeze that ends about 29-35 s into a main-loop silence, or about
+ * 199-225 s into a warm-up silence, fails a healthy worker (see the `worker_silence.ts`
+ * header).
  *
  * Longest silences measured, per spec (warm-up at the default boss health;
  * main loop):
- * - feral cat: warm-up 11.7 s, main loop 1.1 s (ticket 545)
+ * - feral cat: warm-up 11.7 s, main loop 1.0 s (ticket 545; 1.020 s per ticket 553 — the
+ *   1.144 s in measurement.md:53 was a warm-up silence under the regime rule)
  * - warlock: warm-up 1.8 s, main loop 0.2 s (ticket 553)
  * - shadow priest: warm-up 4.5 s, main loop 0.5 s (ticket 553)
+ * - hunter (beast mastery, pet): warm-up 15.1 s, main loop 1.2 s (ticket 557)
+ * - enhancement shaman (totems): warm-up 21.4 s, main loop 1.3 s (ticket 557)
+ * - rogue (combat, dual wield): warm-up 15.7 s, main loop 1.5 s (ticket 557)
+ * The ticket 557 lines are from 557-page-sims.md: dev machine, four page workers at once.
  */
-export const WORKER_SILENCE_LIMITS = { startMs: 140_000, runMs: 30_000, presimMs: 120_000 } as const;
+export const WORKER_SILENCE_LIMITS = { startMs: 140_000, runMs: 30_000, presimMs: 220_000 } as const;
 
 /**
  * E-W5 measured **183.8 MB** peak RSS for one `wowsimcli` process running
