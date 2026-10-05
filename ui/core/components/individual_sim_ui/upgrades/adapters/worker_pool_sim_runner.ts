@@ -54,7 +54,8 @@ export const DEFAULT_WORKER_COUNT = 4;
  * the request fails and the worker restarts (tickets 545, 553, 556, 557). Measured in the
  * browser build (tbc-gear-prio `.scratch/stage-gate/545-worker-silence-check/measurement.md`,
  * `.scratch/stage-gate/553-554-silence-followups/probe.md` and
- * `.scratch/stage-gate/555-557-silence-followups/557-page-sims.md`):
+ * `.scratch/stage-gate/555-557-silence-followups/557-page-sims.md`) and in the desktop build
+ * (`.scratch/stage-gate/555-557-silence-followups/557-desktop.md`):
  * - start-up: ten times 1.777 s plus 120 s = 137.8 s, rounded up to the next 10 s
  *   (measurement.md:13); 1.777 s is the longest silence from creation to `ready`, and the
  *   120 s is for the wasm download, which localhost cannot measure;
@@ -62,8 +63,10 @@ export const DEFAULT_WORKER_COUNT = 4;
  *   shaman, 21.43 s, 557-page-sims.md), rounded up to the next 10 s: 214.3 → 220 s; 120 s
  *   until ticket 557, from feral's 11.7 s. A warm-up pass runs from a sim's post to its
  *   first `PresimRunning: false`;
- * - run: the 30 s floor, not ten times a measurement; the longest main-loop
- *   silence measured is listed below.
+ * - run: ten times the longest main-loop silence measured, floor 30 s, cap 90 s
+ *   (measurement.md:14): feral cat on the desktop build, 4.483 s (557-desktop.md), gives
+ *   44.83 s; the 30 s floor until ticket 557. All four tab workers were silent in the same
+ *   window of that run; the cause is unknown (557-desktop.md).
  * The factor of ten is a margin, not derived from a measurement. The 545 plan's claim C17
  * reads "Margin: 10× covers a 1,000-DPS spec (2.5×) and a machine 4× slower" (hypothesis,
  * untested). Its 2.5× rests on "the presim scales with fight length" (545 plan.md:33), and
@@ -82,7 +85,7 @@ export const DEFAULT_WORKER_COUNT = 4;
  * message, and the worker's answer to the second request's id counts as a message
  * (ticket 556).
  *
- * At these limits a freeze that ends about 29-35 s into a main-loop silence, or about
+ * At these limits a freeze that ends about 40-50 s into a main-loop silence, or about
  * 199-225 s into a warm-up silence, fails a healthy worker (see the `worker_silence.ts`
  * header).
  *
@@ -95,9 +98,14 @@ export const DEFAULT_WORKER_COUNT = 4;
  * - hunter (beast mastery, pet): warm-up 15.1 s, main loop 1.2 s (ticket 557)
  * - enhancement shaman (totems): warm-up 21.4 s, main loop 1.3 s (ticket 557)
  * - rogue (combat, dual wield): warm-up 15.7 s, main loop 1.5 s (ticket 557)
- * The ticket 557 lines are from 557-page-sims.md: dev machine, four page workers at once.
+ * - feral cat, desktop build (HTTP worker, `:3333`): start-up 0.7 s, warm-up regime 4.3 s,
+ *   main loop 4.5 s (ticket 557, 557-desktop.md); the desktop worker leaves the warm-up
+ *   regime at its first poll, so its warm-up is judged against the run limit
+ * The hunter, enhancement shaman and rogue lines are from 557-page-sims.md: dev machine, four
+ * page workers at once. The desktop line is from 557-desktop.md: dev machine, one Upgrades-tab
+ * run with four tab workers, on a fight that ends at 441,198 health.
  */
-export const WORKER_SILENCE_LIMITS = { startMs: 140_000, runMs: 30_000, presimMs: 220_000 } as const;
+export const WORKER_SILENCE_LIMITS = { startMs: 140_000, runMs: 44_830, presimMs: 220_000 } as const;
 
 /**
  * E-W5 measured **183.8 MB** peak RSS for one `wowsimcli` process running
