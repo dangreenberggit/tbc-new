@@ -18,7 +18,6 @@ import { gemsForPhase } from './gems';
 import { type BaselineHitBudget, makeRequestsPerLayout, readBaselineHitBudget } from './hit-budget';
 import { equipmentFromLoggedGear } from './logged-gear';
 import type { GemRecolor } from './meta-repair';
-import { plausibilityWarnings } from './plausibility';
 import { type CandidateResults, runCandidates } from './rank-candidates';
 import { applyReplicatedDeltas, type ReplicatedRow, replicateTopItems, type SimCounts } from './rank-replication';
 import {
@@ -35,10 +34,7 @@ import {
 import { type Deps, type PartialRanking, type Progress, type RankedItem, RankError, type Ranking, type RankInput, type ResolvedFight } from './rank-types';
 import { candidateSkipNote, metaPreferenceNotes, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
 import type { SimObservation } from './seams/sim-runner';
-import type { Job } from './seams/store';
 import { emptySetPhase, runSetPhase, type SetPhaseOutcome } from './set-phase';
-import { setCounts } from './set-value';
-import { countsAsBreakFrom } from './set-worn-ladder';
 import { asInternal, rankingCacheKey, simOrFailure, stopGuardedDeps, StopRefusedSim } from './sim-calls';
 import type { SimItemSpec } from './slots';
 export {
@@ -68,7 +64,6 @@ export {
 type RunSetup = {
 	resolved: ResolvedFight;
 	contentHash: string;
-	job: Job;
 	/** The gem context before the baseline's stats read adds the hit budget. */
 	gems: GemContext;
 	metaAdjusted: boolean;
@@ -158,29 +153,12 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 		request,
 	};
 
-	const job = await asInternal(() => deps.store.job.create({ contentHash, input }));
-	await asInternal(() => deps.store.job.update(job.id, { status: 'running' }));
-
-	try {
-		return await runRanking(ctx, { resolved, contentHash, job, gems, metaAdjusted, metaRecolors, pool });
-	} catch (err) {
-		try {
-			await deps.store.job.update(job.id, {
-				status: 'error',
-				errorKind: err instanceof RankError ? err.kind : 'internal',
-				errorDetail: err instanceof Error ? err.message : String(err),
-			});
-		} catch {
-			// A failed status write must not replace the error being rethrown.
-		}
-		throw err;
-	}
+	return runRanking(ctx, { resolved, contentHash, gems, metaAdjusted, metaRecolors, pool });
 }
 
 /**
- * The run once its job row exists: baseline, hit budget, candidates, set
- * phase, replication, ranks, and the saved ranking. `rankUpgrades` marks the
- * job failed when this throws.
+ * The run past the ranking-cache miss: baseline, hit budget, candidates, set
+ * phase, replication, ranks, and the saved ranking.
  */
 async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | PartialRanking> {
 	const { deps, onProgress, simVersion, runOpts, request } = ctx;
@@ -228,7 +206,7 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	}
 	if (signal?.aborted) aborted = true;
 	if (aborted) {
-		dropSetFigures(deps, ranked, setPhase);
+		dropSetFigures(ranked, setPhase);
 	} else {
 		applyReplicatedDeltas(replicated, observation.dps, ctx.cutoff);
 	}
@@ -259,9 +237,8 @@ function bySimmedThenDelta(a: RankedItem, b: RankedItem): number {
  * sim returns. Worn-set values cut short would charge losses at counts
  * never measured, so no partial set figure is kept.
  */
-function dropSetFigures(deps: Deps, ranked: RankedItem[], setPhase: SetPhaseOutcome): void {
+function dropSetFigures(ranked: RankedItem[], setPhase: SetPhaseOutcome): void {
 	setPhase.setBonusResult = emptySetPhase();
-	setPhase.countsAsBreak = deps.measureSetBonuses ? countsAsBreakFrom(setPhase.setBonusResult.wornSetLadder) : undefined;
 	setPhase.bonusGearResult = undefined;
 	setPhase.setBonusNotes.length = 0;
 	setPhase.setCheckNotes.length = 0;
@@ -302,27 +279,13 @@ function assembleRanking(
 	candidates: CandidateResults,
 	setPhase: SetPhaseOutcome,
 ): Omit<Ranking, 'complete'> {
-	const { input, cutoff, race, iterations, seeds, equipment } = ctx;
+	const { input, cutoff, race, iterations, seeds } = ctx;
 	const { resolved, contentHash, metaAdjusted, metaRecolors } = setup;
 	const { blockedOffHand, blockedOneHand } = setup.pool;
 	const { gems, hitCapNotes } = baselineHitBudget;
 	const { ranked, candidateSkips } = candidates;
-	const { setBonusResult, countsAsBreak, bonusGearResult, setBonusNotes, setCheckNotes } = setPhase;
+	const { setBonusResult, bonusGearResult, setBonusNotes, setCheckNotes } = setPhase;
 	const setBonuses = setBonusResult.bonuses;
-
-	const warnings = plausibilityWarnings({
-		baselineDps: observation.dps,
-		setBonuses,
-		rows: ranked.map(i => ({
-			itemId: i.itemId,
-			name: i.name,
-			slot: i.slot,
-			deltaDps: i.deltaDps,
-			...(i.owned === true ? { owned: true } : {}),
-		})),
-		wornSetCounts: setCounts(equipment),
-		...(countsAsBreak ? { countsAsBreak } : {}),
-	});
 
 	return {
 		contentHash,
@@ -358,37 +321,23 @@ function assembleRanking(
 		...(bonusGearResult ? { bonusGearSims: bonusGearResult.bonusGearSims } : {}),
 		...(bonusGearResult ? { setBonusOffSims: bonusGearResult.bonusOffSims } : {}),
 		...(setBonusResult.setScreen ? { setScreen: setBonusResult.setScreen } : {}),
-		...(warnings.length > 0 ? { plausibilityWarnings: warnings } : {}),
 	};
 }
 
 /**
- * Writes the finished run to its job row, and a complete ranking to the
- * ranking cache too, then returns it.
+ * Writes a complete ranking to the ranking cache, then returns it. A partial
+ * ranking is returned without a write.
  */
 async function saveRanking(deps: Deps, setup: RunSetup, rankingBase: Omit<Ranking, 'complete'>, aborted: boolean): Promise<Ranking | PartialRanking> {
-	const { contentHash, job } = setup;
 	if (aborted) {
 		// No ranking-cache row for a partial run; this branch is the only
 		// thing that enforces it (see `Ranking.complete`). Per-sim rows already
 		// landed via `cacheSimResult`, so a re-run still resumes cheaply.
 		const partial: PartialRanking = { ...rankingBase, complete: false };
-		await asInternal(() =>
-			deps.store.job.update(job.id, {
-				status: 'done',
-				result: partial,
-			}),
-		);
 		return partial;
 	}
 
 	const ranking: Ranking = { ...rankingBase, complete: true };
-	await asInternal(() => deps.store.put(rankingCacheKey(contentHash), ranking));
-	await asInternal(() =>
-		deps.store.job.update(job.id, {
-			status: 'done',
-			result: ranking,
-		}),
-	);
+	await asInternal(() => deps.store.put(rankingCacheKey(setup.contentHash), ranking));
 	return ranking;
 }

@@ -9,7 +9,6 @@ import type { Cutoff } from './cutoff';
 import type { Assumptions, RunNote } from './disclosure';
 import type { GemEntry } from './gems';
 import type { PartnerRule } from './partner-choice';
-import type { PlausibilityWarning } from './plausibility';
 import type { ItemSource, PoolEntry, SimSlotName } from './pool';
 import type { FightSummary, GearSource } from './seams/gear-source';
 import type { RaidSimRequest, SimRunner } from './seams/sim-runner';
@@ -95,9 +94,12 @@ export type Progress =
 	 * total is an upper bound: it counts replicas for up to `PAIRED_REPLICATE_TOP_N`
 	 * rows before the run knows how many rows clear the cutoff. The first
 	 * `simming` after `ranking` repeats `done` with the exact total, and the run
-	 * ends on `done === total`.
+	 * ends on `done === total`. The candidates' events also carry
+	 * `candidateSims`, the sims the candidates run: one per legal slot, less each
+	 * slot the store answered or whose hit read or repair failed. After a Stop the
+	 * slots left unrun stay in it; the tab hides the time left from a Stop on.
 	 */
-	| { stage: 'simming'; done: number; total: number }
+	| { stage: 'simming'; done: number; total: number; candidateSims?: number }
 	/**
 	 * One candidate's row finished, fired as each sim finishes so a caller can
 	 * fill rows before the "ranking" stage. No `stage` field, because it is
@@ -450,7 +452,6 @@ export type Ranking = {
 	 * screen's own result.
 	 */
 	setScreen?: SetScreen;
-	plausibilityWarnings?: PlausibilityWarning[];
 	/**
 	 * `true` unless Stop cut this run short. The literal type keeps a
 	 * `PartialRanking` out of `applyView`, but not out of the ranking cache

@@ -16,22 +16,6 @@ export const TAB_REPLICATE_SEED_COUNT = DEFAULT_SEED_COUNT;
 
 export type RunActivity = 'preparing' | 'candidates' | 'set-bonuses' | 'replication' | 'ranking';
 
-export type EstimatorConfig = { kind: 'linear' } | { kind: 'phased'; replicationSimCost: number; setBonusStageCandidates: number };
-
-/**
- * Once the set phase and replication ran their sims at the runner's
- * concurrency, `setBonusStageCandidates` and `replicationSimCost` were refitted
- * on the web build's feral run, the slow one; the same run on desktop measured
- * 20.1 and 0.505, so desktop's time left reads about 25 s high there.
- * The estimate has no term for later candidates slowing: on the web feral runs
- * of 2026-11-22 and 2026-11-23 and the desktop one of 2026-11-23, candidates
- * took the same time early and late, and the term fitted in October made the
- * figure read 54-60% high at half the run (ticket 894).
- */
-export const RUN_PROGRESS_ESTIMATOR: EstimatorConfig = { kind: 'phased', replicationSimCost: 0.75, setBonusStageCandidates: 45.34 };
-export const RUN_PROGRESS_SHOW_FROM_FRACTION = 0.35;
-export const RUN_PROGRESS_MIN_CANDIDATES_DONE = 10;
-
 /**
  * Solved from `totalSims` in `rank-candidates.ts`:
  * `total = 1 + candidates + (seedCount - 1) * (1 + min(topN, candidates))`.
@@ -72,6 +56,18 @@ export type RunTimeline = {
 	readonly topN: number;
 	/** The exact total from the first `simming` event after `ranking`; undefined before it. */
 	readonly finalTotal?: number;
+	/** The share of each counted sim under way that is done, summed; 0 when none is. */
+	readonly inFlight?: number;
+	/** The sims the candidates run, from the engine's latest candidates event; undefined before it. */
+	readonly candidateSims?: number;
+	/** The candidates' sims that ended, each once; 0 when none has. */
+	readonly candidateSimsEnded?: number;
+	/**
+	 * When the stage under way sent its first progress report: a sim's iterations or a
+	 * counted step. Undefined before the candidates' first report, and from `ranking`
+	 * until the re-sims' first one.
+	 */
+	readonly stageStartedAt?: number;
 };
 
 /**
@@ -98,66 +94,49 @@ export function expectedFinalDone(run: RunTimeline): number {
 }
 
 /**
- * The time left, in ms; undefined until the run has said enough. `linear` scales
- * the time per sim so far. `phased` assumes candidates go on at the pace so
- * far; the set-bonus stage takes `setBonusStageCandidates` candidates' time;
- * replication sims run at the runner's concurrency, as candidates do, each
- * taking `replicationSimCost` candidates' time. The set-bonus
- * stage itself sends no count, so it gets no time left, as wowsims' Bulk sim
- * shows none in a stage without one (`features/bulk/model/progress.ts`,
- * `candidateGearProgress`): a figure held from the last candidate would stand
- * still for the whole stage.
+ * The time left of the stage under way, in ms, by wowsims' Bulk rule: the time
+ * since the stage started per step done, times the steps left in it
+ * (`features/bulk/model/progress.ts:34`, `:51`, `:67`), with the clock restarted
+ * at each stage's first progress report (`features/bulk/model/core_sim.ts:48-51`),
+ * so the time spent sending the stage's sims out is not priced. The candidates'
+ * steps are their sims, as in Bulk's sim stage (`progress.ts:60-66`). Later stages
+ * are not priced, so near a stage's end the figure is close to 0 while the stage
+ * name says what runs next; undefined until a step of the stage is done or under way.
  */
-export function estimateRemainingMs(config: EstimatorConfig, run: RunTimeline): number | undefined {
-	const first = run.sims[0];
+export function estimateRemainingMs(run: RunTimeline): number | undefined {
+	const stage = stageUnderWay(run);
+	if (!stage || run.stageStartedAt === undefined) return undefined;
+	const elapsed = run.now - run.stageStartedAt;
+	// At the first report no time has passed: Bulk's figure reads 0 there, which would say the stage is done.
+	if (elapsed <= 0) return undefined;
+	// The sims under way count by their iterations done, as the Bulk sim counts its own
+	// (`features/bulk/model/progress.ts:60-65`), so the figure moves between landings.
+	const done = stage.done + (run.inFlight ?? 0);
+	if (done <= 0) return undefined;
+	return Math.max(0, (elapsed / done) * (stage.size - done));
+}
+
+/**
+ * The stage that counts sims and is under way, in the steps it is priced by: the
+ * candidates' sims from the first `simming` event, which carries their number, or
+ * the re-sims from `ranking`, once the engine has restated the total.
+ */
+function stageUnderWay(run: RunTimeline): { size: number; done: number } | undefined {
 	const last = run.sims[run.sims.length - 1];
-	if (!first || !last) return undefined;
-	const t1 = first.t;
-	const total = run.total;
-	const atRanking = run.rankingAt !== undefined;
-	const done = last.done;
-
-	const linear = (): number | undefined => (done > 1 ? ((run.now - t1) / (done - 1)) * (total - done) : undefined);
-
-	let estimate: number | undefined;
-	if (config.kind === 'linear') {
-		estimate = linear();
-	} else {
-		const k = config.replicationSimCost;
-		const doneAtLastCandidate = run.doneAtLastCandidate;
-		const finalDone = expectedFinalDone(run);
-		const lastCandidateEvent = doneAtLastCandidate === null ? undefined : run.sims.find(s => !s.afterRanking && s.done === doneAtLastCandidate);
-		if (!atRanking) {
-			if (doneAtLastCandidate === null) {
-				estimate = linear();
-			} else if (done < doneAtLastCandidate) {
-				const left = finalDone - doneAtLastCandidate;
-				const n = done - 1;
-				const c = doneAtLastCandidate - 1;
-				if (n >= 1) {
-					const msPerCandidate = (run.now - t1) / n;
-					estimate = msPerCandidate * (c - n + config.setBonusStageCandidates + k * left);
-				}
-			}
-		} else {
-			const beforeRanking = run.sims.filter(s => !s.afterRanking);
-			const lastBefore = beforeRanking[beforeRanking.length - 1];
-			const b = lastBefore?.done;
-			let msPerCandidate: number | undefined;
-			if (lastCandidateEvent && doneAtLastCandidate !== null && doneAtLastCandidate > 1) {
-				msPerCandidate = (lastCandidateEvent.t - t1) / (doneAtLastCandidate - 1);
-			} else if (lastBefore && b !== undefined && b > 1) {
-				msPerCandidate = (lastBefore.t - t1) / (b - 1);
-			}
-			const m = b === undefined ? 0 : done - b;
-			if (m >= 2) {
-				estimate = ((run.now - run.rankingAt!) / m) * (finalDone - done);
-			} else if (msPerCandidate !== undefined) {
-				estimate = msPerCandidate * k * (finalDone - done);
-			}
-		}
+	if (!last) return undefined;
+	if (run.rankingAt === undefined) {
+		// At the last candidate the set-bonus stage begins, and it sends no count.
+		if (run.doneAtLastCandidate === null || last.done >= run.doneAtLastCandidate) return undefined;
+		// A ring, trinket or dual-wield weapon is one candidate of two sims run one after
+		// the other. Counted in candidates, its first sim's credit would drop out when it
+		// ends until the second one ends, which doubled the figure early in a run (ticket 900).
+		if (run.candidateSims === undefined) return undefined;
+		return { size: run.candidateSims, done: run.candidateSimsEnded ?? 0 };
 	}
-	return estimate === undefined ? undefined : Math.max(0, estimate);
+	const before = run.sims.filter(s => !s.afterRanking);
+	const lastBefore = before[before.length - 1];
+	if (run.finalTotal === undefined || !lastBefore) return undefined;
+	return { size: run.finalTotal - lastBefore.done, done: last.done - lastBefore.done };
 }
 
 export type RunProgressView = {
@@ -173,16 +152,14 @@ export type RunProgressView = {
 };
 
 type TrackerOptions = {
-	estimator: EstimatorConfig;
-	showFromFraction: number;
-	minCandidatesDone: number;
 	seedCount?: number;
 	topN?: number;
 };
 
 /**
- * The estimate is recomputed at `simming` and `ranking` events and at a row that
- * replication can re-sim, and held in between, as the Bulk tab's is.
+ * The estimate is recomputed at `simming` and `ranking` events and at each
+ * counted sim's iteration progress, as the Bulk tab's is at its sims' progress
+ * (`features/bulk/model/core_sim.ts:42-59`), and held in between.
  */
 export class RunProgressTracker {
 	private readonly options: Required<TrackerOptions>;
@@ -196,10 +173,16 @@ export class RunProgressTracker {
 	private concurrency = 1;
 	private replicableRowCount = 0;
 	private stopped = false;
-	private shown = false;
 	private estimate: number | undefined;
+	private readonly inFlight = new Map<string, number>();
+	/** Sims that ended: the runner may say so twice, and a sim ends once. */
+	private readonly endedSims = new Set<string>();
+	private candidateSims: number | undefined;
+	private candidateSimsEnded = 0;
+	/** `RunTimeline.stageStartedAt`: set by a stage's first report, cleared at `ranking`. */
+	private stageStartedAt: number | undefined;
 
-	constructor(options: TrackerOptions) {
+	constructor(options: TrackerOptions = {}) {
 		this.options = { seedCount: TAB_REPLICATE_SEED_COUNT, topN: PAIRED_REPLICATE_TOP_N, ...options };
 	}
 
@@ -226,10 +209,11 @@ export class RunProgressTracker {
 				this.activity = 'preparing';
 				return;
 			case 'simming':
-				this.observeSimming(p.done, p.total, nowMs);
+				this.observeSimming(p.done, p.total, p.candidateSims, nowMs);
 				break;
 			case 'ranking': {
 				this.rankingAt = nowMs;
+				this.stageStartedAt = undefined;
 				const done = this.lastDone();
 				const timeline = this.timeline(nowMs);
 				this.activity =
@@ -240,13 +224,35 @@ export class RunProgressTracker {
 		this.recompute(nowMs);
 	}
 
+	/**
+	 * One sim's iterations done, from the runner. Only the stages that count sims
+	 * count them. A candidate's sim that ends counts as one done, as Bulk's sim stage
+	 * counts a finished sim (`features/bulk/model/progress.ts:60-66`); a re-sim is a
+	 * step of its own, which the `simming` event after it counts. A sim that ends
+	 * leaves the count without a recompute, so the figure holds until the next report
+	 * or event; a recompute at a stage's last sim would read "0s" for a moment.
+	 */
+	observeIterations(simId: string, completed: number, total: number, nowMs: number): void {
+		if ((this.activity !== 'candidates' && this.activity !== 'replication') || total <= 0) return;
+		if (this.endedSims.has(simId)) return;
+		this.stageStartedAt ??= nowMs;
+		if (completed >= total) {
+			this.endedSims.add(simId);
+			this.inFlight.delete(simId);
+			if (this.activity === 'candidates') this.candidateSimsEnded += 1;
+			return;
+		}
+		this.inFlight.set(simId, completed / total);
+		this.recompute(nowMs);
+	}
+
 	view(): RunProgressView {
 		return {
 			activity: this.activity,
 			stage: this.stage,
 			...(this.total === undefined ? {} : { done: this.lastDone(), total: this.total }),
 			doneAtLastCandidate: this.doneAtLastCandidate,
-			...(this.shown && !this.stopped && this.estimate !== undefined ? { remainingMs: this.estimate } : {}),
+			...(!this.stopped && this.estimate !== undefined ? { remainingMs: this.estimate } : {}),
 			concurrency: this.concurrency,
 			replicableRowCount: this.replicableRowCount,
 		};
@@ -255,16 +261,18 @@ export class RunProgressTracker {
 	private observeRow(row: { readonly belowCutoff: boolean; readonly simmed?: false }): void {
 		if (this.rankingAt !== undefined || !isReplicable(row)) return;
 		this.replicableRowCount += 1;
-		const last = this.sims[this.sims.length - 1];
-		if (last) this.recompute(last.t);
 	}
 
-	private observeSimming(done: number, total: number, nowMs: number): void {
+	private observeSimming(done: number, total: number, candidateSims: number | undefined, nowMs: number): void {
+		const afterRanking = this.rankingAt !== undefined;
+		if (!afterRanking && candidateSims !== undefined) this.candidateSims = candidateSims;
+		// The first event names the candidates and the first after `ranking` restates the total: neither is a step.
+		const namesStage = this.total === undefined || (afterRanking && this.finalTotal === undefined);
+		if (!namesStage) this.stageStartedAt ??= nowMs;
 		if (this.total === undefined) {
 			this.doneAtLastCandidate = doneAtLastCandidateFor(total, this.options.seedCount, this.options.topN);
 		}
 		this.total = total;
-		const afterRanking = this.rankingAt !== undefined;
 		if (afterRanking && this.finalTotal === undefined) this.finalTotal = total;
 		this.sims.push({ t: nowMs, done, afterRanking });
 		if (afterRanking) {
@@ -293,6 +301,10 @@ export class RunProgressTracker {
 			seedCount: this.options.seedCount,
 			topN: this.options.topN,
 			...(this.finalTotal === undefined ? {} : { finalTotal: this.finalTotal }),
+			inFlight: [...this.inFlight.values()].reduce((sum, share) => sum + share, 0),
+			...(this.candidateSims === undefined ? {} : { candidateSims: this.candidateSims }),
+			candidateSimsEnded: this.candidateSimsEnded,
+			...(this.stageStartedAt === undefined ? {} : { stageStartedAt: this.stageStartedAt }),
 		};
 	}
 
@@ -300,9 +312,6 @@ export class RunProgressTracker {
 		const done = this.lastDone();
 		const timeline = this.timeline(nowMs);
 		if (done === undefined || timeline === undefined) return;
-		this.estimate = estimateRemainingMs(this.options.estimator, timeline);
-		if (!this.shown && done - 1 >= this.options.minCandidatesDone && done / timeline.total >= this.options.showFromFraction) {
-			this.shown = true;
-		}
+		this.estimate = estimateRemainingMs(timeline);
 	}
 }
