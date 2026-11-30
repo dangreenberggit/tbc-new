@@ -5,11 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
 import { type IterationListener, resetWorkerPoolForTests, type WorkerPoolSimRunner } from './adapters/worker_pool_sim_runner';
-import { poolFor } from './data/data';
-import hunterBmWeights from './data/hunter-fallback.ep-weights.json';
-import hunterSvWeights from './data/hunter-sv-p1.ep-weights.json';
-import warriorArmsWeights from './data/warrior-arms-p3.ep-weights.json';
-import warriorFuryWeights from './data/warrior-fallback.ep-weights.json';
 import type { Deps, PartialRanking, Progress, RankedItem, RankInput } from './engine/rank';
 import { MemoryStore } from './engine/seams/store';
 import { progressOf } from './progress_channel';
@@ -22,24 +17,6 @@ import { createRunContext, rankForPlayer, type RunContext, type RunDeps } from '
 vi.mock('./adapters/skeleton', () => ({ currentPageSkeleton: () => ({ raid: 'page' }) }));
 vi.mock('./adapters/sim_database', () => ({ simDatabaseResolverFor: () => undefined }));
 vi.mock('./adapters/player_gear_source', () => ({ PlayerGearSource: class {} }));
-
-// The pool is built from the page's item database, which a unit test does not load (`pool_source.test.ts` covers the
-// real one). Phase 1 stands in for a page with no candidates.
-const { STUB_POOL } = vi.hoisted(() => {
-	const raid = (itemId: number, ...zones: string[]) => ({
-		itemId,
-		name: `item ${itemId}`,
-		slot: 'head' as const,
-		phase: 3,
-		source: { kind: 'raid' as const, zone: zones[0]! },
-		sources: zones.map(zone => ({ kind: 'raid' as const, zone })),
-	});
-	return { STUB_POOL: [raid(1, 'Black Temple'), raid(2, 'Black Temple', 'Hyjal Summit'), raid(3, 'Hyjal Summit'), raid(4, 'Karazhan')] };
-});
-vi.mock('./data/data', async importOriginal => ({
-	...(await importOriginal<typeof import('./data/data')>()),
-	poolFor: (_host: unknown, _presets: unknown, phase: number) => (phase === 1 ? [] : STUB_POOL),
-}));
 
 type RankCall = { input: RankInput; deps: Deps; onProgress?: (p: Progress) => void };
 const rankCalls: RankCall[] = [];
@@ -101,32 +78,22 @@ beforeEach(() => {
 });
 
 describe('rankForPlayer', () => {
-	// Survival and Arms have no page of their own: the page's talents say which set the run takes. The talents
-	// strings are wowsims' presets (SVTalents, BMTalents in ui/specs/hunter/dps/presets.ts; ArmsTalents, FuryTalents,
-	// ArmsKebabTalents in ui/specs/warrior/dps/presets.ts), copied because ui/features may not import specs.
+	// Survival and Arms have no page of their own: the page's talents say which set the run takes, and the run
+	// resolves with it for the session's assumptions line. That the engine ranks with the same set is in
+	// `run_engine.test.ts`. The talents strings are wowsims' presets (SVTalents, BMTalents in
+	// ui/specs/hunter/dps/presets.ts; ArmsTalents, FuryTalents, ArmsKebabTalents in ui/specs/warrior/dps/presets.ts),
+	// copied because ui/features may not import specs.
 	it.each([
-		['a Survival hunter', Spec.SpecHunter, '502-0550201205-333200022003223005103', hunterSvWeights],
-		['a Beast Mastery hunter', Spec.SpecHunter, '522002005150122431051-0505201205', hunterBmWeights],
-		['an Arms warrior', Spec.SpecDpsWarrior, '32005011352010500221-0550000500521203', warriorArmsWeights],
-		['a Fury warrior', Spec.SpecDpsWarrior, '3400502130201-05050005505012050115', warriorFuryWeights],
+		['a Survival hunter', Spec.SpecHunter, '502-0550201205-333200022003223005103', 'hunter-sv'],
+		['a Beast Mastery hunter', Spec.SpecHunter, '522002005150122431051-0505201205', 'hunter'],
+		['an Arms warrior', Spec.SpecDpsWarrior, '32005011352010500221-0550000500521203', 'warrior-arms'],
+		['a Fury warrior', Spec.SpecDpsWarrior, '3400502130201-05050005505012050115', 'warrior'],
 		// Mortal Strike with two one-handers: most points are in Arms, so the talents say Arms, whatever the weapons.
-		['an Arms - Kebab warrior', Spec.SpecDpsWarrior, '34005021302010510321-0550000520501203', warriorArmsWeights],
-	])('ranks %s with that build’s own EP weights', async (_build, spec, talents, weightsFile) => {
-		await rankForPlayer(fakeHost(spec, 3, talents), SETTINGS, depsFor());
+		['an Arms - Kebab warrior', Spec.SpecDpsWarrior, '34005021302010510321-0550000520501203', 'warrior-arms'],
+	])('resolves %s with that build’s own EP-weights set', async (_build, spec, talents, preset) => {
+		const result = await rankForPlayer(fakeHost(spec, 3, talents), SETTINGS, depsFor());
 
-		const [{ deps }] = rankCalls as [RankCall];
-		// The same object as the bundled file's weights: SV and BM have equal numbers, so only identity tells them apart.
-		expect(deps.epWeights).toBe(weightsFile.weights);
-	});
-
-	// One decision: the set the engine's weights came from is the set the run resolves with, for the
-	// session's assumptions line.
-	it('resolves with the EP-weights preset it ranked with', async () => {
-		const result = await rankForPlayer(fakeHost(Spec.SpecHunter, 3, '502-0550201205-333200022003223005103'), SETTINGS, depsFor());
-
-		const [{ deps }] = rankCalls as [RankCall];
-		expect(deps.epWeights).toBe(hunterSvWeights.weights);
-		expect(result.epWeightsPreset).toBe('hunter-sv');
+		expect(result.epWeightsPreset).toBe(preset);
 	});
 
 	// A phase with no candidates: the run must still finish, so the tab can say why it has no rows.
@@ -223,33 +190,23 @@ describe('rankForPlayer', () => {
 		await rankForPlayer(fakeHost(), SETTINGS, depsFor({ getRunContext: runContext }));
 		await rankForPlayer(fakeHost(), SETTINGS, depsFor({ getRunContext: runContext }));
 
+		// `run_engine.test.ts` shows a run sims on the runner and store of the context it is given.
 		expect(build).toHaveBeenCalledTimes(1);
-		expect(rankCalls[0]!.deps.sim).toBe(rankCalls[1]!.deps.sim);
-		expect(rankCalls[0]!.deps.store).toBe(rankCalls[1]!.deps.store);
 	});
 
 	it('records that the worker pool measured the result', async () => {
 		expect(await rankForPlayer(fakeHost(), SETTINGS, depsFor())).toMatchObject({ runner: 'WorkerPoolSimRunner' });
 	});
 
-	it('leaves an excluded raid’s items out of the pool it ranks', async () => {
-		const dropsIn = (zone: string) => (e: { source: object; sources?: object[] }) => (e.sources ?? [e.source]).some(s => 'zone' in s && s.zone === zone);
-		const full = poolFor(fakeHost(), [], 3);
-		expect(full.some(dropsIn('Black Temple'))).toBe(true);
-
-		await rankForPlayer(fakeHost(), { ...SETTINGS, excludedSources: ['Black Temple'] }, depsFor());
-		const pool = rankCalls[0]!.deps.pool ?? [];
-		expect(pool.length).toBeLessThan(full.length);
-		// An item that also drops in a raid still ticked stays.
-		expect(pool.filter(dropsIn('Black Temple')).every(e => (e.sources ?? []).some(s => 'zone' in s && s.zone !== 'Black Temple'))).toBe(true);
-	});
-
-	it('refuses a spec it has no data for', async () => {
-		await expect(rankForPlayer(fakeHost(Spec.SpecProtectionWarrior), SETTINGS, depsFor())).rejects.toMatchObject({
+	it('refuses a spec it has no data for, before the engine reports any progress or row', async () => {
+		const host = fakeHost(Spec.SpecProtectionWarrior);
+		const landed: RankedItem[] = [];
+		await expect(rankForPlayer(host, SETTINGS, depsFor({ onLanded: row => landed.push(row) }))).rejects.toMatchObject({
 			name: 'RankError',
 			kind: 'not-implemented',
 		});
-		expect(rankCalls).toHaveLength(0);
+		expect(progressOf(host.player)).toBeNull();
+		expect(landed).toEqual([]);
 	});
 });
 

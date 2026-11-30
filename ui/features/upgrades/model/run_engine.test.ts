@@ -7,6 +7,7 @@
 
 import { Spec } from '@generated/proto/common';
 import { SimDatabase } from '@generated/proto/db';
+import { getTalentTreePoints } from '@sim/proto/utils';
 import type { IndividualSimHost } from '@sim/sim_host';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +37,10 @@ import type { RunSettings } from './run_state';
 // The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-type RequestPlayer = { database?: { items?: Array<{ id?: number }>; consumables?: Array<{ id?: number }> } };
+type RequestPlayer = {
+	database?: { items?: Array<{ id?: number }>; consumables?: Array<{ id?: number }> };
+	equipment?: { items?: Array<{ id?: number; gems?: number[] } | undefined> };
+};
 const firstPlayerOf = (req: RaidSimRequest) => (req as { raid: { parties: Array<{ players: RequestPlayer[] }> } }).raid.parties[0]!.players[0]!;
 
 // The page's request comes from a live sim page, which a unit test does not have. Its player database holds the
@@ -54,18 +58,24 @@ vi.mock('./adapters/skeleton', async () => {
 });
 
 // Thunderheart's Pauldrons, Chestguard and Leggings, and Justicar's four pieces, which this model makes worth −30 each with
-// bonuses worth nothing. Read when the run builds its pool, after the imports below have run.
-const piece = (itemId: number, slot: ItemSlot) => ({ itemId, name: `item ${itemId}`, slot, phase: 1, source: { kind: 'badge' as const, cost: 1 } });
+// bonuses worth nothing. Read when the run builds its pool, after the imports below have run. The raids are made up for
+// the Sources filter: the chest drops in two, so it outlives one being excluded.
+const piece = (itemId: number, slot: ItemSlot, ...zones: string[]) => {
+	const sources = zones.map(zone => ({ kind: 'raid' as const, zone }));
+	return { itemId, name: `item ${itemId}`, slot, phase: 1, source: sources[0]!, sources };
+};
 const POOL = [
-	piece(THUNDERHEART.shoulder, 'shoulder'),
-	piece(THUNDERHEART.chest, 'chest'),
-	piece(THUNDERHEART.legs, 'legs'),
-	piece(JUSTICAR.chest, 'chest'),
-	piece(JUSTICAR.shoulder, 'shoulder'),
-	piece(JUSTICAR.hands, 'hands'),
-	piece(JUSTICAR.legs, 'legs'),
+	piece(THUNDERHEART.shoulder, 'shoulder', 'Black Temple'),
+	piece(THUNDERHEART.chest, 'chest', 'Black Temple', 'Hyjal Summit'),
+	piece(THUNDERHEART.legs, 'legs', 'Hyjal Summit'),
+	piece(JUSTICAR.chest, 'chest', 'Karazhan'),
+	piece(JUSTICAR.shoulder, 'shoulder', 'Karazhan'),
+	piece(JUSTICAR.hands, 'hands', 'Karazhan'),
+	piece(JUSTICAR.legs, 'legs', 'Karazhan'),
 ];
 const THUNDERHEART_IDS: ReadonlySet<number> = new Set(Object.values(THUNDERHEART));
+const SMOOTH_DAWNSTONE = 24048;
+const BOLD_LIVING_RUBY = 24027;
 // As the real pool does, the Thunderheart pieces carry the BiS list of the phase the pool is built for: the
 // engine phase-filters entries again, so the BiS list is what shows which phase the pool was built at.
 vi.mock('./data/data', async importOriginal => ({
@@ -92,6 +102,15 @@ const feralPage = (phase = 5) => {
 			itemSwapSettings: { getGear: () => ({ toDatabase: () => SimDatabase.create() }) },
 		},
 		individualConfig: { presets: { gear: [] } },
+	} as unknown as IndividualSimHost<Spec>;
+};
+
+/** The same page as a warrior with these talents, which pick the page's EP weights. */
+const warriorPage = (talents: string) => {
+	const page = feralPage() as unknown as { player: object };
+	return {
+		...page,
+		player: { ...page.player, getSpec: () => Spec.SpecDpsWarrior, getTalentTreePoints: () => getTalentTreePoints(talents) },
 	} as unknown as IndividualSimHost<Spec>;
 };
 
@@ -141,6 +160,12 @@ const rank = (settings: RunSettings, { page = feralPage(), runner = modelRunner(
 
 const rankedIds = (result: { items: ReadonlyArray<{ itemId: number }> }) => new Set(result.items.map(row => row.itemId));
 
+/** Each distinct set of gems the sims sent in this item's sockets. */
+const gemsSentIn = (requests: readonly RaidSimRequest[], itemId: number) =>
+	new Set(
+		requests.flatMap(req => (firstPlayerOf(req).equipment?.items ?? []).filter(item => item?.id === itemId).map(item => JSON.stringify(item?.gems ?? []))),
+	);
+
 describe('rankForPlayer over the engine', () => {
 	it('sims at its iterations on the runner and store it was given, measures the worn and reachable set bonuses, and runs the set screen', async () => {
 		const { runner, opts } = modelRunner();
@@ -181,6 +206,28 @@ describe('rankForPlayer over the engine', () => {
 		const result = await rank({ iterations: 500, candidateCap: 10, prune: true, selectedGearSetItemIds: selected });
 
 		expect(rankedIds(result)).toEqual(new Set(selected));
+	});
+
+	it('with a raid excluded, ranks none of the pool items that drop only there', async () => {
+		const result = await rank({ iterations: 500, candidateCap: 10, excludedSources: ['Black Temple'] });
+
+		expect(rankedIds(result)).toEqual(new Set(POOL.map(e => e.itemId).filter(id => id !== THUNDERHEART.shoulder)));
+	});
+
+	// The talents strings are wowsims' ArmsTalents and FuryTalents (ui/specs/warrior/dps/presets.ts), copied because
+	// ui/features may not import specs. Socket filling prices hit and expertise at 0 (`gemFillWeights`). The Arms set
+	// (data/warrior-arms-p3.ep-weights.json) prices crit at 1.05 and strength at 1, so Smooth Dawnstone's 8 crit (8.4)
+	// beats Bold Living Ruby's 8 strength (8); the Fury set (data/warrior-fallback.ep-weights.json) prices crit at 0.92,
+	// so the Ruby (8) beats the Dawnstone (7.36).
+	it.each([
+		['Arms', '32005011352010500221-0550000500521203', 'warrior-arms', SMOOTH_DAWNSTONE],
+		['Fury', '3400502130201-05050005505012050115', 'warrior', BOLD_LIVING_RUBY],
+	])('fills candidates’ sockets by the EP weights of the set it reports, for %s talents', async (_build, talents, preset, gem) => {
+		const { runner, requests } = modelRunner();
+		const result = await rank({ iterations: 500, candidateCap: 10 }, { page: warriorPage(talents), runner });
+
+		expect(result.epWeightsPreset).toBe(preset);
+		expect(gemsSentIn(requests, THUNDERHEART.legs)).toEqual(new Set([JSON.stringify([gem])]));
 	});
 
 	it('ranks no more pool items than the candidate cap', async () => {
