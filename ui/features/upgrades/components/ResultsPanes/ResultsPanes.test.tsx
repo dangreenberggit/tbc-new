@@ -4,6 +4,7 @@ import type { IndividualSimHost } from '@sim/sim_host';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { RankedItem } from '../../model/engine/rank';
 import { applyView } from '../../model/engine/view';
 import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model/results_view';
 import { fakeTabHost } from '../../testing/fake_tab_host';
@@ -46,6 +47,12 @@ const activePane = (container: HTMLElement) => {
 	const panes = [...container.querySelectorAll<HTMLElement>('[data-testid="tab-pane"]')].filter(pane => !pane.hidden && !pane.hasAttribute('inert'));
 	expect(panes).toHaveLength(1);
 	return panes[0]!;
+};
+const exportedIds = (container: HTMLElement) => {
+	const payload: { items: Array<{ id: number }> } = JSON.parse(
+		container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
+	);
+	return payload.items.map(item => item.id);
 };
 const namesIn = (pane: HTMLElement) =>
 	within(pane)
@@ -121,12 +128,6 @@ describe('ResultsPanes', () => {
 
 	it('exports the Upgrades list in the order the shared sort shows it, whichever pane is open', () => {
 		const { container } = render(panes(VIEW));
-		const exportedIds = () => {
-			const payload: { items: Array<{ id: number }> } = JSON.parse(
-				container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
-			);
-			return payload.items.map(item => item.id);
-		};
 		const shownIds = () =>
 			within(activePane(container))
 				.getAllByTestId('upgrades-result-row')
@@ -138,8 +139,19 @@ describe('ResultsPanes', () => {
 		clickTab(container, 'Head');
 		clickTab(container, 'Upgrades');
 		// Lightbringer Greaves (30993) exports its tier token, 31098; every other shortlisted row exports its own id.
-		expect(exportedIds()).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
-		expect(exportedIds()).toContain(31098);
+		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
+		expect(exportedIds(container)).toContain(31098);
+	});
+
+	// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff; a BiS list keeps it in the main table, but the export is the shortlist.
+	it('leaves a BiS-list row below the cutoff out of the export', () => {
+		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
+		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
+		const shownIds = within(activePane(container))
+			.getAllByTestId('upgrades-result-row')
+			.map(row => Number(row.dataset.itemId));
+		expect(shownIds).toContain(32373);
+		expect(exportedIds(container)).not.toContain(32373);
 	});
 
 	it('closes a below-cutoff group that a new result took away, as before its state moved here', () => {

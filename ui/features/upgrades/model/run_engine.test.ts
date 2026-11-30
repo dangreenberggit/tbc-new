@@ -6,6 +6,7 @@
  */
 
 import { Spec } from '@generated/proto/common';
+import { SimDatabase } from '@generated/proto/db';
 import type { IndividualSimHost } from '@sim/sim_host';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -30,12 +31,27 @@ import type { RaidSimRequest, SimRunner, SimRunOpts } from './engine/seams/sim-r
 import { MemoryStore } from './engine/seams/store';
 import { SIM_ORDER, type SimOrderName } from './engine/slots';
 import { rankForPlayer } from './run';
+import type { RunSettings } from './run_state';
 
 // The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
-// The page's request and its per-request item database come from a live sim page, which a unit test does not have.
-vi.mock('./adapters/skeleton', async () => ({ currentPageSkeleton: (await import('../testing/set_bonus_scenario')).feralSkeleton }));
-vi.mock('./adapters/sim_database', () => ({ simDatabaseResolverFor: () => undefined }));
+
+type RequestPlayer = { database?: { items?: Array<{ id?: number }>; consumables?: Array<{ id?: number }> } };
+const firstPlayerOf = (req: RaidSimRequest) => (req as { raid: { parties: Array<{ players: RequestPlayer[] }> } }).raid.parties[0]!.players[0]!;
+
+// The page's request comes from a live sim page, which a unit test does not have. Its player database holds the
+// page's consumable rows, which every sim needs beside its own item rows (`adapters/sim_database.ts`).
+const PAGE_CONSUMABLE_ID = 22831;
+vi.mock('./adapters/skeleton', async () => {
+	const { feralSkeleton } = await import('../testing/set_bonus_scenario');
+	return {
+		currentPageSkeleton: () => {
+			const skeleton = feralSkeleton();
+			firstPlayerOf(skeleton).database = { consumables: [{ id: PAGE_CONSUMABLE_ID }] };
+			return skeleton;
+		},
+	};
+});
 
 // Thunderheart's Pauldrons, Chestguard and Leggings, and Justicar's four pieces, which this model makes worth −30 each with
 // bonuses worth nothing. Read when the run builds its pool, after the imports below have run.
@@ -49,9 +65,13 @@ const POOL = [
 	piece(JUSTICAR.hands, 'hands'),
 	piece(JUSTICAR.legs, 'legs'),
 ];
+const THUNDERHEART_IDS: ReadonlySet<number> = new Set(Object.values(THUNDERHEART));
+// As the real pool does, the Thunderheart pieces carry the BiS list of the phase the pool is built for: the
+// engine phase-filters entries again, so the BiS list is what shows which phase the pool was built at.
 vi.mock('./data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('./data/data')>()),
-	poolFor: () => POOL,
+	poolFor: (_host: unknown, _presets: unknown, phase: number) =>
+		POOL.map(e => (THUNDERHEART_IDS.has(e.itemId) ? { ...e, bisTags: ['BiS'], bisSets: [`P${phase} BiS`] } : e)),
 }));
 
 const ITEM_VALUE = withValues(Object.values(JUSTICAR).map(id => [id, -30] as const));
@@ -59,31 +79,41 @@ const SET_TABLE = { ...SET_BONUSES, 626: { b2: 0, b4: 0 } };
 const setIdOf = (id: number) => getItem(id)?.setId;
 
 /** A feral page wearing Thunderheart's Gauntlets and Malorne's shoulder and chest, so Malorne's 2pc (40 in the model) is on. */
-const feralPage = () => {
+const feralPage = (phase = 5) => {
 	const worn: Partial<Record<SimOrderName, number>> = { hands: THUNDERHEART.hands, shoulder: MALORNE.shoulder, chest: MALORNE.chest };
 	const equipped = SIM_ORDER.map(slot => (worn[slot] ? { id: worn[slot], gems: [] } : null));
 	return {
-		sim: { waitForInit: () => Promise.resolve(), getPhase: () => 5 },
+		sim: { waitForInit: () => Promise.resolve(), getPhase: () => phase },
 		player: {
 			getSpec: () => Spec.SpecFeralCatDruid,
 			getName: () => 'Tester',
 			getTalentTreePoints: () => [0, 45, 16],
 			getGear: () => ({ getEquippedItems: () => equipped }),
+			itemSwapSettings: { getGear: () => ({ toDatabase: () => SimDatabase.create() }) },
 		},
 		individualConfig: { presets: { gear: [] } },
 	} as unknown as IndividualSimHost<Spec>;
 };
 
-/** The worker runner's place: answers each sim with the model's DPS and each set-bonus read with the model's bonuses. */
-const modelRunner = () => {
+/**
+ * The worker runner's place: answers each sim with the model's DPS and each set-bonus read with the model's bonuses.
+ * Each sim waits a tick before it answers, so sims the engine starts together overlap, and `peakInFlight` counts them.
+ */
+const modelRunner = (concurrency = 2) => {
 	const opts: SimRunOpts[] = [];
+	const requests: RaidSimRequest[] = [];
+	const counts = { inFlight: 0, peakInFlight: 0 };
 	const runner: SimRunner & Pick<WorkerPoolSimRunner, 'concurrency' | 'onIterations'> = {
-		concurrency: 2,
+		concurrency,
 		onIterations: (_listener: IterationListener) => () => {},
 		version: () => Promise.resolve(SIM_VERSION),
 		computeStats: zeroHitStats,
 		run: async (req: RaidSimRequest, runOpts: SimRunOpts) => {
 			opts.push({ ...runOpts });
+			requests.push(req);
+			counts.peakInFlight = Math.max(counts.peakInFlight, ++counts.inFlight);
+			await new Promise(resolve => setTimeout(resolve, 0));
+			counts.inFlight--;
 			const dps = modelDps(equippedIds(req), setIdOf, ITEM_VALUE, SET_TABLE);
 			return {
 				dps,
@@ -95,7 +125,7 @@ const modelRunner = () => {
 		},
 		activeSetBonuses: async (req: RaidSimRequest) => modelSetBonusNames(equippedIds(req), setIdOf, SET_TABLE),
 	};
-	return { runner: runner as unknown as WorkerPoolSimRunner, opts };
+	return { runner: runner as unknown as WorkerPoolSimRunner, opts, requests, counts };
 };
 
 class CountingStore extends MemoryStore {
@@ -106,19 +136,16 @@ class CountingStore extends MemoryStore {
 	}
 }
 
+const rank = (settings: RunSettings, { page = feralPage(), runner = modelRunner().runner, store = new MemoryStore() } = {}) =>
+	rankForPlayer(page, settings, { signal: new AbortController().signal, onLanded: () => {}, getRunContext: () => ({ simRunner: runner, store }) });
+
+const rankedIds = (result: { items: ReadonlyArray<{ itemId: number }> }) => new Set(result.items.map(row => row.itemId));
+
 describe('rankForPlayer over the engine', () => {
 	it('sims at its iterations on the runner and store it was given, measures the worn and reachable set bonuses, and runs the set screen', async () => {
 		const { runner, opts } = modelRunner();
 		const store = new CountingStore();
-		const result = await rankForPlayer(
-			feralPage(),
-			{ iterations: 500, candidateCap: 10 },
-			{
-				signal: new AbortController().signal,
-				onLanded: () => {},
-				getRunContext: () => ({ simRunner: runner, store }),
-			},
-		);
+		const result = await rank({ iterations: 500, candidateCap: 10 }, { runner, store });
 
 		expect(result).toMatchObject({ complete: true, runner: 'WorkerPoolSimRunner' });
 		// Every sim but the set screen's own runs at the run's iterations.
@@ -138,5 +165,42 @@ describe('rankForPlayer over the engine', () => {
 			[676, true, 'top-k'],
 		]);
 		expect(bonusOf(result, 626, 2)).toBeUndefined();
+	});
+
+	it('ranks at the page’s phase, with the BiS lists of the pool built for that phase', async () => {
+		const result = await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(3) });
+
+		expect(result.assumptions.maxPhase).toBe(3);
+		const thunderheartRows = result.items.filter(row => THUNDERHEART_IDS.has(row.itemId));
+		expect(thunderheartRows).toHaveLength(3);
+		expect(thunderheartRows.map(row => row.bisSets)).toEqual([['P3 BiS'], ['P3 BiS'], ['P3 BiS']]);
+	});
+
+	it('with prune on, ranks only the pool items in the selected gear sets', async () => {
+		const selected = [THUNDERHEART.shoulder, THUNDERHEART.chest, THUNDERHEART.legs];
+		const result = await rank({ iterations: 500, candidateCap: 10, prune: true, selectedGearSetItemIds: selected });
+
+		expect(rankedIds(result)).toEqual(new Set(selected));
+	});
+
+	it('ranks no more pool items than the candidate cap', async () => {
+		const result = await rank({ iterations: 500, candidateCap: 3 });
+
+		expect(result.items).toHaveLength(3);
+	});
+
+	it('sends each sim with the page’s item database, running as many sims at once as the runner allows', async () => {
+		const { runner, requests, counts } = modelRunner(3);
+		await rank({ iterations: 500, candidateCap: 10 }, { runner });
+
+		expect(requests.length).toBeGreaterThan(0);
+		for (const req of requests) {
+			const database = firstPlayerOf(req).database;
+			// The page's consumable rows, and a row for each item the sim equips.
+			expect(database?.consumables?.map(row => row.id)).toEqual([PAGE_CONSUMABLE_ID]);
+			const rowIds = new Set(database?.items?.map(row => row.id));
+			expect(equippedIds(req).filter(id => id > 0 && !rowIds.has(id))).toEqual([]);
+		}
+		expect(counts.peakInFlight).toBe(3);
 	});
 });
