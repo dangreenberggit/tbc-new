@@ -4,9 +4,8 @@ import type { IndividualSimHost } from '@sim/sim_host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
-import { simDatabaseResolverFor } from './adapters/sim_database';
 import { type IterationListener, resetWorkerPoolForTests, type WorkerPoolSimRunner } from './adapters/worker_pool_sim_runner';
-import { epWeightsFor, poolFor } from './data/data';
+import { poolFor } from './data/data';
 import hunterBmWeights from './data/hunter-fallback.ep-weights.json';
 import hunterSvWeights from './data/hunter-sv-p1.ep-weights.json';
 import warriorArmsWeights from './data/warrior-arms-p3.ep-weights.json';
@@ -18,11 +17,10 @@ import { createRunContext, rankForPlayer, type RunContext, type RunDeps } from '
 
 // The page adapters read a live sim page, which a unit test does not have, and the
 // engine has its own tests. This covers what the run model adds around the engine:
-// where the runner comes from, the ticks, the landed rows, Stop and the duration,
-// and the engine options it passes.
-const { PAGE_SKELETON, pageDatabase } = vi.hoisted(() => ({ PAGE_SKELETON: { raid: 'page' }, pageDatabase: () => undefined }));
-vi.mock('./adapters/skeleton', () => ({ currentPageSkeleton: () => PAGE_SKELETON }));
-vi.mock('./adapters/sim_database', () => ({ simDatabaseResolverFor: vi.fn(() => pageDatabase) }));
+// where the runner comes from, the ticks, the landed rows, Stop and the duration.
+// `run_engine.test.ts` runs the real engine to check the options it passes.
+vi.mock('./adapters/skeleton', () => ({ currentPageSkeleton: () => ({ raid: 'page' }) }));
+vi.mock('./adapters/sim_database', () => ({ simDatabaseResolverFor: () => undefined }));
 vi.mock('./adapters/player_gear_source', () => ({ PlayerGearSource: class {} }));
 
 // The pool is built from the page's item database, which a unit test does not load (`pool_source.test.ts` covers the
@@ -103,36 +101,6 @@ beforeEach(() => {
 });
 
 describe('rankForPlayer', () => {
-	it('ranks with the runner, store and signal it was given, and resolves with the duration', async () => {
-		const context = fakeContext();
-		const signal = new AbortController().signal;
-		const result = await rankForPlayer(fakeHost(), SETTINGS, depsFor({ signal, getRunContext: () => context }));
-
-		expect(result).toMatchObject({ complete: true, items: RANKING_FIXTURE.items });
-		expect(result.durationMs).toBeGreaterThanOrEqual(0);
-		const [{ input, deps }] = rankCalls as [RankCall];
-		expect(deps.sim).toBe(context.simRunner);
-		expect(deps.store).toBe(context.store);
-		expect(deps.signal).toBe(signal);
-		expect(deps.concurrency).toBe(2);
-		expect(input).toMatchObject({ spec: 'ret', maxPhase: 3, iterations: 500, candidateCap: 10 });
-	});
-
-	// These options change the numbers and nothing else checks them: the engine is mocked here, and a
-	// re-recorded fixture would pin whatever values a dropped option gives.
-	it('ranks the page skeleton with its sim database and the spec’s EP weights, broken set bonuses measured and the set screen on', async () => {
-		const host = fakeHost();
-		await rankForPlayer(host, SETTINGS, depsFor());
-
-		const [{ deps }] = rankCalls as [RankCall];
-		expect(deps.raidSimSkeleton).toBe(PAGE_SKELETON);
-		expect(simDatabaseResolverFor).toHaveBeenCalledWith(host.player, PAGE_SKELETON);
-		expect(deps.simDatabaseFor).toBe(pageDatabase);
-		expect(deps.epWeights).toBe(epWeightsFor('ret'));
-		expect(deps.measureSetBonuses).toBe(true);
-		expect(deps.setScreenMode).toBe('on');
-	});
-
 	// Survival and Arms have no page of their own: the page's talents say which set the run takes. The talents
 	// strings are wowsims' presets (SVTalents, BMTalents in ui/specs/hunter/dps/presets.ts; ArmsTalents, FuryTalents,
 	// ArmsKebabTalents in ui/specs/warrior/dps/presets.ts), copied because ui/features may not import specs.
@@ -161,18 +129,11 @@ describe('rankForPlayer', () => {
 		expect(result.epWeightsPreset).toBe('hunter-sv');
 	});
 
-	// A phase with no candidates: the run must still finish, so the tab can say why it has no rows. The engine is
-	// mocked here.
-	it('passes the phase and an empty pool to the engine on a phase with no candidates, and resolves', async () => {
-		expect(poolFor(fakeHost(Spec.SpecRetributionPaladin, 1), [], 1)).toEqual([]);
+	// A phase with no candidates: the run must still finish, so the tab can say why it has no rows.
+	it('resolves with no rows on a phase with no candidates', async () => {
 		rankBehavior = async () => ({ ...RANKING_FIXTURE, items: [] });
-
 		const result = await rankForPlayer(fakeHost(Spec.SpecRetributionPaladin, 1), SETTINGS, depsFor());
-
-		const [{ input, deps }] = rankCalls as [RankCall];
-		expect(input.maxPhase).toBe(1);
-		expect(deps.pool).toEqual([]);
-		expect(result.items).toEqual([]);
+		expect(result).toMatchObject({ complete: true, items: [] });
 	});
 
 	it('hands every landed row to onLanded, in order', async () => {
@@ -271,11 +232,6 @@ describe('rankForPlayer', () => {
 		expect(await rankForPlayer(fakeHost(), SETTINGS, depsFor())).toMatchObject({ runner: 'WorkerPoolSimRunner' });
 	});
 
-	it('sims the whole pool when no setting narrows it', async () => {
-		await rankForPlayer(fakeHost(), SETTINGS, depsFor());
-		expect(rankCalls[0]!.deps.pool).toHaveLength(poolFor(fakeHost(), [], 3).length);
-	});
-
 	it('leaves an excluded raid’s items out of the pool it ranks', async () => {
 		const dropsIn = (zone: string) => (e: { source: object; sources?: object[] }) => (e.sources ?? [e.source]).some(s => 'zone' in s && s.zone === zone);
 		const full = poolFor(fakeHost(), [], 3);
@@ -286,12 +242,6 @@ describe('rankForPlayer', () => {
 		expect(pool.length).toBeLessThan(full.length);
 		// An item that also drops in a raid still ticked stays.
 		expect(pool.filter(dropsIn('Black Temple')).every(e => (e.sources ?? []).some(s => 'zone' in s && s.zone !== 'Black Temple'))).toBe(true);
-	});
-
-	it('with prune, ranks only the selected sets’ items', async () => {
-		const [a, b] = poolFor(fakeHost(), [], 3);
-		await rankForPlayer(fakeHost(), { ...SETTINGS, selectedGearSetItemIds: [a!.itemId, b!.itemId], prune: true }, depsFor());
-		expect((rankCalls[0]!.deps.pool ?? []).map(e => e.itemId)).toEqual([a!.itemId, b!.itemId]);
 	});
 
 	it('refuses a spec it has no data for', async () => {

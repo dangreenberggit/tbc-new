@@ -174,6 +174,8 @@ describe('useUpgradesSettings', () => {
 		expectAgreement();
 	});
 
+	// A new selection array on every settings change re-rendered all 467 rows of ret-p3-p2: 300 ms per prune toggle in
+	// dev, 1.5 s with the below-cutoff group open (fork 6379f9c44).
 	it('keeps the selected sets’ identity while only other settings change, so the row badges do not render again', () => {
 		const { view } = mount();
 		const before = view.result.current.selectedGearSets;

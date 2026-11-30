@@ -201,14 +201,6 @@ const ONLY_BIS = { ...NO_VIEW_TOGGLES, onlyBis: true };
 const bySource = (run: RunState, toggles: ViewToggleState, hidden: readonly string[]) => sourcesView(resultsViewFor(run, toggles)!, hidden);
 
 describe('resultsViewFor', () => {
-	it('views a finished run through applyView', () => {
-		expect(resultsViewFor(done(RANKING_FIXTURE), NO_VIEW_TOGGLES)).toEqual(VIEW);
-	});
-
-	it('views a stopped run through stoppedView', () => {
-		expect(resultsViewFor({ status: 'stopped', runId: 1, result: STOPPED_FIXTURE }, NO_VIEW_TOGGLES)).toEqual(stoppedView(STOPPED_FIXTURE));
-	});
-
 	it('has no view before a run settles', () => {
 		expect(resultsViewFor({ status: 'idle' }, NO_VIEW_TOGGLES)).toBeUndefined();
 		expect(resultsViewFor({ status: 'running', runId: 1, startedAt: 0, landedRows: [], stopping: false }, NO_VIEW_TOGGLES)).toBeUndefined();

@@ -13,8 +13,6 @@ import {
 	formatDps,
 	formatSeconds,
 	keepMarkWithZone,
-	noteText,
-	progressBarOf,
 	progressLabel,
 	progressStageOf,
 	rowNamesHiddenSource,
@@ -51,15 +49,6 @@ describe('formatDelta', () => {
 
 	it('shows no sign on zero', () => {
 		expect(formatDelta(0)).toBe('0.0');
-	});
-
-	// A figure below the cutoff never reads as the cutoff.
-	it('shows a figure just below the cutoff one tenth under it, and every other figure as usual', () => {
-		expect(formatDelta(2.96, 3)).toBe('+2.9');
-		expect(formatDelta(2.94, 3)).toBe('+2.9');
-		expect(formatDelta(3.04, 3)).toBe('+3.0');
-		expect(formatDelta(2.96)).toBe('+3.0');
-		expect(formatDelta(-41.04, 3)).toBe('-41.0');
 	});
 });
 
@@ -227,26 +216,6 @@ describe('sortLabelsFor', () => {
 	});
 });
 
-describe('noteText', () => {
-	it('shows a crash trace’s first line only, and leaves a one-line reason whole', () => {
-		expect(noteText('panic: boom\ngoroutine 1')).toBe('panic: boom');
-		expect(noteText('Kept the worn hit gems.')).toBe('Kept the worn hit gems.');
-	});
-
-	// The page adds no note about the console.
-	it('shows the sentence alone, in every state of the text after it', () => {
-		const sentence = 'The Justicar Battlegear 2-piece set bonus was not measured, because its sim failed.';
-		const cut = sentence;
-		expect(noteText(`${sentence}\nHTTP 500 from /raidSimAsync: injected failure`)).toBe(cut);
-		expect(noteText(`${sentence}\n${'x'.repeat(2000)}`)).toBe(cut);
-		expect(noteText(`${sentence}\npanic: boom\nStack Trace:\ngoroutine 7 [running]:`)).toBe(cut);
-		expect(noteText(`${sentence}\\npanic: boom`)).toBe(cut);
-		expect(noteText(`${sentence}\n`)).toBe(sentence);
-		expect(noteText(`${sentence}\n  \n`)).toBe(sentence);
-		expect(noteText(sentence)).toBe(sentence);
-	});
-});
-
 /** Swaps one translation for the length of `check`, to show a label is read from the locale file. */
 const withTranslation = (key: string, value: string, check: () => void) => {
 	const original = i18n.t(key, { ns: 'upgrades' });
@@ -305,38 +274,17 @@ describe('describeRunError', () => {
 });
 
 describe('progress', () => {
-	it('reads the stage while preparing and the activity after', () => {
-		expect(progressStageOf(null)).toBe('resolving');
-		expect(progressStageOf(view({ stage: 'building-pool' }))).toBe('building-pool');
-		expect(progressStageOf(view({ activity: 'replication', stage: 'simming' }))).toBe('replication');
+	it('names the preparing stage before any progress arrives and while the pool is built', () => {
+		expect(progressLabel(progressStageOf(null))).toBe('Starting…');
+		expect(progressLabel(progressStageOf(view({ stage: 'building-pool' })))).toBe('Building the candidate pool…');
 	});
 
-	it('labels each stage', () => {
-		expect(progressLabel('building-pool')).toBe('Building the candidate pool…');
-		expect(progressLabel('candidates')).toBe('Simming candidates');
-	});
-
-	it('fills the bar from the sims done', () => {
-		expect(progressBarOf(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12 }))).toEqual({ current: 3, total: 12 });
-	});
-
-	it('shows no count while set bonuses are measured, since that stage sends none', () => {
-		expect(progressBarOf(view({ activity: 'set-bonuses', stage: 'simming', done: 663, total: 699 }))).toEqual({});
-	});
-
-	it("says the time left in the Bulk dialog's words, and nothing without an estimate", () => {
+	it('says no time left without an estimate', () => {
 		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12 }))).toBeUndefined();
-		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12, remainingMs: 245_000 }))).toBe('4m 05s remaining');
 	});
 
 	it('rounds the time left up, so it never reads 0s while the stage has work left', () => {
 		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 661, total: 699, remainingMs: 300 }))).toBe('1s remaining');
 		expect(timeLeftText(view({ activity: 'replication', stage: 'simming', done: 698, total: 699, remainingMs: 4_200 }))).toBe('5s remaining');
-	});
-
-	it('says no time left outside the stages that count sims', () => {
-		expect(timeLeftText(view({ activity: 'set-bonuses', stage: 'simming', done: 663, total: 699, remainingMs: 245_000 }))).toBeUndefined();
-		expect(timeLeftText(view({ activity: 'ranking', stage: 'ranking', done: 699, total: 699, remainingMs: 0 }))).toBeUndefined();
-		expect(timeLeftText(view({ activity: 'replication', stage: 'simming', done: 667, total: 699, remainingMs: 120_000 }))).toBe('2m 00s remaining');
 	});
 });

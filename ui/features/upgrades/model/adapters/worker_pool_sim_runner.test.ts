@@ -15,8 +15,7 @@ vi.mock('@sim/workers/worker_pool', async importOriginal => ({
 	},
 }));
 
-const { DEFAULT_WORKER_COUNT, memoryCapFromDeviceMemory, resetWorkerPoolForTests, workerCountFor, WorkerPoolSimRunner } =
-	await import('./worker_pool_sim_runner');
+const { DEFAULT_WORKER_COUNT, resetWorkerPoolForTests, workerCountFor, WorkerPoolSimRunner } = await import('./worker_pool_sim_runner');
 type RunnerEnv = import('./worker_pool_sim_runner').RunnerEnv;
 
 const env = (stored: string | null, overrides: Partial<RunnerEnv> = {}): RunnerEnv => ({
@@ -52,8 +51,8 @@ describe('workerCountFor', () => {
 		expect(workerCountFor(env('6', { hardwareConcurrency: 3 }))).toBe(3);
 		expect(workerCountFor(env('6', { hardwareConcurrency: 1 }))).toBe(2);
 		expect(workerCountFor(env('6', { deviceMemoryGiB: 1 }))).toBe(2);
-		// A browser with no memory figure gets the default as its memory cap.
-		expect(workerCountFor(env('6', { deviceMemoryGiB: undefined }))).toBe(memoryCapFromDeviceMemory(undefined));
+		// A browser with no memory figure gets the default of four as its memory cap.
+		expect(workerCountFor(env('6', { deviceMemoryGiB: undefined }))).toBe(4);
 	});
 });
 

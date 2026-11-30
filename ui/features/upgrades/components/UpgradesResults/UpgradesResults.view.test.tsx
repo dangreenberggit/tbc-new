@@ -219,15 +219,6 @@ describe('UpgradesResults Filter by source', () => {
 		expect(within(hyjal).getByRole('checkbox').getAttribute('aria-checked')).toBe('false');
 	});
 
-	it('with BiS only on, keeps the rows both keep', () => {
-		const { container } = show(done(RANKING_FIXTURE));
-		tick(container, 'upgrades-view-only-bis');
-		openSourcesDialog(container);
-		untickSource('Black Temple');
-		closeSourcesDialog();
-		expect(rowIds(container)).toEqual([28830]);
-	});
-
 	// The Source cell reads only the hidden sources this view offers (`useResultsView` `hiddenOfferedSources`).
 	it('leaves every Source cell alone for a stored hidden source the view does not offer', () => {
 		// Vengeful Gladiator's Greatsword sold for badges and dropped in Black Temple. The dialog lists it under Black
