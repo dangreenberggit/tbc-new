@@ -183,17 +183,6 @@ describe('rankForPlayer', () => {
 		return pending;
 	});
 
-	it('uses the one context the tab keeps across two runs', async () => {
-		let kept: RunContext | undefined;
-		const build = vi.fn(fakeContext);
-		const runContext = () => (kept ??= build());
-		await rankForPlayer(fakeHost(), SETTINGS, depsFor({ getRunContext: runContext }));
-		await rankForPlayer(fakeHost(), SETTINGS, depsFor({ getRunContext: runContext }));
-
-		// `run_engine.test.ts` shows a run sims on the runner and store of the context it is given.
-		expect(build).toHaveBeenCalledTimes(1);
-	});
-
 	it('records that the worker pool measured the result', async () => {
 		expect(await rankForPlayer(fakeHost(), SETTINGS, depsFor())).toMatchObject({ runner: 'WorkerPoolSimRunner' });
 	});

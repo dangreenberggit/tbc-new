@@ -218,7 +218,10 @@ describe('rankForPlayer over the engine', () => {
 	// ui/features may not import specs. Socket filling prices hit and expertise at 0 (`gemFillWeights`). The Arms set
 	// (data/warrior-arms-p3.ep-weights.json) prices crit at 1.05 and strength at 1, so Smooth Dawnstone's 8 crit (8.4)
 	// beats Bold Living Ruby's 8 strength (8); the Fury set (data/warrior-fallback.ep-weights.json) prices crit at 0.92,
-	// so the Ruby (8) beats the Dawnstone (7.36).
+	// so the Ruby (8) beats the Dawnstone (7.36). Under Fury the Ruby ties at 8 with Don Rodrigo's and Don Amancio's
+	// Heart (also 8 strength) and wins by coming first in the gem list (`bestGemForSocket` keeps the first of equals).
+	// The legs' one socket is blue, which neither gem matches, and the unmatched gem still beats the best blue gem plus
+	// the socket bonus.
 	it.each([
 		['Arms', '32005011352010500221-0550000500521203', 'warrior-arms', SMOOTH_DAWNSTONE],
 		['Fury', '3400502130201-05050005505012050115', 'warrior', BOLD_LIVING_RUBY],
