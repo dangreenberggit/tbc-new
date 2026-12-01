@@ -61,7 +61,6 @@ vi.mock('@sim/state/subscriptions', async () =>
 	}),
 );
 
-/** The fixture hooks install nothing under vitest, so the test calls the loader the body hands them. */
 vi.mock('@sim/hooks/useSimReady', () => ({ useSimReady: () => true }));
 // The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('@features/upgrades/components/RowToggles', () => ({ FavoriteToggle: () => null, BatchToggle: () => null }));
