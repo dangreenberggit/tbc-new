@@ -1,6 +1,6 @@
 {
-	"source": "tbc-new-fork ui/specs/warlock/dps/presets.ts P1_AFFLI_DEMO_DESTRO_EP",
-	"pin": "282d7b77c6f45f070b92d82b84bbb934c5dd3678",
+	"source": "wowsims/tbc-new ui/specs/warlock/dps/presets.ts P1_AFFLI_DEMO_DESTRO_EP",
+	"pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
 	"label": "P1 - Affli / Demo / Destro",
 	"notes": [
 		"Transcribed from ui/specs/warlock/dps/presets.ts.",
