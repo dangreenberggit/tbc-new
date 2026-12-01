@@ -87,7 +87,6 @@ async function main(): Promise<void> {
 			'canEquipItem over assets/database/db.json. Regenerate with the exporter at ' +
 			'ui/features/upgrades/tools/.',
 		generatedFrom: {
-			repo: 'dangreenberggit/tbc-new',
 			commit: readRepoCommit(),
 			source: 'ui/sim/proto/items.ts canEquipItem over assets/database/db.json',
 		},

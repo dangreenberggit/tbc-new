@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Progress, RankedItem } from './engine/rank';
-import { doneAtLastCandidateFor, estimateRemainingMs, expectedFinalDone, formatElapsed, RunProgressTracker, type RunTimeline } from './run_progress';
+import { doneAtLastCandidateFor, estimateRemainingMs, expectedFinalDone, RunProgressTracker, type RunTimeline } from './run_progress';
 
 /** A `simming` event; a candidates' event also says how many sims the candidates run. */
 const sim = (done: number, total: number, candidateSims?: number): Progress => ({
@@ -40,19 +40,6 @@ describe('run progress tracker, pure', () => {
 		t.setConcurrency(concurrency);
 		return t;
 	};
-
-	describe("formatElapsed matches the Bulk dialog's elapsed text", () => {
-		it.each([
-			[0, '0.0s'],
-			[7_340, '7.3s'],
-			// The Bulk tab rounds with toFixed(1) before it switches to minutes.
-			[59_990, '60.0s'],
-			[60_000, '1m 0s'],
-			[435_000, '7m 15s'],
-		])('%i ms reads %s', (ms, text) => {
-			expect(formatElapsed(ms)).toBe(text);
-		});
-	});
 
 	describe('doneAtLastCandidateFor', () => {
 		// total = 1 + c + 4 * (1 + min(8, c)) with five seeds and top-N 8,

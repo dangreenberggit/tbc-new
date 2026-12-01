@@ -33,12 +33,6 @@ export function doneAtLastCandidateFor(total: number, seedCount: number, topN: n
 	return null;
 }
 
-export function formatElapsed(ms: number): string {
-	const elapsed = ms / 1000;
-	if (elapsed < 60) return `${elapsed.toFixed(1)}s`;
-	return `${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s`;
-}
-
 /** Everything a run has said so far, with times in ms since Run. */
 export type RunTimeline = {
 	readonly sims: ReadonlyArray<{ readonly t: number; readonly done: number; readonly afterRanking: boolean }>;
