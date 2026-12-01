@@ -1,7 +1,9 @@
 /**
- * Runs sims on its own WorkerPool, since `Sim`'s is private. It does not use
- * `runConcurrentSim`, which splits one request's iterations across workers by seed
- * (`sim/core/sim_concurrent.go`), so results would change with the worker count.
+ * Runs sims on its own WorkerPool, since `Sim`'s is private. Each candidate's sim runs
+ * whole on one worker through `raidSimAsync`, and the pool runs several candidates at
+ * once, as the Bulk tab's candidate batch keeps each gear set on a single worker
+ * (`BulkSimCandidateTransport.SingleWorker`, `ui/sim/wasm/bulk_sim/batch.ts`). It does
+ * not use `runConcurrentSim`, which splits one request's iterations across workers.
  */
 
 import { ComputeStatsRequest, RaidSimRequest as RaidSimRequestProto } from '@generated/proto/api';

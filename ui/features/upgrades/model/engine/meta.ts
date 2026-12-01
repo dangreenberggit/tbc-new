@@ -4,7 +4,7 @@
  */
 
 import { GemColor } from '@generated/proto/common';
-import { gemColorMatchesSocket as upstreamGemColorMatchesSocket, getMetaGemCondition } from '@sim/proto/gems';
+import { gemColorMatchesSocket as simGemColorMatchesSocket, getMetaGemCondition } from '@sim/proto/gems';
 
 import { getGem } from './gems';
 
@@ -22,7 +22,7 @@ export type MetaStatus =
 	  };
 
 export function gemColorMatchesSocket(gemColor: GemColor, socketColor: GemColor): boolean {
-	return upstreamGemColorMatchesSocket(gemColor, socketColor);
+	return simGemColorMatchesSocket(gemColor, socketColor);
 }
 
 /**

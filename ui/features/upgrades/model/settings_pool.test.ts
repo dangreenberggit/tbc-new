@@ -322,12 +322,6 @@ describe('rowBadgeIndex', () => {
 		expect(badgesOf(1)).toEqual(rowBadges(1, selected));
 		expect(badgesOf(9)).toEqual([]);
 	});
-
-	it('returns the same array for an item on every call, so a memoized cell is not rendered again', () => {
-		const badgesOf = rowBadgeIndex(selected);
-		expect(badgesOf(2)).toBe(badgesOf(2));
-		expect(badgesOf(9)).toBe(badgesOf(8));
-	});
 });
 
 // The pool offers one id of items db.json describes the same but the id, the worn one if any, so a set

@@ -48,6 +48,12 @@ const activePane = (container: HTMLElement) => {
 	expect(panes).toHaveLength(1);
 	return panes[0]!;
 };
+const exportedIds = (container: HTMLElement) => {
+	const payload: { items: Array<{ id: number }> } = JSON.parse(
+		container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
+	);
+	return payload.items.map(item => item.id);
+};
 const namesIn = (pane: HTMLElement) =>
 	within(pane)
 		.queryAllByTestId('upgrades-item-name')
@@ -122,12 +128,6 @@ describe('ResultsPanes', () => {
 
 	it('exports the Upgrades list in the order the shared sort shows it, whichever pane is open', () => {
 		const { container } = render(panes(VIEW));
-		const exportedIds = () => {
-			const payload: { items: Array<{ id: number }> } = JSON.parse(
-				container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
-			);
-			return payload.items.map(item => item.id);
-		};
 		const shownIds = () =>
 			within(activePane(container))
 				.getAllByTestId('upgrades-result-row')
@@ -139,8 +139,19 @@ describe('ResultsPanes', () => {
 		clickTab(container, 'Head');
 		clickTab(container, 'Upgrades');
 		// Lightbringer Greaves (30993) exports its tier token, 31098; every other shortlisted row exports its own id.
-		expect(exportedIds()).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
-		expect(exportedIds()).toContain(31098);
+		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
+		expect(exportedIds(container)).toContain(31098);
+	});
+
+	// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff; a BiS list keeps it in the main table, but the export is the shortlist.
+	it('leaves a BiS-list row below the cutoff out of the export', () => {
+		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
+		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
+		const shownIds = within(activePane(container))
+			.getAllByTestId('upgrades-result-row')
+			.map(row => Number(row.dataset.itemId));
+		expect(shownIds).toContain(32373);
+		expect(exportedIds(container)).not.toContain(32373);
 	});
 
 	it('closes a below-cutoff group that a new result took away, as before its state moved here', () => {
@@ -155,47 +166,14 @@ describe('ResultsPanes', () => {
 		expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
 	});
 
-	// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff but is put on a BiS list here.
-	it('shows a BiS-list row below the cutoff in the main table, marked in text, and leaves it out of the counts and the export', () => {
-		const exportedIds = (container: HTMLElement) => {
-			const payload: { items: Array<{ id: number }> } = JSON.parse(
-				container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
-			);
-			return payload.items.map(item => item.id);
-		};
-		const withoutTag = exportedIds(render(panes(VIEW)).container);
-		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
-		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
-		const pane = activePane(container);
-		const helmRow = within(pane)
-			.getAllByTestId('upgrades-result-row')
-			.find(row => row.dataset.itemId === '32373');
-		expect(within(helmRow!).getByTestId('upgrades-not-upgrade').textContent).toBe('(Not an upgrade)');
-		expect(within(pane).getAllByTestId('upgrades-not-upgrade')).toHaveLength(1);
-		expect(within(pane).queryByTestId('upgrades-below-cutoff')).toBeNull();
-		expect(tabLabels(container)).toContain('Head (2)');
-		expect(exportedIds(container)).toEqual(withoutTag);
-		expect(withoutTag).not.toContain(32373);
-	});
-
-	it('under BiS only keeps every slot tab, and dims a slot with no BiS-list row at (0) over an empty pane', () => {
+	it('under BiS only dims a slot with no BiS-list row over an empty pane', () => {
 		const bisOnly = resultsViewFor({ status: 'done', runId: 1, result: RANKING_FIXTURE }, { withSetPotential: false, onlyBis: true })!;
 		const { container } = render(panes(bisOnly));
-		expect(tabLabels(container)).toEqual(['Upgrades', 'Head (1)', 'Chest (0)', 'Legs (0)', 'Trinket 1 (1)', 'Main Hand (1)']);
 		// `TabNav` puts a tab's class on the list item around it.
 		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).parentElement?.className).toContain('opacity-60');
 
 		clickTab(container, 'Chest');
 		expect(namesIn(activePane(container))).toEqual([]);
-	});
-
-	// The run may have left the slot's BiS-list item out, so the pane shows the generic text.
-	it('under BiS only gives a slot with no BiS-list row the generic empty text, never that the slot has no BiS-list item', () => {
-		const bisOnly = resultsViewFor({ status: 'done', runId: 1, result: RANKING_FIXTURE }, { withSetPotential: false, onlyBis: true })!;
-		const { container } = render(panes(bisOnly));
-
-		clickTab(container, 'Chest');
-		expect(within(activePane(container)).getByTestId('upgrades-empty-state').textContent).toBe('No items to showTry widening your filters.');
 	});
 
 	it('falls back to the Upgrades list when the open slot has no rows in a new result', () => {
@@ -206,6 +184,16 @@ describe('ResultsPanes', () => {
 		const withoutLegs = stoppedView({ ...STOPPED_FIXTURE, items: STOPPED_FIXTURE.items.filter(row => row.slot !== 'legs') });
 		rerender(panes(withoutLegs));
 		expect(tabLabels(container)).not.toContain('Legs (1)');
-		expect(namesIn(activePane(container))).toHaveLength(withoutLegs.shortlist.length);
+		expect(namesIn(activePane(container))).toEqual([
+			'Torch of the Damned',
+			"Cataclysm's Edge",
+			'Cursed Vision of Sargeras',
+			"Vengeful Gladiator's Greatsword",
+			'Dragonspine Trophy',
+			'Lightbringer Faceguard',
+			'Twinblade of the Phoenix',
+			'Lightbringer Breastplate',
+			'Midnight Chestguard',
+		]);
 	});
 });

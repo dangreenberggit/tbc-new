@@ -1,6 +1,6 @@
 {
-	"source": "tbc-new-fork ui/specs/shaman/enhancement/presets.ts P1_EP_PRESET",
-	"pin": "282d7b77c6f45f070b92d82b84bbb934c5dd3678",
+	"source": "wowsims/tbc-new ui/specs/shaman/enhancement/presets.ts P1_EP_PRESET",
+	"pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
 	"label": "Default",
 	"notes": ["Transcribed from ui/specs/shaman/enhancement/presets.ts.", "ui/specs/shaman/enhancement/spec.ts:78 wires P3_EP_PRESET as the default."],
 	"weights": {

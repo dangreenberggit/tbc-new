@@ -5,8 +5,8 @@ import { progressOf, subscribeProgress } from '../model/progress_channel';
 import type { RunProgressView } from '../model/run_progress';
 
 /**
- * The run's latest progress, as upstream's `useBulkProgress` (`useBulkProgress.ts:7-14`) gives the Bulk run's.
- * New here: the effect reads the latest progress again before it subscribes, which upstream's does not.
+ * The run's latest progress, as `useBulkProgress` (`useBulkProgress.ts:7-14`) gives the Bulk run's.
+ * New here: the effect reads the latest progress again before it subscribes, which `useBulkProgress` does not.
  */
 export const useRunProgress = (): RunProgressView | null => {
 	const player = usePlayer();

@@ -106,7 +106,7 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(dynamicImports(source)).toEqual([]);
 	});
 
-	it('reads every alias of the fork’s tsconfig.json, each to a directory that exists', () => {
+	it('reads every alias of the repo’s tsconfig.json, each to a directory that exists', () => {
 		expect(Object.keys(ALIASES)).toContain('@features/');
 		expect(ALIASES['@features/']).toBe(path.join(UI, 'features'));
 		expect(Object.values(ALIASES).filter(dir => !existsSync(dir))).toEqual([]);

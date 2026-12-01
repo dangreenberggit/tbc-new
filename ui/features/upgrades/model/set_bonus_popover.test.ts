@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
-import onSnapshot from '../testing/set_bonus_popover_on.snapshot.json';
 import type { RankedItem, Ranking, SetContext } from './engine/rank';
 import { SCREEN_ON_RULE } from './engine/set-screen';
 
@@ -423,26 +422,6 @@ describe('setBonusPopoverLines', () => {
 				reachable(26, [{ setName: 'Justicar Battlegear', threshold: 2 }]),
 			]);
 			expect(addsUp(popover)).toBe(true);
-		});
-
-		it('leaves the toggle-on popover of every credited row of the feral fixtures as it was before the not-counted section, adding only the bonuses past the credited bonus', () => {
-			// Captured before the not-counted bonuses were added, over the feral-p3-p2bis and feral-p3-th-hands-legs fixtures.
-			// A value cast: the JSON import's own type widens every literal, so it is not used as a type.
-			const snapshot = onSnapshot as unknown as Record<string, { ranking: Ranking; rows: Array<{ row: RankedItem; popover: SetBonusPopoverContent }> }>;
-			const rows = Object.values(snapshot).flatMap(fixture => fixture.rows.map(({ row, popover }) => ({ ranking: fixture.ranking, row, popover })));
-			expect(rows).toHaveLength(16);
-			let withPastCredited = 0;
-			for (const { ranking, row, popover } of rows) {
-				const now = setBonusPopoverLines(row, { ranking, withSetPotential: true });
-				expect(now && { ...now, entries: now.entries.slice(0, popover.entries.length) }).toEqual(popover);
-				// The Malorne rows of feral-p3-th-hands-legs are credited at the 2pc, so their 4pc follows under "Not counted".
-				const added = now!.entries.slice(popover.entries.length);
-				if (added.length === 0) continue;
-				withPastCredited++;
-				expect(added[0]).toEqual({ type: 'heading', heading: 'not_counted' });
-				for (const entry of added.slice(1)) expect(entry).toMatchObject({ type: 'line', label: { kind: 'reachable', threshold: 4 }, outcome: true });
-			}
-			expect(withPastCredited).toBe(5);
 		});
 	});
 

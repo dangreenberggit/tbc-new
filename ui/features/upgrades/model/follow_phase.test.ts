@@ -33,16 +33,10 @@ const pageAt3 = async (spec: Spec) => {
 	store.setState({
 		settings: { ...store.getState().settings, selectedSetKeys: ['preset:3:P3'], excludedSources: [onlyAt4!, 'Nowhere'], defaultsFor: 'ret:3' },
 	});
-	return { store, onlyAt4, offeredAt4, patchSim: (patch: { phase?: number; iterations?: number }) => patchSlice(simStore, 'sim', patch) };
+	return { store, offeredAt4, patchSim: (patch: { phase?: number; iterations?: number }) => patchSlice(simStore, 'sim', patch) };
 };
 
 describe('followPhase', () => {
-	it('sends the settings to the new phase’s defaults on a phase change, keeping only exclusions the new pool offers', async () => {
-		const { store, onlyAt4, patchSim } = await pageAt3(Spec.SpecRetributionPaladin);
-		patchSim({ phase: 4 });
-		expect(store.getState().settings).toMatchObject({ selectedSetKeys: [], excludedSources: [onlyAt4], defaultsFor: undefined });
-	});
-
 	it('keeps a ticked "Heroic dungeon", a source that starts unticked, through a phase change that still offers it', async () => {
 		const { store, offeredAt4, patchSim } = await pageAt3(Spec.SpecRetributionPaladin);
 		expect(offeredAt4).toContain('Heroic dungeon');

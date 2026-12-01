@@ -2,7 +2,7 @@
  * The run-time pool over db.json and each spec's presets, for tests: what `buildPool`
  * gives a live page, without a `Sim` or a `Player`. The presets come from
  * `model/pool_source.presets.fixture.json`: each DPS spec's preset gear sets (name, declared phase,
- * `group` where the preset has one, item ids) as its config lists them. After an upstream preset
+ * `group` where the preset has one, item ids) as its config lists them. After a preset
  * change, copy each changed set from the spec's `presets.ts` and the `gear_sets/` file it imports,
  * then re-pin the pool sizes as `model/pool_source.test.ts` says.
  */
@@ -26,9 +26,9 @@ import presetsFixture from '../model/pool_source.presets.fixture.json';
 import { specIdFor } from '../model/run';
 import { indexExchange, itemSourcesFromDb, type SourceDb, type TierExchange } from '../utils/item_sources';
 
-const FORK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-export const TEST_DB = UIDatabase.fromJson(JSON.parse(readFileSync(path.join(FORK_ROOT, 'assets/database/db.json'), 'utf8')), { ignoreUnknownFields: true });
+export const TEST_DB = UIDatabase.fromJson(JSON.parse(readFileSync(path.join(REPO_ROOT, 'assets/database/db.json'), 'utf8')), { ignoreUnknownFields: true });
 
 const byId = new Map(TEST_DB.items.map(item => [item.id, item]));
 export const testItem = (id: number): UIItem | undefined => byId.get(id);

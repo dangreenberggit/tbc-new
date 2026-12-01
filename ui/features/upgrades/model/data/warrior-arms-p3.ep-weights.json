@@ -1,6 +1,6 @@
 {
-	"source": "tbc-new-fork ui/specs/warrior/dps/presets.ts P3_ARMS_EP_PRESET",
-	"pin": "786a08f96b743642ee02d602f9fec30caedbf77f",
+	"source": "wowsims/tbc-new ui/specs/warrior/dps/presets.ts P3_ARMS_EP_PRESET",
+	"pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
 	"label": "P3, P4 & P5 - Arms",
 	"notes": [
 		"The Upgrades tab uses this set (P3_ARMS_EP_PRESET) for a warrior whose Arms tree has strictly more talent points than each other tree; every other warrior gets P1_FURY_EP_PRESET.",

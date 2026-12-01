@@ -4,7 +4,7 @@
  */
 
 import { Database } from '@sim/proto/database';
-import { enchantAppliesToItem as upstreamEnchantAppliesToItem } from '@sim/proto/items';
+import { enchantAppliesToItem as simEnchantAppliesToItem } from '@sim/proto/items';
 
 import { getItem } from './items';
 import { SIM_ORDER } from './slots';
@@ -20,7 +20,7 @@ export function enchantAppliesToItem(effectId: number, itemId: number): boolean 
 	for (const slot of ALL_ITEM_SLOTS) {
 		for (const enchant of Database.getSync().getEnchants(slot)) {
 			if (enchant.effectId !== effectId) continue;
-			if (upstreamEnchantAppliesToItem(enchant, item)) return true;
+			if (simEnchantAppliesToItem(enchant, item)) return true;
 		}
 	}
 	return false;

@@ -24,7 +24,7 @@ describe('upgradesStoreFor', () => {
 			fakeTabHost({ sim: { env: { storage } }, player: { getSpec: () => Spec.SpecUnknown }, getStorageKey: (part: string) => specPrefix + part }),
 		);
 
-	it('keeps the settings and sort per spec across page loads, as upstream keys saved settings by spec', () => {
+	it('keeps the settings and sort per spec across page loads, as the sim keys its saved settings by spec', () => {
 		const feral = pageFor('__tbc_new_feral_druid');
 		feral.getState().setIterations(4321, undefined);
 		feral.getState().setSort([{ id: 'source', desc: true }]);
@@ -65,7 +65,7 @@ describe('upgradesStoreFor and the page’s phase', () => {
 		return { host, setPhase, finishInit };
 	};
 
-	it('keeps the restored sets when the tab opens before the page has loaded its saved phase (A3)', async () => {
+	it('keeps the restored sets when the tab opens before the page has loaded its saved phase', async () => {
 		const storage = memoryStorage(savedSettings({ selectedSetKeys: ['preset:4:P4'], defaultsFor: 'ret:4' }));
 		const page = retPage(storage, 3, setPhase => setPhase(4));
 		const store = upgradesStoreFor(page.host);
@@ -75,7 +75,7 @@ describe('upgradesStoreFor and the page’s phase', () => {
 		expect(store.getState().settings).toMatchObject({ selectedSetKeys: ['preset:4:P4'], defaultsFor: 'ret:4' });
 	});
 
-	it('saves a phase change, so a reload at the new phase starts from that phase’s defaults (A4)', async () => {
+	it('saves a phase change, so a reload at the new phase starts from that phase’s defaults', async () => {
 		const storage = memoryStorage();
 		const first = retPage(storage, 3);
 		const store = upgradesStoreFor(first.host);
@@ -90,7 +90,7 @@ describe('upgradesStoreFor and the page’s phase', () => {
 		expect(settings.defaultsFor).toBeUndefined();
 	});
 
-	it('drops a saved exclusion the page’s pool no longer offers once the page has loaded (D2)', async () => {
+	it('drops a saved exclusion the page’s pool no longer offers once the page has loaded', async () => {
 		const offered = sourceKeysInPool(poolFor(retPage(memoryStorage(), 3).host, [], 3))[0]!;
 		const storage = memoryStorage(savedSettings({ excludedSources: [offered, 'A zone a data update removed'], defaultsFor: 'ret:3' }));
 		const page = retPage(storage, 3);

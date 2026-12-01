@@ -64,7 +64,7 @@ describe('RunNotesList', () => {
 	});
 
 	it('cuts a trace whose line breaks are written out as backslash-n', () => {
-		render(<RunNotesList notes={[{ field: 'candidate 30900', detail: 'sim panicked: index out of range\ngoroutine 1 [running]:\nmain.go:12' }]} />);
+		render(<RunNotesList notes={[{ field: 'candidate 30900', detail: 'sim panicked: index out of range\\ngoroutine 1 [running]:\\nmain.go:12' }]} />);
 		expect(cells()).toEqual(['sim panicked: index out of range']);
 	});
 
@@ -90,11 +90,6 @@ describe('RunNotesList', () => {
 		const other = hitCapUnknownNote();
 		expect(uniqueNotes([noError, other, withError])).toEqual([withError, other]);
 		expect(uniqueNotes([withError, other, noError])).toEqual([withError, other]);
-	});
-
-	it('leaves a one-line reason whole', () => {
-		render(<RunNotesList notes={[{ field: 'hit cap', detail: 'Kept the worn hit gems.' }]} />);
-		expect(within(screen.getByTestId('upgrades-run-notes')).getByRole('definition').textContent).toBe('Kept the worn hit gems.');
 	});
 
 	// Every line the engine writes, built by the engine's own

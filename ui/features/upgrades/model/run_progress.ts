@@ -33,12 +33,6 @@ export function doneAtLastCandidateFor(total: number, seedCount: number, topN: n
 	return null;
 }
 
-export function formatElapsed(ms: number): string {
-	const elapsed = ms / 1000;
-	if (elapsed < 60) return `${elapsed.toFixed(1)}s`;
-	return `${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s`;
-}
-
 /** Everything a run has said so far, with times in ms since Run. */
 export type RunTimeline = {
 	readonly sims: ReadonlyArray<{ readonly t: number; readonly done: number; readonly afterRanking: boolean }>;
@@ -129,7 +123,7 @@ function stageUnderWay(run: RunTimeline): { size: number; done: number } | undef
 		if (run.doneAtLastCandidate === null || last.done >= run.doneAtLastCandidate) return undefined;
 		// A ring, trinket or dual-wield weapon is one candidate of two sims run one after
 		// the other. Counted in candidates, its first sim's credit would drop out when it
-		// ends until the second one ends, which doubled the figure early in a run (ticket 900).
+		// ends until the second one ends, which doubled the figure early in a run.
 		if (run.candidateSims === undefined) return undefined;
 		return { size: run.candidateSims, done: run.candidateSimsEnded ?? 0 };
 	}

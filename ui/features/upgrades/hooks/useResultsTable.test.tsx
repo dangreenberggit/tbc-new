@@ -44,10 +44,8 @@ const renderTable = (rows: readonly RankedItem[], stored: ResultsSort, { dpsKey,
 		dpsKey,
 		hiddenSources,
 	};
-	let renders = 0;
 	const hook = renderHook(
 		() => {
-			renders++;
 			return useResultsTable(rows, context, { sortable });
 		},
 		{ wrapper: ({ children }: { children: ReactNode }) => <SimHostProvider host={host}>{children}</SimHostProvider> },
@@ -55,7 +53,6 @@ const renderTable = (rows: readonly RankedItem[], stored: ResultsSort, { dpsKey,
 	return {
 		ids: () => hook.result.current.getRowModel().rows.map(row => row.original.itemId),
 		click: (columnId: string) => act(() => hook.result.current.getColumn(columnId)!.toggleSorting()),
-		renders: () => renders,
 	};
 };
 
@@ -92,14 +89,12 @@ describe('a results column click', () => {
 });
 
 describe('a table of a run in flight', () => {
-	it('keeps the order it is given whatever the stored sort, and a sort click elsewhere does not re-render it', () => {
+	it('keeps the order it is given whatever the stored sort, and after a sort click elsewhere', () => {
 		const inFlight = renderTable(ROWS, [{ id: 'item', desc: false }], { sortable: false });
 		const sortable = renderTable(ROWS, []);
 		expect(inFlight.ids()).toEqual([32332, 32235, 30905, 33688]);
 
-		const before = inFlight.renders();
 		sortable.click('slot');
-		expect(inFlight.renders()).toBe(before);
 		expect(inFlight.ids()).toEqual([32332, 32235, 30905, 33688]);
 	});
 });

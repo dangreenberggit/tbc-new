@@ -21,7 +21,7 @@ const { sim } = fakeHost({
 const bossDrop = (zoneId: number, npcId: number, difficulty: DungeonDifficulty, category = '') =>
 	UIItem.create({ id: 32332, sources: [{ source: { oneofKind: 'drop', drop: { zoneId, npcId, difficulty, otherName: '', category } } }] });
 
-const upstreamLink = (item: UIItem) => render(<ItemSource item={item} sim={sim} />).container.querySelector('a')!.outerHTML;
+const pickerLink = (item: UIItem) => render(<ItemSource item={item} sim={sim} />).container.querySelector('a')!.outerHTML;
 
 const tabLink = (item: UIItem) =>
 	render(
@@ -37,7 +37,7 @@ const tabLink = (item: UIItem) =>
 // The Source cell draws `ItemSource`'s drop-with-npc link itself (`dropSource`), so the tab and the gear picker show a
 // boss drop the same way only while this copy follows `ItemSource`; a change to that branch fails here. The only
 // intended difference is the no-break space before the difficulty mark.
-describe('SourceCell draws a boss drop as upstream’s ItemSource does', () => {
+describe('SourceCell draws a boss drop as the gear picker’s ItemSource does', () => {
 	it.each([
 		['a raid boss', bossDrop(3959, 22917, DungeonDifficulty.DifficultyNormal)],
 		['a heroic dungeon boss', bossDrop(3717, 17942, DungeonDifficulty.DifficultyHeroic)],
@@ -46,6 +46,6 @@ describe('SourceCell draws a boss drop as upstream’s ItemSource does', () => {
 	])('for %s', (_, item) => {
 		const tab = tabLink(item);
 		expect(tab).toContain('&nbsp;(');
-		expect(tab.replaceAll('&nbsp;', ' ')).toBe(upstreamLink(item));
+		expect(tab.replaceAll('&nbsp;', ' ')).toBe(pickerLink(item));
 	});
 });

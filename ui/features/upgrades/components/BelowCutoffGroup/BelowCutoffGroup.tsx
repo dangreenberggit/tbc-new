@@ -26,7 +26,7 @@ const GROUP = 'below-cutoff';
 export const BelowCutoffGroup = ({ head, table, rowContext, open, onOpenChange }: BelowCutoffGroupProps) => {
 	const count = table.options.data.length;
 	const cutoff = rowContext.rankingContext.ranking?.cutoff;
-	// A key per count picked here, not i18next plurals, as upstream's bulk tab does (CombinationsCount.tsx).
+	// A key per count picked here, not i18next plurals, as the Bulk tab does (CombinationsCount.tsx).
 	const title =
 		cutoff === undefined
 			? count === 1

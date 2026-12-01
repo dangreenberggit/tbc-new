@@ -1,6 +1,6 @@
 {
-	"source": "tbc-new-fork ui/specs/hunter/dps/presets.ts P1_SV_EP_PRESET",
-	"pin": "b603564eed544d5e9f62fbc3950309dd65921110",
+	"source": "wowsims/tbc-new ui/specs/hunter/dps/presets.ts P1_SV_EP_PRESET",
+	"pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
 	"label": "P1 SV",
 	"notes": [
 		"The Upgrades tab uses this set (P1_SV_EP_PRESET) for a hunter whose Survival tree has strictly more talent points than each other tree; every other hunter gets P1_BM_EP_PRESET.",
