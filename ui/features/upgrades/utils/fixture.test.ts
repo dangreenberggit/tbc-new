@@ -7,7 +7,7 @@ import { fetchFixture, FIXTURE_SCHEMA_VERSION, loadFixture, type TabFixture, val
 
 const FIXTURE: TabFixture = {
 	schemaVersion: FIXTURE_SCHEMA_VERSION,
-	forkSha: 'cb561067',
+	forkSha: 'abc1234',
 	spec: 'ret',
 	phase: 2,
 	gear: { items: [] },

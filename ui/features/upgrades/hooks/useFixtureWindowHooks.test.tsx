@@ -10,7 +10,7 @@ import { FIXTURE_SCHEMA_VERSION } from '../utils/fixture';
 
 const FIXTURE = {
 	schemaVersion: FIXTURE_SCHEMA_VERSION,
-	forkSha: 'cb561067',
+	forkSha: 'abc1234',
 	spec: 'ret',
 	phase: 2,
 	gear: { items: [] },
