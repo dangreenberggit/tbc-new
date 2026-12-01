@@ -87,7 +87,7 @@ describe('openSavedUpgradesStore', () => {
 		expect(state.view).toEqual({ withSetPotential: false, onlyBis: false });
 	});
 
-	it('lets the dev link’s iterations win over the saved ones, as a settings link wins over saved settings upstream', () => {
+	it('lets the dev link’s iterations win over the saved ones, as a settings link wins over saved settings in the sim', () => {
 		const storage = memoryStorage();
 		const first = openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY);
 		first.getState().setIterations(5000, undefined);

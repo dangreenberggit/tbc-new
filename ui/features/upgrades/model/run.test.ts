@@ -115,7 +115,7 @@ describe('rankForPlayer', () => {
 		expect(progressOf(host.player)).toMatchObject({ done: RANKING_FIXTURE.items.length, total: RANKING_FIXTURE.items.length });
 	});
 
-	describe('the sims’ iterations (tickets 897, 898)', () => {
+	describe('the sims’ iterations', () => {
 		afterEach(() => vi.useRealTimers());
 
 		it('moves the time left as the candidates and re-sims under way run their iterations', async () => {

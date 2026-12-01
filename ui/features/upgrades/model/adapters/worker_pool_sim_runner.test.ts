@@ -116,7 +116,7 @@ describe('WorkerPoolSimRunner.run', () => {
 		const observation = await new WorkerPoolSimRunner(1).run(request, { seed: 1, iterations: 10 });
 		expect(observation.spellDamageBySchool).toEqual({ 32: 1000, 64: 100 });
 	});
-	describe('iterations done (tickets 897, 898)', () => {
+	describe('iterations done', () => {
 		const request = { raid: { parties: [] }, encounter: { duration: 180 } } as unknown as RaidSimRequest;
 		const result = { iterationsDone: 1000, raidMetrics: { dps: { avg: 1000, stdev: 5 }, parties: [] } };
 		// The pool reports a sim's iterations as wowsims' Bulk sim reads them (`features/bulk/model/progress.ts:46-67`).

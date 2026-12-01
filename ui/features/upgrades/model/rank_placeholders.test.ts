@@ -34,9 +34,9 @@ vi.mock('@sim/proto/database', async importOriginal => {
 	return { ...actual, Database: { getSync: () => db } };
 });
 
-const FORK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Wowsims' mage P3 sword set: finger1 29305, finger2 32527, trinket1 30720, trinket2 29370. */
-const GEAR = JSON.parse(readFileSync(path.join(FORK_ROOT, 'ui/specs/mage/dps/gear_sets/p3ArcaneSword.gear.json'), 'utf8')) as {
+const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gear_sets/p3ArcaneSword.gear.json'), 'utf8')) as {
 	items: Array<{ id?: number; enchant?: number; gems?: number[] }>;
 };
 const WORN = { 29305: 'finger1', 32527: 'finger2', 30720: 'trinket1', 29370: 'trinket2' } as const;

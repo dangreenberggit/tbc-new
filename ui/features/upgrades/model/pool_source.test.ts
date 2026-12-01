@@ -27,7 +27,7 @@ const poolOf = (spec: SpecId, phase: number, policy: HeroicFiveManPolicy) => dbP
 
 const CELL_NAMES = Object.keys(CELLS);
 
-describe('selectPool over the fork db.json and the wowsims presets', () => {
+describe('selectPool over db.json and the specs’ presets', () => {
 	it('covers 11 specs at phases 1-5', () => {
 		expect(CELL_NAMES).toHaveLength(55);
 		expect(Object.keys(TEST_PRESETS).sort()).toEqual(Object.keys(PROTO_SPEC_BY_SPEC_ID).sort());

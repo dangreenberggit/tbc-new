@@ -19,10 +19,10 @@ const { UIDatabase } = await import('@generated/proto/ui');
 const { canEquipItem } = await import('@sim/proto/items');
 
 // This folder is ui/features/upgrades/tools, four levels below the repo root.
-const FORK_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const REPO_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-function readForkCommit(): string {
-	return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: FORK_ROOT, encoding: 'utf8' }).trim();
+function readRepoCommit(): string {
+	return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
 }
 
 // PlayerSpecs mixes spec classes with helpers. Only specs carry specID and canDualWield,
@@ -54,7 +54,7 @@ function serialize(payload: { _comment: string; generatedFrom: Record<string, st
 }
 
 async function main(): Promise<void> {
-	const dbPath = resolvePath(FORK_ROOT, 'assets/database/db.json');
+	const dbPath = resolvePath(REPO_ROOT, 'assets/database/db.json');
 	const raw = JSON.parse(readFileSync(dbPath, 'utf8'));
 	const db = UIDatabase.fromJson(raw, { ignoreUnknownFields: true });
 
@@ -83,13 +83,12 @@ async function main(): Promise<void> {
 
 	const payload = {
 		_comment:
-			'GENERATED -- do not hand-edit. Per-spec equip eligibility computed by the ' +
-			"fork's own canEquipItem over its own db.json. Regenerate via the fork " +
-			'exporter at ui/features/upgrades/tools/; ' +
-			'scripts/check_equip_eligibility.py re-runs it and diffs on every pnpm verify.',
+			'GENERATED -- do not hand-edit. Per-spec equip eligibility computed by ' +
+			'canEquipItem over assets/database/db.json. Regenerate with the exporter at ' +
+			'ui/features/upgrades/tools/.',
 		generatedFrom: {
 			repo: 'dangreenberggit/tbc-new',
-			commit: readForkCommit(),
+			commit: readRepoCommit(),
 			source: 'ui/sim/proto/items.ts canEquipItem over assets/database/db.json',
 		},
 		itemCount: db.items.length,

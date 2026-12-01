@@ -45,7 +45,7 @@ describe('run progress tracker, pure', () => {
 		it.each([
 			[0, '0.0s'],
 			[7_340, '7.3s'],
-			// Upstream rounds with toFixed(1) before it switches to minutes.
+			// The Bulk tab rounds with toFixed(1) before it switches to minutes.
 			[59_990, '60.0s'],
 			[60_000, '1m 0s'],
 			[435_000, '7m 15s'],

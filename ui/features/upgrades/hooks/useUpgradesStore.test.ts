@@ -24,7 +24,7 @@ describe('upgradesStoreFor', () => {
 			fakeTabHost({ sim: { env: { storage } }, player: { getSpec: () => Spec.SpecUnknown }, getStorageKey: (part: string) => specPrefix + part }),
 		);
 
-	it('keeps the settings and sort per spec across page loads, as upstream keys saved settings by spec', () => {
+	it('keeps the settings and sort per spec across page loads, as the sim keys its saved settings by spec', () => {
 		const feral = pageFor('__tbc_new_feral_druid');
 		feral.getState().setIterations(4321, undefined);
 		feral.getState().setSort([{ id: 'source', desc: true }]);

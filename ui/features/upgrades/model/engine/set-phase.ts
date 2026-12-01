@@ -259,9 +259,9 @@ function setScreenInputFor(ctx: SetPhaseContext, reach: SetReach, nameOfSet: (se
  * the row does not matter. But each own delta of a set worn at w was simmed
  * with w + 1 pieces, so when w + 1 is a bonus count every own delta holds
  * that bonus once. The pair counts it already, so the crossing check's
- * value, which is that bonus, is taken out once per added piece (ticket
- * 886). A crossing check that ran without a value leaves the estimate
- * unset, and the screen keeps the set.
+ * value, which is that bonus, is taken out once per added piece. A
+ * crossing check that ran without a value leaves the estimate unset, and
+ * the screen keeps the set.
  */
 function estimatedDeltaAt(
 	ctx: SetPhaseContext,

@@ -7,7 +7,7 @@ import { progressOf, subscribeProgress } from '../../model/progress_channel';
 import { progressBarOf, progressStageOf } from '../../utils/format';
 import { RunProgressMessage } from './RunProgressMessage';
 
-/** One element, so the dialog's own state changes only when the stage does, as upstream's `BulkProgressDialog` keeps it. */
+/** One element, so the dialog's own state changes only when the stage does, as the Bulk tab's `BulkProgressDialog` keeps it. */
 const MESSAGE = <RunProgressMessage />;
 
 export interface RunProgressDialogProps {

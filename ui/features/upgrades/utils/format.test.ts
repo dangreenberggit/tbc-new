@@ -130,7 +130,7 @@ describe('sourceDetail', () => {
 		);
 	});
 
-	it('marks a Magisters’ Terrace heroic drop with upstream’s Heroic mark after the zone', () => {
+	it('marks a Magisters’ Terrace heroic drop with the gear picker’s Heroic mark after the zone', () => {
 		expect(sourceDetail({ kind: 'raid', zone: 'Magisters’ Terrace', boss: 'Kael’thas Sunstrider', heroic: true })).toBe(
 			'Magisters’ Terrace (H) · Kael’thas Sunstrider',
 		);

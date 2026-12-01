@@ -129,7 +129,7 @@ function stageUnderWay(run: RunTimeline): { size: number; done: number } | undef
 		if (run.doneAtLastCandidate === null || last.done >= run.doneAtLastCandidate) return undefined;
 		// A ring, trinket or dual-wield weapon is one candidate of two sims run one after
 		// the other. Counted in candidates, its first sim's credit would drop out when it
-		// ends until the second one ends, which doubled the figure early in a run (ticket 900).
+		// ends until the second one ends, which doubled the figure early in a run.
 		if (run.candidateSims === undefined) return undefined;
 		return { size: run.candidateSims, done: run.candidateSimsEnded ?? 0 };
 	}
