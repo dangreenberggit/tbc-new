@@ -183,7 +183,8 @@ describe('the worn-gear repair uses the hit cap', () => {
 		const run = await runSpec({ pool: S_POOL, computeStats: gearHitReads() });
 		const hashed = JSON.parse(run.ranking.contentHash) as Record<string, unknown>;
 		expect(canonicalJson(hashed)).toBe(run.ranking.contentHash);
-		// A full-weight run hashes the same inputs with no hit-cap field, so this is its key.
+		// Dropping the hit-cap field changes the key, so the field is hashed. That a full-weight
+		// run leaves the field out is the source's rule (rank-setup.ts), not checked here.
 		const { metaRepairHitCap: _, ...fullWeight } = hashed;
 		expect(canonicalJson(fullWeight)).not.toBe(run.ranking.contentHash);
 	});

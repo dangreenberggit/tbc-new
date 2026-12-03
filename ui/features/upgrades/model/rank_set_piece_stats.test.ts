@@ -13,7 +13,7 @@ vi.mock('@sim/proto/database', importOriginal => import('../testing/database_moc
 
 describe("other set pieces' own stats", () => {
 	it("a package member's ON figure equals the measured package delta", async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});
@@ -32,7 +32,7 @@ describe("other set pieces' own stats", () => {
 		// not a break at all, so no line charges it and no piece adds it back.
 		// The chest row still ends at pkgΔ4, because the hands piece's own stats
 		// (its single, −2) hold the loss. The bonus is worth 2, below the 3 DPS bar.
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: 2, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});

@@ -26,7 +26,7 @@ const HEAD = (
 	</thead>
 );
 
-// A page per test, so a sort one test stores does not reach the next.
+// A page per test, so each test starts from its own tab store.
 let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });

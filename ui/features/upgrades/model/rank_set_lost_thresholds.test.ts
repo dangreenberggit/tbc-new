@@ -17,7 +17,6 @@ import {
 	MALORNE,
 	NEUTRAL,
 	NEUTRAL_HANDS_LEGS,
-	runOffOn,
 	runScenario,
 	setPool,
 	TH_HANDS_LEGS,
@@ -38,7 +37,7 @@ describe('every lost set threshold', () => {
 		// only the legs row's substituted package breaks the 2pc.
 		const itemValue = new Map(ITEM_VALUE);
 		for (const id of [THUNDERHEART.wrist, THUNDERHEART.waist, THUNDERHEART.feet]) itemValue.set(id, 150);
-		const { on } = await runOffOn({
+		const { ranking: r } = await runScenario({
 			worn: wornGear({
 				chest: MALORNE.chest,
 				hands: MALORNE.hands,
@@ -54,8 +53,8 @@ describe('every lost set threshold', () => {
 				{ itemId: NEUTRAL.hands[0], slot: 'hands' },
 			],
 			itemValue,
+			measureSetBonuses: true,
 		});
-		const r = on.ranking;
 		const legs = thRow(r, THUNDERHEART.legs);
 		expectNear(legs.deltaDps, 100, 0.5);
 		expect(legs.setContext?.singleBreaks ?? []).toEqual([]);

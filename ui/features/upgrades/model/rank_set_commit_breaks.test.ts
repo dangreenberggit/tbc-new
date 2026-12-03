@@ -45,7 +45,7 @@ const TH2_BREAK = { setId: 676, threshold: 2, dps: 50 };
 
 describe('commit breaks per future', () => {
 	it('a Malorne head/shoulder/chest row is not charged the Thunderheart 2pc its 2pc does not need', async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 0 },
 		});
@@ -94,7 +94,7 @@ describe('commit breaks per future', () => {
 	});
 
 	it('a real 4pc worth less than the break it needs', async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});

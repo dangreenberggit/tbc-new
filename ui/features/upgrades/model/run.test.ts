@@ -31,10 +31,10 @@ vi.mock('./engine/rank', async importOriginal => ({
 	},
 }));
 
-const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3, talentsString = '') =>
+const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3) =>
 	({
 		sim: { waitForInit: () => Promise.resolve(), getPhase: () => phase },
-		player: { getSpec: () => spec, getName: () => 'Tester', getTalentTreePoints: () => getTalentTreePoints(talentsString) },
+		player: { getSpec: () => spec, getName: () => 'Tester', getTalentTreePoints: () => getTalentTreePoints('') },
 		individualConfig: { presets: { gear: [] } },
 	}) as unknown as IndividualSimHost<Spec>;
 

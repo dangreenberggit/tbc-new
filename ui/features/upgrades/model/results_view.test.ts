@@ -433,7 +433,7 @@ describe('the source filter’s next states', () => {
 	});
 });
 
-describe('offeredSourceKeys and hiddenOfferedSourcesOf', () => {
+describe('hiddenOfferedSourcesOf', () => {
 	const offered: ViewSourceOptions = {
 		raids: [
 			{ key: 'Black Temple', count: 5 },
