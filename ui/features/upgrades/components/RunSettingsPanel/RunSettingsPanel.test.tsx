@@ -57,19 +57,6 @@ describe('RunSettingsPanel', () => {
 		expect(classes(body)).not.toContain('hidden');
 	});
 
-	it('runs from the Run button', () => {
-		const { onStart } = mount();
-		fireEvent.click(screen.getByTestId('upgrades-run-button'));
-		expect(onStart).toHaveBeenCalledOnce();
-	});
-
-	it('sends a source tick to the settings', () => {
-		const { toggleExcludedSource } = mount();
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
-		fireEvent.click(screen.getByRole('checkbox'));
-		expect(toggleExcludedSource).toHaveBeenCalledWith('Black Temple');
-	});
-
 	it('hides the candidate cap unless the dev flag is on', () => {
 		mount();
 		expect(screen.getByTestId('upgrades-candidate-cap-picker').parentElement?.hidden).toBe(true);

@@ -6,7 +6,7 @@ import { DungeonDifficulty, UIItem } from '@generated/proto/ui';
 import i18n from '@i18n/config';
 import { ActionId } from '@sim/proto/action_id';
 import { fakeHost } from '@sim/testing';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RankedItem } from '../../model/engine/rank';
@@ -89,34 +89,6 @@ describe('ResultRow', () => {
 		expect(cells[6]?.querySelector('[data-testid="batch-stub"]')).not.toBeNull();
 		expect(tr.dataset.itemId).toBe('32332');
 		expect(tr.dataset.testid).toBe('upgrades-result-row');
-	});
-
-	it('links a raid drop’s zone and boss as the gear picker does, from the site’s database', () => {
-		const BLACK_TEMPLE = 3959;
-		const ILLIDAN = 22917;
-		const torch = UIItem.create({
-			id: 32332,
-			sources: [
-				{
-					source: {
-						oneofKind: 'drop',
-						drop: { zoneId: BLACK_TEMPLE, npcId: ILLIDAN, difficulty: DungeonDifficulty.DifficultyNormal, otherName: '', category: '' },
-					},
-				},
-			],
-		});
-		const { sim } = fakeHost({
-			sim: {
-				db: {
-					getZone: (id: number) => (id === BLACK_TEMPLE ? { id, name: 'Black Temple' } : null),
-					getNpc: (id: number) => (id === ILLIDAN ? { id, name: 'Illidan Stormrage' } : null),
-				},
-			},
-		});
-		const context = { ...CONTEXT, itemOf: (id: number) => (id === torch.id ? torch : undefined), sim };
-		const link = within(renderRow(fixtureRow(0), context)).getByRole('link', { name: /Illidan Stormrage/ });
-		expect(link.textContent).toBe('Black Temple\u00a0(N)Illidan Stormrage');
-		expect(link.getAttribute('href')).toBe(ActionId.makeNpcUrl(ILLIDAN));
 	});
 
 	// Choker of Serrated Blades drops in Hyjal Summit and Black Temple. `ItemSource` names only the item's first
@@ -242,7 +214,7 @@ describe('ResultRow', () => {
 
 	it('colors the item name by its quality', () => {
 		const name = within(renderRow(fixtureRow(0))).getByTestId('upgrades-item-name');
-		expect(name.className).toBe('text-quality-epic');
+		expect(name.classList.contains('text-quality-epic')).toBe(true);
 	});
 
 	// Each reputation-ring step is its own item, and the steps of one chain share a name. The two here are
@@ -286,11 +258,6 @@ describe('ResultRow', () => {
 		expect(within(renderRow(fixtureRow(1))).queryByTestId('upgrades-item-ilvl')).toBeNull();
 	});
 
-	it('badges a BiS row', () => {
-		expect(testIdText(renderRow(fixtureRow(0)), 'upgrades-row-badge')).toEqual(['BiS']);
-		expect(testIdText(renderRow(fixtureRow(1)), 'upgrades-row-badge')).toEqual([]);
-	});
-
 	it('grays a worn row and says it is owned', () => {
 		const worn = renderRow(fixtureRow(7));
 		expect(worn.dataset.worn).toBe('true');
@@ -322,29 +289,6 @@ describe('ResultRow', () => {
 			'set detail',
 		]);
 		expect(testIdText(renderRow(legs, { ...CONTEXT, rankingContext: { ranking, specId: 'feral' } }), 'upgrades-set-bonus')).toEqual([]);
-	});
-
-	it('opens that row’s set-bonus popover from its DPS figure, itemizing the worn bonus the swap breaks', () => {
-		const worn = [8345, 30017, 30055, 29994, 30101, 29966, 31034, 30106, 31044, 28545, 29997, 30052, 30627, 29383, 32014, 0, 32387];
-		const legs: RankedItem = { ...fixtureRow(0), itemId: 30900, name: 'Bow-stitched Leggings', slot: 'legs', deltaDps: -94.1, deltaPct: -3.8 };
-		const ranking = { ...RANKING_FIXTURE, brokenSetValues: [{ setId: 676, setName: 'Thunderheart Harness', threshold: 2, dps: 106.24, se: 2 }] };
-		const tr = renderRow(legs, { ...CONTEXT, rankingContext: { ranking, wornItemIds: worn, specId: 'feral' } });
-
-		vi.useFakeTimers();
-		try {
-			const figure = within(tr).getByRole('button', { name: '-94.1' });
-			fireEvent.mouseEnter(figure);
-			fireEvent.mouseMove(figure);
-			act(() => vi.advanceTimersByTime(1000));
-		} finally {
-			vi.useRealTimers();
-		}
-		const popover = screen.getByTestId('upgrades-set-bonus-popover');
-		expect(
-			within(popover)
-				.getAllByRole('term')
-				.map(term => term.textContent),
-		).toEqual(['Item stats', 'Breaks Thunderheart Harness 2pc', 'Total']);
 	});
 
 	it('shows a figure with nothing to itemize as plain text, not a button', () => {

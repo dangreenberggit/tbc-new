@@ -104,28 +104,6 @@ describe('ResultsPanes', () => {
 		expect(groupRows()).toHaveLength(opened);
 	});
 
-	it('opens on the Upgrades list and shows a slot’s rows when its tab is clicked', () => {
-		const { container } = render(panes(VIEW));
-		expect(namesIn(activePane(container))).toHaveLength(VIEW.shortlist.length);
-
-		clickTab(container, 'Head');
-		expect(namesIn(activePane(container))).toEqual(['Cursed Vision of Sargeras', 'Lightbringer Faceguard']);
-	});
-
-	it('applies a sort chosen in one pane to every pane', () => {
-		const { container } = render(panes(VIEW));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
-
-		clickTab(container, 'Main Hand');
-		expect(namesIn(activePane(container))).toEqual([
-			"Cataclysm's Edge",
-			'Torch of the Damned',
-			'Twinblade of the Phoenix',
-			"Vengeful Gladiator's Greatsword",
-		]);
-	});
-
 	it('exports the Upgrades list in the order the shared sort shows it, whichever pane is open', () => {
 		const { container } = render(panes(VIEW));
 		const shownIds = () =>

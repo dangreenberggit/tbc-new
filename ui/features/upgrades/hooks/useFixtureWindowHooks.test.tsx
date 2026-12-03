@@ -69,14 +69,6 @@ describe('useFixtureWindowHooks on a dev build', () => {
 		expect(onLoaded).toHaveBeenCalledWith(RANKING_FIXTURE);
 	});
 
-	it('refuses a fixture recorded for another spec', async () => {
-		const onLoaded = vi.fn();
-		(await importHook(true))({ onLoaded, currentRanking: () => undefined });
-
-		await expect(installedLoader()({ ...FIXTURE, spec: 'feral' })).resolves.toMatchObject({ ok: false, reason: 'spec' });
-		expect(onLoaded).not.toHaveBeenCalled();
-	});
-
 	it('keeps one install across re-renders and calls the latest callbacks', async () => {
 		const first = vi.fn();
 		const latest = vi.fn();

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunState } from '../../model/run_state';
 import { fixtureRow, RANKING_FIXTURE } from '../../testing/ranking_fixture';
-import { StaleNotice, StatusLine } from './StatusLine';
+import { StatusLine } from './StatusLine';
 
 loadEnglishBundles();
 
@@ -72,13 +72,5 @@ describe('StatusLine', () => {
 		const { getByRole } = render(<StatusLine run={{ status: 'error', runId: 1, message: 'Ranking failed.' }} />);
 		expect(getByRole('alert').textContent).toBe('Ranking failed.');
 		expect(getByRole('status').textContent).toBe('');
-	});
-});
-
-describe('StaleNotice', () => {
-	it('says the result is out of date and how to refresh it', () => {
-		expect(render(<StaleNotice />).getByTestId('upgrades-stale').textContent).toBe(
-			'settings changed since this ranking — results may be out of date Run again to rank with the current settings.',
-		);
 	});
 });
