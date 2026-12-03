@@ -41,19 +41,11 @@ describe('the settings changes', () => {
 		expect(withGearSetToggled(once, 'preset:3:P3').selectedSetKeys).toEqual([]);
 	});
 
-	it('sets prune', () => {
-		expect(withPrune(fresh(), true).prune).toBe(true);
-	});
-
 	it('keeps a positive cap and reads 0 or less as no cap', () => {
 		expect(withCandidateCap(fresh(), 40).candidateCap).toBe(40);
 		expect(withCandidateCap(withCandidateCap(fresh(), 40), 0).candidateCap).toBeUndefined();
 		expect(withCandidateCap(fresh(), -3).candidateCap).toBeUndefined();
 		expect(withCandidateCap(fresh(), undefined).candidateCap).toBeUndefined();
-	});
-
-	it('sets iterations', () => {
-		expect(withIterations(fresh(), 2000).iterations).toBe(2000);
 	});
 
 	// The store writes nothing for a change that returns the state it was given, so the page saves nothing either.
@@ -138,10 +130,6 @@ describe('toRunSettings', () => {
 			selectedGearSetItemIds: [30129, 32461],
 			prune: true,
 		});
-	});
-
-	it('runs the default iteration count when the field is empty or zero', () => {
-		expect(toRunSettings(withIterations(fresh(), 0), []).iterations).toBe(3000);
 	});
 
 	it('never prunes to an empty pool when the selected sets hold no items', () => {

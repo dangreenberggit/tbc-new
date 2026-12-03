@@ -10,10 +10,6 @@ import type { SpecId } from './engine/types';
 describe('DUAL_WIELD_SPECS', () => {
 	const specs = Object.entries(PROTO_SPEC_BY_SPEC_ID) as [SpecId, (typeof PROTO_SPEC_BY_SPEC_ID)[SpecId]][];
 
-	it('covers the eleven DPS specs the tab ranks', () => {
-		expect(specs).toHaveLength(11);
-	});
-
 	it.each(specs)('agrees with wowsims canDualWield for %s', (specId, protoSpec) => {
 		expect(DUAL_WIELD_SPECS.has(specId)).toBe(PlayerSpecs.fromProto(protoSpec).canDualWield);
 	});

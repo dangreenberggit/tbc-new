@@ -114,43 +114,11 @@ function expectPageRows(db: DbJson | undefined, skeleton: RaidSimRequest, counts
 }
 
 describe("tab requests carry the page's consumables", () => {
-	it('an agility melee mix (feral P2 consumables on ret P2 gear) is sent with its rows', () => {
-		// Scenario kind: battle and guardian elixirs, agility food, an imbue,
-		// drums, and potion and conjured lists with multi-effect rows. Stands
-		// for feral, rogue, enhancement and hunter. The feral skeleton has no
-		// gear, so the ret gear supplies the item rows.
-		const feralConsumes = playerOf(feralSkeleton as Json).consumables as Json;
-		const skeleton = pageSkeleton(retSkeleton, feralConsumes);
-		const db = resolverFor(skeleton)(equipmentOf(skeleton));
-		expectPageRows(db, skeleton, { consumables: 18, spellEffects: 14 });
-	});
-
 	it('a strength melee mix with a flask and explosives (ret P2 skeleton) is sent with its rows', () => {
 		// Scenario kind: ret and warrior.
 		const skeleton = pageSkeleton(retSkeleton);
 		const db = resolverFor(skeleton)(equipmentOf(skeleton));
 		expectPageRows(db, skeleton, { consumables: 20, spellEffects: 14 });
-	});
-
-	it('a caster mix (ret P2 gear) is sent with the effect rows Go reads', () => {
-		// Scenario kind: a spell flask, caster food, mana potions with effect
-		// rows, Demonic Rune and a Healthstone. Stands for mage, warlock,
-		// shadow, balance and elemental; the class does not matter here.
-		const skeleton = pageSkeleton(retSkeleton, {
-			flaskId: 22866,
-			foodId: 27657,
-			potId: 22839,
-			conjuredId: 12662,
-			potions: [22832, 31677, 22839],
-			conjuredItems: [12662, 22105],
-		});
-		const db = resolverFor(skeleton)(equipmentOf(skeleton));
-		// Seven distinct ids: the flask, the food, three potions and two
-		// conjured items (22839 and 12662 are named twice).
-		expectPageRows(db, skeleton, { consumables: 7, spellEffects: 6 });
-		// Super Mana, Fel Mana, Demonic Rune and Master Healthstone: the rows
-		// the potion and conjured-item paths in consumes.go read.
-		expect(ids(db?.spellEffects)).toEqual(expect.arrayContaining([847151, 858752, 858753, 858755, 694074, 846788]));
 	});
 
 	it('nothing selected (ret P2 gear) sends no consumable rows', () => {

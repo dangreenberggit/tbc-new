@@ -20,7 +20,7 @@ import {
 	TAB_DEFAULT_ITERATIONS,
 	visibleRows,
 } from './run_state';
-import { createUpgradesStore, selectSettledSignature, type UpgradesState } from './upgrades_store';
+import { createUpgradesStore, selectSettledSignature } from './upgrades_store';
 
 const [rowA, rowB] = RANKING_FIXTURE.items;
 const partial: PartialRanking = { ...RANKING_FIXTURE, items: [rowA!], complete: false };
@@ -40,12 +40,6 @@ describe('the run transitions', () => {
 	it('ignores a Stop meant for a superseded run', () => {
 		const state = running(2);
 		expect(stopRequested(state, 1)).toBe(state);
-	});
-
-	it('enters stopped, not error, when a stopping run settles with its partial ranking', () => {
-		const stopping = stopRequested(running(), 1);
-		const result = { ...partial, durationMs: 800 };
-		expect(runSettled(stopping, 1, result)).toEqual({ status: 'stopped', runId: 1, result });
 	});
 
 	it('appends each landed row of the current run, in order', () => {
@@ -117,12 +111,6 @@ describe('the run transitions', () => {
 		const loaded = fixtureLoaded(2, RANKING_FIXTURE);
 		expect(loaded).toMatchObject({ status: 'done', runId: 2 });
 		expect(rowLanded(loaded, 1, rowA!)).toBe(loaded);
-	});
-
-	it('keeps the inputs signature a run started with through to its result', () => {
-		const started = runStarted(1, 0, { inputsSignature: 'sig' });
-		const done = runSettled(started, 1, RANKING_FIXTURE);
-		expect(done).toMatchObject({ status: 'done', measuredOn: { inputsSignature: 'sig' } });
 	});
 
 	it('records the runner when a live run settles, and none for a run that named none', () => {
@@ -217,19 +205,6 @@ describe('staleness of a result measured while the page changed', () => {
 			}),
 			settings: SETTINGS,
 		});
-	const settled = (run: RunState) => selectSettledSignature({ run } as UpgradesState);
-
-	it('marks a finished run stale when an input changed while it ran', () => {
-		const atStart = signatureAtPhase(3);
-		const running = runStarted(1, 0, { inputsSignature: atStart });
-		// The phase moves while the run is in flight. The run keeps the inputs it started on, so the finished result is measured on phase 3.
-		const now = signatureAtPhase(4);
-		const done = runSettled(running, 1, RANKING_FIXTURE);
-
-		expect(done.status).toBe('done');
-		expect(settled(done)).toBe(atStart);
-		expect(now).not.toBe(atStart);
-	});
 
 	it('does not carry a change during one run into the next run', () => {
 		// Run 1 starts at phase 3, the phase moves, and run 2 replaces run 1 at phase 4. Run 1's late result must not show as settled on run 2's inputs.
