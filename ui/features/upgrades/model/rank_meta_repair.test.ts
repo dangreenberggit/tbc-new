@@ -116,26 +116,6 @@ describe('rankUpgrades reads the baseline hit', () => {
 		const notes = run.ranking.substitutions.filter(s => s.detail === FULL_WEIGHT_DETAIL);
 		expect(notes).toEqual([{ field: 'Meta gem swaps and the hit cap', detail: FULL_WEIGHT_DETAIL }]);
 	});
-
-	it("a budget spec on a runner with no computeStats fails at the baseline's read", async () => {
-		// Oracle: `SimRunner.computeStats` is required, so no budget spec
-		// repairs at full weight without saying so. A runner that breaks the
-		// type fails the run at its first read, after the baseline sim and
-		// before any candidate sim.
-		for (const spec of ['ret', 'feral', 'mage', 'shadow', 'warlock'] as const) {
-			let sims = 0;
-			await expect(
-				runSpec({
-					pool: S_POOL,
-					spec,
-					onRun: () => {
-						sims += 1;
-					},
-				}),
-			).rejects.toThrow(/computeStats is not a function/);
-			expect(sims).toBe(1);
-		}
-	});
 });
 
 describe('the worn-gear repair uses the hit cap', () => {

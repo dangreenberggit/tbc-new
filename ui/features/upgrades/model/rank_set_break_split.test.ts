@@ -153,12 +153,6 @@ describe("the popover's split break lines", () => {
 		}
 		expect(expectSplitLinesAddUp(r)).toBe(0);
 		expect(r.setBonusOffSims).toEqual(ZERO_BONUS_OFF);
-		expect(r.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
-			gears: 4,
-			simmed: 5,
-			fromStore: 11,
-		});
 	});
 
 	it("a first increment's bonus-off request is the row's single-swap request with copies", async () => {

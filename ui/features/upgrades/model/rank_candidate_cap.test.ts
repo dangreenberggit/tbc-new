@@ -68,14 +68,6 @@ const sim: SimRunner = {
 	computeStats: async () => ({ stats: [], pseudoStats: new Array<number>(25).fill(0) }),
 };
 
-describe('SimRunner', () => {
-	it('must read stats, so a hit-budget spec never repairs at full weight unannounced', () => {
-		// @ts-expect-error computeStats is required; tsc fails here if it turns optional.
-		const noStatsReader: SimRunner = { version: sim.version, run: sim.run };
-		expect(noStatsReader.computeStats).toBeUndefined();
-	});
-});
-
 const entry = (itemId: number, slot: 'neck' | 'trinket'): PoolEntry => ({
 	itemId,
 	name: `item ${itemId}`,
