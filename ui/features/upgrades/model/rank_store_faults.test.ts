@@ -139,10 +139,10 @@ class FaultingStore implements Store {
 /**
  * One cold run as the tab calls it (`model/run.ts`: set-bonus sims and the set screen
  * on), one sim at a time so the store calls come in a fixed order, with the store
- * failing call `faultAt`. With `stopAtSim`, Stop is pressed during that sim.
+ * failing call `faultAt`. With `stopAtSim`, Stop is pressed during that sim. With
+ * `store`, the run uses that store, so a second run can read what the first saved.
  */
-async function runWithFault(faultAt?: number, stopAtSim?: number) {
-	const store = new FaultingStore(faultAt);
+async function runWithFault(faultAt?: number, stopAtSim?: number, store = new FaultingStore(faultAt)) {
 	const controller = new AbortController();
 	const weights = epWeightsFileFor('feral');
 	const outcome = await rankUpgrades(
@@ -227,5 +227,18 @@ describe('rankUpgrades: a run Stop cut short', () => {
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);
 		expect(stopped.calls.filter(call => call.method === 'put' && call.key?.startsWith('ranking:'))).toEqual([]);
+	});
+});
+
+describe('rankUpgrades: a second run with nothing changed', () => {
+	it('is answered from the ranking the first run saved, reading no sim', async () => {
+		const store = new FaultingStore(undefined);
+		const first = await runWithFault(undefined, undefined, store);
+		const firstCalls = store.calls.length;
+		const second = await runWithFault(undefined, undefined, store);
+		const secondCalls = store.calls.slice(firstCalls);
+		expect(secondCalls.filter(call => call.key?.startsWith('sim:'))).toEqual([]);
+		expect(secondCalls.filter(call => call.key?.startsWith('ranking:')).map(call => call.method)).toEqual(['get']);
+		expect(second.outcome).toEqual(first.outcome);
 	});
 });

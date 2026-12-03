@@ -136,4 +136,8 @@ describe('toRunSettings', () => {
 		const state = withPrune(withGearSetToggled(fresh(), 'saved:empty'), true);
 		expect(toRunSettings(state, []).prune).toBe(false);
 	});
+
+	it('runs the default iteration count when the field is empty or zero', () => {
+		expect(toRunSettings(withIterations(fresh(), 0), []).iterations).toBe(3000);
+	});
 });

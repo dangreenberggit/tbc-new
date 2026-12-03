@@ -102,6 +102,8 @@ describe('useUpgradesSettings', () => {
 		});
 		expect(tabStore.getState().settings).toMatchObject({ iterations: 2000, candidateCap: 40 });
 		expect(view.result.current.runSettings).toMatchObject({ iterations: 2000, candidateCap: 40 });
+		// The iterations and cap fields read `store`, so the numbers typed must be there.
+		expect(view.result.current.store.getState().settings).toMatchObject({ iterations: 2000, candidateCap: 40 });
 	});
 
 	it('shows the phase’s default sets before any write, though the store holds none yet', () => {
