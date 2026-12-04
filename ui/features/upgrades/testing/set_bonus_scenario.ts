@@ -550,13 +550,6 @@ export function completeRanking(ranking: ScenarioRanking): Ranking {
 	return ranking;
 }
 
-/** Runs a scenario with the set measurement off and on, for the sim-count invariant. */
-export async function runOffOn(scenario: Omit<Scenario, 'measureSetBonuses'>): Promise<{ off: ScenarioRun; on: ScenarioRun }> {
-	const off = await runScenario(scenario);
-	const on = await runScenario({ ...scenario, measureSetBonuses: true });
-	return { off, on };
-}
-
 export function bsvDps(ranking: ScenarioRanking, setId: number, threshold: number): number | undefined {
 	return (ranking.brokenSetValues ?? []).find(b => b.setId === setId && b.threshold === threshold)?.dps;
 }
@@ -668,13 +661,14 @@ export const NEUTRAL_HANDS_LEGS: PoolSpec[] = [
 	{ itemId: NEUTRAL.legs[0], slot: 'legs' },
 ];
 
-/** Malorne candidates over worn Thunderheart hands and legs, with the set measurement off and on. */
+/** Malorne candidates over worn Thunderheart hands and legs, with the set measurement on. */
 export async function runMalorneOverThunderheart2pc(setBonuses?: SetBonusTable) {
-	return runOffOn({
+	return runScenario({
 		worn: TH_HANDS_LEGS,
 		pool: [...setPool(MALORNE), ...NEUTRAL_HANDS_LEGS],
 		itemValue: withSetValues(Object.values(MALORNE)),
 		...(setBonuses ? { setBonuses } : {}),
+		measureSetBonuses: true,
 	});
 }
 

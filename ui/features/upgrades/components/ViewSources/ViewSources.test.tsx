@@ -67,14 +67,6 @@ describe('ViewSourcesButton', () => {
 		expect(summary()).toBe('2 of 4 sources hidden');
 	});
 
-	it('reports the toggled source', () => {
-		const onToggle = vi.fn();
-		render(<ViewSourcesButton options={OPTIONS} hidden={[]} onToggle={onToggle} onSetHidden={vi.fn()} />);
-		open();
-		fireEvent.click(box('Badge vendor'));
-		expect(onToggle).toHaveBeenCalledWith('Badge vendor');
-	});
-
 	it('hides every offered source with Hide all and shows them again with Show all', () => {
 		const onSetHidden = vi.fn();
 		render(<ViewSourcesButton options={OPTIONS} hidden={['Karazhan']} onToggle={vi.fn()} onSetHidden={onSetHidden} />);

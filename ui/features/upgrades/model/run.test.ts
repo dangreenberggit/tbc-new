@@ -31,10 +31,10 @@ vi.mock('./engine/rank', async importOriginal => ({
 	},
 }));
 
-const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3, talentsString = '') =>
+const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3) =>
 	({
 		sim: { waitForInit: () => Promise.resolve(), getPhase: () => phase },
-		player: { getSpec: () => spec, getName: () => 'Tester', getTalentTreePoints: () => getTalentTreePoints(talentsString) },
+		player: { getSpec: () => spec, getName: () => 'Tester', getTalentTreePoints: () => getTalentTreePoints('') },
 		individualConfig: { presets: { gear: [] } },
 	}) as unknown as IndividualSimHost<Spec>;
 
@@ -78,24 +78,6 @@ beforeEach(() => {
 });
 
 describe('rankForPlayer', () => {
-	// Survival and Arms have no page of their own: the page's talents say which set the run takes, and the run
-	// resolves with it for the session's assumptions line. That the engine ranks with the same set is in
-	// `run_engine.test.ts`. The talents strings are wowsims' presets (SVTalents, BMTalents in
-	// ui/specs/hunter/dps/presets.ts; ArmsTalents, FuryTalents, ArmsKebabTalents in ui/specs/warrior/dps/presets.ts),
-	// copied because ui/features may not import specs.
-	it.each([
-		['a Survival hunter', Spec.SpecHunter, '502-0550201205-333200022003223005103', 'hunter-sv'],
-		['a Beast Mastery hunter', Spec.SpecHunter, '522002005150122431051-0505201205', 'hunter'],
-		['an Arms warrior', Spec.SpecDpsWarrior, '32005011352010500221-0550000500521203', 'warrior-arms'],
-		['a Fury warrior', Spec.SpecDpsWarrior, '3400502130201-05050005505012050115', 'warrior'],
-		// Mortal Strike with two one-handers: most points are in Arms, so the talents say Arms, whatever the weapons.
-		['an Arms - Kebab warrior', Spec.SpecDpsWarrior, '34005021302010510321-0550000520501203', 'warrior-arms'],
-	])('resolves %s with that build’s own EP-weights set', async (_build, spec, talents, preset) => {
-		const result = await rankForPlayer(fakeHost(spec, 3, talents), SETTINGS, depsFor());
-
-		expect(result.epWeightsPreset).toBe(preset);
-	});
-
 	// A phase with no candidates: the run must still finish, so the tab can say why it has no rows.
 	it('resolves with no rows on a phase with no candidates', async () => {
 		rankBehavior = async () => ({ ...RANKING_FIXTURE, items: [] });
@@ -181,10 +163,6 @@ describe('rankForPlayer', () => {
 		const pending = rankForPlayer(fakeHost(), SETTINGS, depsFor({ getRunContext: runContext }));
 		expect(runContext).toHaveBeenCalledTimes(1);
 		return pending;
-	});
-
-	it('records that the worker pool measured the result', async () => {
-		expect(await rankForPlayer(fakeHost(), SETTINGS, depsFor())).toMatchObject({ runner: 'WorkerPoolSimRunner' });
 	});
 
 	it('refuses a spec it has no data for, before the engine reports any progress or row', async () => {

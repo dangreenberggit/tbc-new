@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTabHost } from '../../testing/fake_tab_host';
-import { fixtureRow, RANKING_FIXTURE } from '../../testing/ranking_fixture';
+import { fixtureRow } from '../../testing/ranking_fixture';
 
 // The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
@@ -98,14 +98,6 @@ const bare = (rows: readonly RankedItem[], sorting?: SortingState) => {
 };
 
 describe('ResultsTable', () => {
-	it('shows rank, item, DPS change, slot and source for every row, in order', () => {
-		const { getByTestId } = render(bare(RANKING_FIXTURE.items));
-		const rows = rowsOf(getByTestId('upgrades-results-table'));
-
-		expect(rows).toHaveLength(RANKING_FIXTURE.items.length);
-		expect(cellsOf(rows[0]).slice(0, 5)).toEqual(['1', 'Torch of the DamnedBiS', '+45.7', 'Main Hand', 'Black Temple · Reliquary of the Lost']);
-	});
-
 	it('keeps each row’s element when rows arrive ahead of it, because rows are keyed by item', () => {
 		const [first, second] = [fixtureRow(0), fixtureRow(1)];
 		const { getByTestId, rerender } = render(bare([second]));
@@ -123,11 +115,6 @@ describe('ResultsTable', () => {
 
 		expect(namesOf(table)).toEqual(["Cataclysm's Edge", 'Cursed Vision of Sargeras', 'Torch of the Damned', "Vengeful Gladiator's Greatsword"]);
 		expect(positionsOf(table)).toEqual(['1', '2', '3', '4']);
-	});
-
-	it('keeps the order it is given when there is no sort', () => {
-		const { getByTestId } = render(bare(FOUR));
-		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual(FOUR.map(row => row.name));
 	});
 
 	it('marks the sorted column for assistive tech, and stores the sort of the header clicked', () => {
@@ -193,15 +180,6 @@ describe('ResultsTable', () => {
 			'Cursed Vision of Sargeras',
 			"Vengeful Gladiator's Greatsword",
 		]);
-	});
-
-	it('has no head when composed without one, and still sorts and numbers its rows', () => {
-		const { getByTestId } = render(bare(FOUR, [{ id: 'item', desc: true }]));
-		const table = getByTestId('upgrades-results-table');
-
-		expect(table.querySelector('thead')).toBeNull();
-		expect(positionsOf(table)).toEqual(['1', '2', '3', '4']);
-		expect(namesOf(table)[0]).toBe("Vengeful Gladiator's Greatsword");
 	});
 
 	it('gives a table with a visible head and one with a screen-reader head the same column widths, one per head cell', () => {

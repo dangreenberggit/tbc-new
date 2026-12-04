@@ -38,6 +38,7 @@ import {
 	warlockRun,
 	wornWithMetaOff,
 } from '../testing/meta_repair_runs';
+import { canonicalJson } from './engine/content-hash';
 import { candidateSwapWithRepairs } from './engine/gear-swap';
 import type { PlayerStatsObservation } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
@@ -116,26 +117,6 @@ describe('rankUpgrades reads the baseline hit', () => {
 		const notes = run.ranking.substitutions.filter(s => s.detail === FULL_WEIGHT_DETAIL);
 		expect(notes).toEqual([{ field: 'Meta gem swaps and the hit cap', detail: FULL_WEIGHT_DETAIL }]);
 	});
-
-	it("a budget spec on a runner with no computeStats fails at the baseline's read", async () => {
-		// Oracle: `SimRunner.computeStats` is required, so no budget spec
-		// repairs at full weight without saying so. A runner that breaks the
-		// type fails the run at its first read, after the baseline sim and
-		// before any candidate sim.
-		for (const spec of ['ret', 'feral', 'mage', 'shadow', 'warlock'] as const) {
-			let sims = 0;
-			await expect(
-				runSpec({
-					pool: S_POOL,
-					spec,
-					onRun: () => {
-						sims += 1;
-					},
-				}),
-			).rejects.toThrow(/computeStats is not a function/);
-			expect(sims).toBe(1);
-		}
-	});
 });
 
 describe('the worn-gear repair uses the hit cap', () => {
@@ -200,8 +181,12 @@ describe('the worn-gear repair uses the hit cap', () => {
 
 	it('a run that reads stats is keyed apart from rankings whose worn repair used full weight', async () => {
 		const run = await runSpec({ pool: S_POOL, computeStats: gearHitReads() });
-		expect(run.ranking.contentHash).toContain('"metaRepairHitCap":"worn-and-candidates"');
-		expect(run.ranking.contentHash).not.toContain('"metaRepairHitCap":true');
+		const hashed = JSON.parse(run.ranking.contentHash) as Record<string, unknown>;
+		expect(canonicalJson(hashed)).toBe(run.ranking.contentHash);
+		// Dropping the hit-cap field changes the key, so the field is hashed. That a full-weight
+		// run leaves the field out is the source's rule (rank-setup.ts), not checked here.
+		const { metaRepairHitCap: _, ...fullWeight } = hashed;
+		expect(canonicalJson(fullWeight)).not.toBe(run.ranking.contentHash);
 	});
 });
 

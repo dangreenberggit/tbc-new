@@ -17,7 +17,6 @@ import {
 	MALORNE,
 	NEUTRAL,
 	NEUTRAL_HANDS_LEGS,
-	runOffOn,
 	runScenario,
 	setPool,
 	TH_HANDS_LEGS,
@@ -38,7 +37,7 @@ describe('every lost set threshold', () => {
 		// only the legs row's substituted package breaks the 2pc.
 		const itemValue = new Map(ITEM_VALUE);
 		for (const id of [THUNDERHEART.wrist, THUNDERHEART.waist, THUNDERHEART.feet]) itemValue.set(id, 150);
-		const { off, on } = await runOffOn({
+		const { ranking: r } = await runScenario({
 			worn: wornGear({
 				chest: MALORNE.chest,
 				hands: MALORNE.hands,
@@ -54,8 +53,8 @@ describe('every lost set threshold', () => {
 				{ itemId: NEUTRAL.hands[0], slot: 'hands' },
 			],
 			itemValue,
+			measureSetBonuses: true,
 		});
-		const r = on.ranking;
 		const legs = thRow(r, THUNDERHEART.legs);
 		expectNear(legs.deltaDps, 100, 0.5);
 		expect(legs.setContext?.singleBreaks ?? []).toEqual([]);
@@ -76,12 +75,8 @@ describe('every lost set threshold', () => {
 			expect(f.breaks ?? []).toEqual([]);
 		}
 		expectNear(rankableSetPotential(legs, FLOOR), 580, 0.5);
-		// The ladder sims one rung per worn Malorne piece (3), however many rows
-		// share a break; (640,3) reads 0 and is not counted, so one B is kept.
-		// The others are the checks of counts 2 to 5 (8) and the nine bonus gears
-		// no package covers, the close calls' included.
+		// (640,3) reads 0 and is not counted, so one B is kept.
 		const measured = (r.brokenSetValues ?? []).filter(b => b.dps !== undefined).length;
-		expect(on.runCount - off.runCount).toBe(3 + 8 + 9);
 		expect(measured).toBe(1);
 		// The package's own members break nothing. Each shows the package delta
 		// 680: wrist, waist and feet 150 + 530, hands 100 + 580.

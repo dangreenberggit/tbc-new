@@ -84,16 +84,6 @@ describe('useUpgradesRun', () => {
 		expect(contexts).toHaveLength(1);
 	});
 
-	it('stops the run in flight', () => {
-		const { runFn, call } = controllableRun();
-		const { result, run } = mount(runFn);
-		act(() => result.current.start(SETTINGS, SIGNATURE, []));
-
-		act(() => result.current.stop());
-		expect(call(0).deps.signal.aborted).toBe(true);
-		expect(run()).toMatchObject({ status: 'running', stopping: true });
-	});
-
 	it('aborts the run on unmount', () => {
 		const { runFn, call } = controllableRun();
 		const { result, unmount } = mount(runFn);

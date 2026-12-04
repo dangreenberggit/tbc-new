@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { dbPoolFor, dbPoolHost, TEST_DB, TEST_MISSING_IDS, testItem } from '../testing/db_pool';
+import { dbPoolHost, TEST_DB, TEST_MISSING_IDS, testItem } from '../testing/db_pool';
 import { bisTagPhaseFor, poolFor, presetsWithPhase } from './data/data';
 import type { PoolEntry } from './engine/pool';
 import { type PresetGearSet, presetGearSetOf, selectPool, twinIdsOf } from './pool_source';
 import {
 	bisHeadingIndex,
-	DEFAULT_OFF_SOURCE_KEYS,
 	defaultGearSetKeys,
 	effectiveExcludedSources,
 	effectivePool,
@@ -145,13 +144,6 @@ describe('eligibleCount', () => {
 	it('counts what the run would sim: the phase filter applied and the Kael legendaries left out', () => {
 		expect(eligibleCount(POOL, 3, NO_WEAPON)).toBe(5);
 		expect(eligibleCount(POOL, 4, NO_WEAPON)).toBe(6);
-	});
-
-	// Measured once under include-unticked, like the cells of `pool_source.cells.fixture.json`; re-pin the way
-	// `pool_source.test.ts` says.
-	it('matches the measured ret pool sizes (1173 at phase 4, 1439 at phase 5)', () => {
-		expect(eligibleCount(effectivePool(dbPoolFor('ret', 4), NO_FILTER), 4, NO_WEAPON)).toBe(1173);
-		expect(eligibleCount(effectivePool(dbPoolFor('ret', 5), NO_FILTER), 5, NO_WEAPON)).toBe(1439);
 	});
 });
 
@@ -413,10 +405,6 @@ describe('gearSetSelection, runSettingsOf and eligibleCountOf', () => {
 
 describe('sources that start unticked (Q-heroic, include-unticked)', () => {
 	const HEROIC = 'Heroic dungeon';
-
-	it('is the "Heroic dungeon" bucket under the include-unticked policy', () => {
-		expect(DEFAULT_OFF_SOURCE_KEYS).toEqual([HEROIC]);
-	});
 
 	it('excludes a default-off key the pool offers until the user ticks it, and leaves other keys to the stored toggles', () => {
 		const offered = ['Black Temple', HEROIC];

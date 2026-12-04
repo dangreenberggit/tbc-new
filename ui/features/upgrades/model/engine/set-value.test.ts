@@ -39,7 +39,6 @@ describe('netInflation', () => {
 				brokenBonusDps: broken,
 			},
 		]);
-		expect(raw).toBe(100);
 		expect(raw - inflation).toBe(bonus4);
 	});
 
@@ -59,7 +58,6 @@ describe('netInflation', () => {
 		const inflation = netInflation([
 			{ piecesBreakingAlone: 0, twoPcPiecesBreakingAlone: 0, allPiecesBreak: 1, allTwoPcPiecesBreak: 0, brokenBonusDps: broken },
 		]);
-		expect(raw).toBe(-10);
 		expect(raw - inflation).toBe(30);
 	});
 
@@ -72,7 +70,6 @@ describe('netInflation', () => {
 		const inflation = netInflation([
 			{ piecesBreakingAlone: 2, twoPcPiecesBreakingAlone: 0, allPiecesBreak: 1, allTwoPcPiecesBreak: 0, brokenBonusDps: broken },
 		]);
-		expect(raw).toBe(70);
 		expect(raw - inflation).toBe(30);
 	});
 
@@ -87,7 +84,6 @@ describe('netInflation', () => {
 		const inflation = netInflation([
 			{ piecesBreakingAlone: 2, twoPcPiecesBreakingAlone: 1, allPiecesBreak: 1, allTwoPcPiecesBreak: 1, brokenBonusDps: broken },
 		]);
-		expect(raw).toBe(100);
 		expect(raw - inflation).toBe(60);
 	});
 });

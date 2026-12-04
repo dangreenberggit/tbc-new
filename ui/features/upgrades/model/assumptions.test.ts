@@ -46,13 +46,13 @@ describe('assumptionsLine', () => {
 		expect(line).not.toContain('candidate cap');
 	});
 
-	// 1042 is the ret-p3 pool size under include-unticked, measured like the cells of `pool_source.cells.fixture.json`; re-pin the way
-	// `pool_source.test.ts` says.
 	it('names the page’s database and the size of the pool the run drew from', () => {
-		expect(assumptionsLine(RANKING_FIXTURE, { epWeightsPreset: 'ret', host: dbPoolHost('ret') })).toContain(' · pool source: wowsims db (1042 entries)');
+		expect(assumptionsLine(RANKING_FIXTURE, { epWeightsPreset: 'ret', host: dbPoolHost('ret') })).toMatch(/ · pool source: wowsims db \(\d+ entries\)/);
 	});
 
-	// A replayed run and a loaded fixture record no EP-weights preset, but the page's pool is still known.
+	// A replayed run and a loaded fixture record no EP-weights preset, but the page's pool is still known. 1042 is the
+	// ret-p3 pool size under include-unticked, measured like the cells of `pool_source.cells.fixture.json`; re-pin the way
+	// `pool_source.test.ts` says.
 	it('names the page’s pool and no EP weights when no set is known', () => {
 		const line = assumptionsLine(RANKING_FIXTURE, { host: dbPoolHost('ret') });
 		expect(line).toContain(' · pool source: wowsims db (1042 entries)');

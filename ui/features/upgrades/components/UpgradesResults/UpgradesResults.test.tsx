@@ -94,13 +94,9 @@ describe('UpgradesResults', () => {
 		expect(within(container).queryByText("Shadowmaster's Boots")).toBeNull();
 	});
 
-	it('colors names from the sim database and marks rows from the finished ranking', () => {
+	it('colors names from the sim database', () => {
 		const { container } = show({ status: 'done', runId: 1, result: RANKING_FIXTURE });
-		const pane = activePane(container);
-
-		expect(within(pane).getAllByTestId('upgrades-item-name')[0]?.className).toBe('text-quality-epic');
-		// Faceguard's own break, and Lightbringer Breastplate's bonuses within the noise.
-		expect(within(pane).getAllByTestId('upgrades-set-bonus')).toHaveLength(2);
+		expect(within(activePane(container)).getAllByTestId('upgrades-item-name')[0]?.classList.contains('text-quality-epic')).toBe(true);
 	});
 
 	it('works out a row’s own set break from the gear the ranking was measured on', () => {

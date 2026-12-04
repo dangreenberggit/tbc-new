@@ -112,11 +112,6 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(Object.values(ALIASES).filter(dir => !existsSync(dir))).toEqual([]);
 	});
 
-	it('is reached through the tab body’s dynamic import', () => {
-		const tabBody = readFileSync(TAB_BODY, 'utf8');
-		expect(tabBody).toMatch(/import\(\s*'@features\/upgrades\//);
-	});
-
 	// A phase change made while the tab is closed must not download the tab's data.
 	it('is downloaded by the tab body only when the tab opens', () => {
 		expect(dynamicImports(readFileSync(TAB_BODY, 'utf8'))).toEqual(['@features/upgrades/components/UpgradesTab']);

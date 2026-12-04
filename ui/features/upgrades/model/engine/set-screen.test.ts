@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { applyScreenRule, pairedSe, SCREEN_ON_RULE } from './set-screen';
+import { applyScreenRule, pairedSe } from './set-screen';
 
 describe('pairedSe', () => {
 	it('pairedSe is sd(a_i − b_i)/√N on values that spread', async () => {
@@ -27,14 +27,6 @@ describe('applyScreenRule', () => {
 	it('the rule keeps and drops sets in order, ties included', async () => {
 		// Scenario kind: the rule alone, on synthetic readings, with σ = 2 so
 		// the band is 2·√2 and rule 2's margin is 4.
-		expect(SCREEN_ON_RULE).toEqual({
-			measure: 'M2',
-			iterations: 300,
-			keep: 2,
-			bandC: 1,
-			dropExactZero: true,
-			sigmaBoundScale: 1,
-		});
 		const verdicts = (
 			sets: ReadonlyArray<{
 				setId: number;

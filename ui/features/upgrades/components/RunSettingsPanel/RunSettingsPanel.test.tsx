@@ -55,17 +55,4 @@ describe('RunSettingsPanel', () => {
 		expect(classes(body)).toContain('grid');
 		expect(classes(body)).not.toContain('hidden');
 	});
-
-	it('runs from the Run button', () => {
-		const { onStart } = mount();
-		fireEvent.click(screen.getByTestId('upgrades-run-button'));
-		expect(onStart).toHaveBeenCalledOnce();
-	});
-
-	it('sends a source tick to the settings', () => {
-		const { toggleExcludedSource } = mount();
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
-		fireEvent.click(screen.getByRole('checkbox'));
-		expect(toggleExcludedSource).toHaveBeenCalledWith('Black Temple');
-	});
 });

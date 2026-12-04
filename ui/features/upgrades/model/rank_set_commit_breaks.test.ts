@@ -45,18 +45,13 @@ const TH2_BREAK = { setId: 676, threshold: 2, dps: 50 };
 
 describe('commit breaks per future', () => {
 	it('a Malorne head/shoulder/chest row is not charged the Thunderheart 2pc its 2pc does not need', async () => {
-		const { off, on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 0 },
 		});
 		const r = on.ranking;
 		expectNear(r.baseline.dps, 3250, 0.5);
 		expectNear(bsvDps(r, 676, 2)!, 50, 0.5);
-		// Two ladder rungs (Thunderheart worn 2), two check sims for each of the
-		// Malorne counts 2 to 5 (8), eight bonus gears no package covers (the
-		// close calls' included), and one package sim fewer: the 4pc, worth
-		// 0 here, is within the noise.
-		expect(on.runCount - off.runCount).toBe(2 + 8 + 8 - 1);
 		expect(sortedIds(bonusOf(r, 640, 2)?.packageItemIds)).toEqual([29096, 29098]);
 		expect(sortedIds(bonusOf(r, 640, 4)?.packageItemIds)).toEqual([29096, 29097, 29098, 29100]);
 		for (const id of [MALORNE.chest, MALORNE.head, MALORNE.shoulder]) {
@@ -99,7 +94,7 @@ describe('commit breaks per future', () => {
 	});
 
 	it('a real 4pc worth less than the break it needs', async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});

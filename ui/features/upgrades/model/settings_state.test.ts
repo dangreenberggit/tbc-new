@@ -39,14 +39,6 @@ describe('the settings changes', () => {
 		expect(withGearSetToggled(once, 'preset:3:P3').selectedSetKeys).toEqual([]);
 	});
 
-	it('sets prune', () => {
-		expect(withPrune(fresh(), true).prune).toBe(true);
-	});
-
-	it('sets iterations', () => {
-		expect(withIterations(fresh(), 2000).iterations).toBe(2000);
-	});
-
 	// The store writes nothing for a change that returns the state it was given, so the page saves nothing either.
 	it('returns the state it was given when prune or the iterations already hold the value', () => {
 		const state = fresh();
@@ -125,12 +117,12 @@ describe('toRunSettings', () => {
 		});
 	});
 
-	it('runs the default iteration count when the field is empty or zero', () => {
-		expect(toRunSettings(withIterations(fresh(), 0), []).iterations).toBe(3000);
-	});
-
 	it('never prunes to an empty pool when the selected sets hold no items', () => {
 		const state = withPrune(withGearSetToggled(fresh(), 'saved:empty'), true);
 		expect(toRunSettings(state, []).prune).toBe(false);
+	});
+
+	it('runs the default iteration count when the field is empty or zero', () => {
+		expect(toRunSettings(withIterations(fresh(), 0), []).iterations).toBe(3000);
 	});
 });

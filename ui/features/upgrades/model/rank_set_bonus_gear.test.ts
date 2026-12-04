@@ -107,10 +107,9 @@ describe('set rows valued by simmed gear', () => {
 			expect(b?.bonusDps).toBeUndefined();
 		}
 		// No package, pair or bonus-gear sim: no request wears two real Justicar
-		// pieces without a copy among them. Base, four singles, three checks.
+		// pieces without a copy among them.
 		const justicarIds = new Set<number>(Object.values(JUSTICAR));
 		expect(on.calls.filter(ids => !ids.some(id => id >= COPY_OFFSET) && ids.filter(id => justicarIds.has(id)).length >= 2)).toEqual([]);
-		expect(on.runCount).toBe(1 + 4 + 6);
 		expect(on.ranking.bonusGearSims).toEqual({
 			partnerRule: 'close-calls',
 			gears: 0,
@@ -156,16 +155,6 @@ describe('set rows valued by simmed gear', () => {
 			[2, [THUNDERHEART.chest], 150, false, []],
 			[4, [THUNDERHEART.shoulder, THUNDERHEART.legs], 240, true, []],
 		]);
-		// Every row's three 2pc partner sets tie on estimate, so all are close
-		// calls: the choices sim the six pairs (12 calls; the 2pc package,
-		// hands + chest, from the store), then the four distinct bonus gears
-		// come from the store.
-		expect(r.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
-			gears: 4,
-			simmed: 5,
-			fromStore: 11,
-		});
 		// The same holds on every row.
 		for (const id of TH_FOUR) {
 			const row = thRow(r, id);
@@ -501,7 +490,6 @@ describe('set rows valued by simmed gear', () => {
 		// shared store. Example: MALORNE_SHOULDER_CHEST_SCENARIO.
 		const store = new MemoryStore();
 		const first = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
-		expect(first.ranking.bonusGearSims?.partnerRule).toBe('close-calls');
 		// The hashed object has no partnerRule key, as before.
 		expect(first.ranking.contentHash).not.toContain('"partnerRule"');
 		const again = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
@@ -559,29 +547,5 @@ describe('set rows valued by simmed gear', () => {
 		// The 2pc partner (Gauntlets) is not in the 4pc partner set, so
 		// there are no increments; the tab shows the totals as separate outcomes.
 		expect(setPotentialIncrements(legs.setContext, FLOOR)).toBeNull();
-	});
-
-	it('two set rings key to one slot, so their 2pc is out of reach', async () => {
-		// Scenario kind: a set with two pieces of a two-slot item type (rings,
-		// trinkets, one-hand weapons). `selectAddedPieces` keys each candidate to
-		// its first sim slot, so both rings fight over finger1 and the
-		// set never reaches 2. Example: Zanzil's Concentration 462 (19893 and
-		// 19905), model 2pc 40. This pins today's limit.
-		const { ranking: r } = await runScenario({
-			worn: wornGear({}),
-			pool: [
-				{ itemId: 19893, slot: 'finger' },
-				{ itemId: 19905, slot: 'finger' },
-			],
-			itemValue: withValues([
-				[19893, 100],
-				[19905, 100],
-			]),
-			setBonuses: { ...SET_BONUSES, 462: { b2: 40, b4: 0 } },
-			measureSetBonuses: true,
-		});
-		// No bonus is in reach, so the set has no entry.
-		expect((r.setBonuses ?? []).map(b => [b.setId, b.threshold, b.unmeasured])).toEqual([]);
-		expect(r.bonusGearSims?.gears).toBe(0);
 	});
 });

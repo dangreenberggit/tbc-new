@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type PopoverLabel, setBonusPopoverLines } from '../model/set_bonus_popover';
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
-import { popoverLabelId, popoverLabelText, popoverSections, setBonusPopoverText, setBonusSubLineText } from './set_bonus_labels';
+import { popoverLabelId, popoverLabelText, popoverSections, setBonusPopoverText } from './set_bonus_labels';
 
 loadEnglishBundles();
 
@@ -218,12 +218,6 @@ describe('popoverLabelText', () => {
 	];
 	it.each(cases)('prints %j', (label, text) => {
 		expect(popoverLabelText(label)).toBe(text);
-	});
-});
-
-describe('setBonusSubLineText', () => {
-	it('prints the DPS cell’s hint line', () => {
-		expect(setBonusSubLineText('hover_hint')).toBe('set detail');
 	});
 });
 

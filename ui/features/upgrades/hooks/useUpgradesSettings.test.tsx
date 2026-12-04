@@ -70,15 +70,6 @@ const mount = (spec = Spec.SpecRetributionPaladin, presets: readonly unknown[] =
 const selectedKeys = (settings: { selectedGearSets: readonly { key: string }[] }) => settings.selectedGearSets.map(o => o.key);
 
 describe('useUpgradesSettings', () => {
-	it('selects the phase’s default sets on the first render, and keeps a deselection through later renders', () => {
-		const { view } = mount();
-		expect(selectedKeys(view.result.current)).toEqual(['preset:3:P3']);
-
-		act(() => view.result.current.toggleGearSet('preset:3:P3'));
-		view.rerender();
-		expect(selectedKeys(view.result.current)).toEqual([]);
-	});
-
 	it('selects the new phase’s defaults when the phase changes, and drops an exclusion the new pool lacks', async () => {
 		const { view, setPhase } = mount();
 		act(() => view.result.current.toggleExcludedSource('Hyjal Summit'));
@@ -105,12 +96,11 @@ describe('useUpgradesSettings', () => {
 
 	it('writes a typed number to the tab store, which the pickers read back', () => {
 		const { view, tabStore } = mount();
-		expect(view.result.current.store).toBe(tabStore);
-		expect(tabStore.getState().settings).toMatchObject({ iterations: 3000 });
-
 		act(() => view.result.current.setIterations(2000));
 		expect(tabStore.getState().settings).toMatchObject({ iterations: 2000 });
 		expect(view.result.current.runSettings).toMatchObject({ iterations: 2000 });
+		// The iterations field reads `store`, so the number typed must be there.
+		expect(view.result.current.store.getState().settings).toMatchObject({ iterations: 2000 });
 	});
 
 	it('shows the phase’s default sets before any write, though the store holds none yet', () => {

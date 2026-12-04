@@ -5,16 +5,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { B2_TH, B4_TH, bonusOf, bsvDps, completeRanking, FLOOR, MALORNE, runMalorneOverThunderheart2pc, sortedIds, thRow } from '../testing/set_bonus_scenario';
+import { B2_TH, B4_TH, bonusOf, bsvDps, FLOOR, MALORNE, runMalorneOverThunderheart2pc, sortedIds, thRow } from '../testing/set_bonus_scenario';
 import { rankableSetPotential, setPotentialTerms } from './engine/set-potential';
-import { applyView } from './engine/view';
 
 // The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe("other set pieces' own stats", () => {
 	it("a package member's ON figure equals the measured package delta", async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: B2_TH, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});
@@ -28,21 +27,12 @@ describe("other set pieces' own stats", () => {
 		}
 	});
 
-	it('with Set potential off, set rows sort on deltaDps alone', async () => {
-		const { on } = await runMalorneOverThunderheart2pc({
-			676: { b2: B2_TH, b4: B4_TH },
-			640: { b2: 40, b4: 30 },
-		});
-		const off = applyView(completeRanking(on.ranking), { withSetPotential: false });
-		expect(off.rows.map(row => row.itemId)).toEqual([29096, 29098, 29100, 8289, 10140, 29097, 29099]);
-	});
-
 	it("a worn bonus within the noise is not a break; the pieces' own stats still hold it", async () => {
 		// On the flag path a worn bonus that measures at or within the noise is
 		// not a break at all, so no line charges it and no piece adds it back.
 		// The chest row still ends at pkgΔ4, because the hands piece's own stats
 		// (its single, −2) hold the loss. The bonus is worth 2, below the 3 DPS bar.
-		const { on } = await runMalorneOverThunderheart2pc({
+		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: 2, b4: B4_TH },
 			640: { b2: 40, b4: 30 },
 		});

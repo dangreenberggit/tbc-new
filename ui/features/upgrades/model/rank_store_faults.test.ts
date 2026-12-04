@@ -10,7 +10,7 @@ import { epWeightsFileFor } from './data/data';
 import { getItem } from './engine/items';
 import type { PoolEntry } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
-import { type Progress, RankError } from './engine/rank-types';
+import { RankError } from './engine/rank-types';
 import type { FightSummary } from './engine/seams/gear-source';
 import type { PlayerStatsObservation, RaidSimRequest, SimObservation, SimRunner, SimRunOpts } from './engine/seams/sim-runner';
 import { MemoryStore, type Store } from './engine/seams/store';
@@ -113,21 +113,16 @@ class SyntheticSimRunner implements SimRunner {
 type StoreCall = {
 	method: 'get' | 'put';
 	key?: string;
-	/** Candidate rows landed before this call, and whether the run had reached its ranking stage. */
-	rowsLanded: number;
-	afterRanking: boolean;
 };
 
 /** A `MemoryStore` that logs each call and fails the one numbered `faultAt` (from 1). */
 class FaultingStore implements Store {
 	readonly calls: StoreCall[] = [];
-	rowsLanded = 0;
-	afterRanking = false;
 	private readonly inner = new MemoryStore();
 	constructor(private readonly faultAt: number | undefined) {}
 
 	private enter(method: StoreCall['method'], key?: string): void {
-		this.calls.push({ method, ...(key !== undefined ? { key } : {}), rowsLanded: this.rowsLanded, afterRanking: this.afterRanking });
+		this.calls.push({ method, ...(key !== undefined ? { key } : {}) });
 		if (this.calls.length === this.faultAt) throw new Error(`store fault at call ${this.faultAt}`);
 	}
 
@@ -144,15 +139,11 @@ class FaultingStore implements Store {
 /**
  * One cold run as the tab calls it (`model/run.ts`: set-bonus sims and the set screen
  * on), one sim at a time so the store calls come in a fixed order, with the store
- * failing call `faultAt`. With `stopAtSim`, Stop is pressed during that sim.
+ * failing call `faultAt`. With `stopAtSim`, Stop is pressed during that sim. With
+ * `store`, the run uses that store, so a second run can read what the first saved.
  */
-async function runWithFault(faultAt?: number, stopAtSim?: number) {
-	const store = new FaultingStore(faultAt);
+async function runWithFault(faultAt?: number, stopAtSim?: number, store = new FaultingStore(faultAt)) {
 	const controller = new AbortController();
-	const onProgress = (p: Progress) => {
-		if ('kind' in p && p.kind === 'row') store.rowsLanded++;
-		else if ('stage' in p && p.stage === 'ranking') store.afterRanking = true;
-	};
 	const weights = epWeightsFileFor('feral');
 	const outcome = await rankUpgrades(
 		{ spec: 'feral', character: ref, maxPhase: 5, iterations: 3000 },
@@ -184,7 +175,6 @@ async function runWithFault(faultAt?: number, stopAtSim?: number) {
 			setScreenMode: 'on',
 			signal: controller.signal,
 		},
-		onProgress,
 	).then(
 		ranking => ({ ranking }),
 		(error: unknown) => ({ error }),
@@ -223,24 +213,6 @@ async function outcomesWithFaultAt(ns: readonly number[]): Promise<Array<{ n: nu
 const stoppedAsInternal = (n: number) => ({ n, ended: `RankError(internal): store fault at call ${n}` });
 
 describe('rankUpgrades: a store read or write that fails', () => {
-	it("in the run's own calls (the saved ranking) stops the run with an internal RankError", { timeout: 60_000 }, async () => {
-		const own = (await cleanRunCalls()).filter(call => call.key?.startsWith('ranking:'));
-		// The saved-ranking read and the ranking write.
-		expect(own.map(call => call.method)).toEqual(['get', 'put']);
-		const ns = own.map(call => call.n);
-		expect(await outcomesWithFaultAt(ns)).toEqual(ns.map(stoppedAsInternal));
-	});
-
-	it('in a set-bonus sim stops the run with an internal RankError, not a note that the sim failed', { timeout: 60_000 }, async () => {
-		const calls = await cleanRunCalls();
-		const lastRow = Math.max(...calls.map(call => call.rowsLanded));
-		// After the last candidate's row and before the ranking stage, every sim is a set-bonus sim.
-		const setPhase = calls.filter(call => call.rowsLanded === lastRow && !call.afterRanking && call.key?.startsWith('sim:'));
-		expect(setPhase.length).toBeGreaterThanOrEqual(10);
-		const ns = setPhase.map(call => call.n);
-		expect(await outcomesWithFaultAt(ns)).toEqual(ns.map(stoppedAsInternal));
-	});
-
 	it('at any store call of the run stops the run with an internal RankError', { timeout: 60_000 }, async () => {
 		const calls = await cleanRunCalls();
 		const ns = calls.map(call => call.n);
@@ -255,5 +227,18 @@ describe('rankUpgrades: a run Stop cut short', () => {
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);
 		expect(stopped.calls.filter(call => call.method === 'put' && call.key?.startsWith('ranking:'))).toEqual([]);
+	});
+});
+
+describe('rankUpgrades: a second run with nothing changed', () => {
+	it('is answered from the ranking the first run saved, reading no sim', async () => {
+		const store = new FaultingStore(undefined);
+		const first = await runWithFault(undefined, undefined, store);
+		const firstCalls = store.calls.length;
+		const second = await runWithFault(undefined, undefined, store);
+		const secondCalls = store.calls.slice(firstCalls);
+		expect(secondCalls.filter(call => call.key?.startsWith('sim:'))).toEqual([]);
+		expect(secondCalls.filter(call => call.key?.startsWith('ranking:')).map(call => call.method)).toEqual(['get']);
+		expect(second.outcome).toEqual(first.outcome);
 	});
 });

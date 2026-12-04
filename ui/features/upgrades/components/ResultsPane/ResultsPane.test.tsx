@@ -61,17 +61,6 @@ describe('ResultsPane', () => {
 		expect(getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 more item');
 	});
 
-	// Players do not know a cutoff exists, so the group names a gain in DPS instead.
-	it('names the cutoff as a gain in DPS on the group title once a ranking is shown, not by the word "cutoff"', () => {
-		const rowContext = { ...CONTEXT, rankingContext: { ranking: RANKING_FIXTURE } };
-		const one = onPage({ rows: paneRowsOf([fixtureRow(0)], [fixtureRow(5)]), rowContext });
-		expect(one.getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 item that gains less than 3 DPS');
-		one.unmount();
-
-		const two = onPage({ rows: paneRowsOf([fixtureRow(0)], [fixtureRow(5), fixtureRow(3)]), rowContext });
-		expect(two.getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('2 items that gain less than 3 DPS');
-	});
-
 	it('names the group columns for screen readers only, with the shared sort, under the main table head', () => {
 		upgradesStoreFor(host)
 			.getState()

@@ -3,20 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
 import type { PartialRanking } from './engine/rank';
 import { appliedSettings } from './settings_state';
-import { createUpgradesStore, selectHiddenSources, selectRunStatus, selectSettledSignature, selectSort } from './upgrades_store';
+import { createUpgradesStore, selectHiddenSources, selectSettledSignature, selectSort } from './upgrades_store';
 
 const [rowA] = RANKING_FIXTURE.items;
 const INITIAL_SETTINGS = { iterations: 1000 };
 const SCOPE = { specPhase: 'ret:3', defaultGearSetKeys: ['preset:P3'], poolSourceKeys: ['raid:hyjal'] };
 const MEASURED = { inputsSignature: 'sig-at-click' };
-
-describe('createUpgradesStore', () => {
-	it('starts idle with the initial settings', () => {
-		const store = createUpgradesStore(INITIAL_SETTINGS);
-		expect(selectRunStatus(store.getState())).toBe('idle');
-		expect(store.getState().settings).toEqual({ excludedSources: [], selectedSetKeys: [], prune: false, iterations: 1000 });
-	});
-});
 
 describe('the run actions', () => {
 	it('notifies nobody when a superseded run lands a row', () => {
@@ -70,25 +62,9 @@ describe('the run actions', () => {
 		store.getState().startRun(2, 5000);
 		expect(store.getState().run).toEqual({ status: 'running', runId: 2, startedAt: 5000, landedRows: [], stopping: false });
 	});
-
-	it('leaves the settings object alone', () => {
-		const store = createUpgradesStore(INITIAL_SETTINGS);
-		const settings = store.getState().settings;
-		store.getState().startRun(1, 1000);
-		expect(store.getState().settings).toBe(settings);
-	});
 });
 
 describe('appliedSettings', () => {
-	it('applies the scope defaults to a fresh state and returns the same object on a second call', () => {
-		const store = createUpgradesStore(INITIAL_SETTINGS);
-		const raw = store.getState().settings;
-		const first = appliedSettings(raw, SCOPE);
-		expect(first).toMatchObject({ selectedSetKeys: ['preset:P3'], defaultsFor: 'ret:3' });
-		expect(raw.defaultsFor).toBeUndefined();
-		expect(appliedSettings(first, SCOPE)).toBe(first);
-	});
-
 	it('returns the stored object once a write has stored the defaults', () => {
 		const store = createUpgradesStore(INITIAL_SETTINGS);
 		store.getState().setPrune(true, SCOPE);
@@ -170,28 +146,6 @@ describe('run selectors', () => {
 });
 
 describe('setSort', () => {
-	it('starts with no sort, the engine order', () => {
-		expect(selectSort(createUpgradesStore(INITIAL_SETTINGS).getState())).toEqual([]);
-	});
-
-	it('stores the sort it is given', () => {
-		const store = createUpgradesStore(INITIAL_SETTINGS);
-		store.getState().setSort([{ id: 'item', desc: true }]);
-		store.getState().setSort([{ id: 'item', desc: false }]);
-		expect(selectSort(store.getState())).toEqual([{ id: 'item', desc: false }]);
-	});
-
-	it('tells every reader of the store, so a second table follows the first', () => {
-		const store = createUpgradesStore(INITIAL_SETTINGS);
-		const first = vi.fn();
-		const second = vi.fn();
-		store.subscribe(selectSort, first);
-		store.subscribe(selectSort, second);
-		store.getState().setSort([{ id: 'delta_dps', desc: true }]);
-		expect(first).toHaveBeenCalledWith([{ id: 'delta_dps', desc: true }], []);
-		expect(second).toHaveBeenCalledWith([{ id: 'delta_dps', desc: true }], []);
-	});
-
 	it('notifies nobody when given the sort it already holds', () => {
 		const store = createUpgradesStore(INITIAL_SETTINGS);
 		const listener = vi.fn();

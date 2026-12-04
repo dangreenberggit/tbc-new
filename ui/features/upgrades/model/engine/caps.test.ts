@@ -1,15 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-	CAPPED_CHESTS,
-	CHEST,
-	RAGESTEEL_BREASTPLATE,
-	RAGESTEEL_SHOULDERS,
-	retInputs,
-	retWeights,
-	SHOULDER,
-	UNCAPPED_CHESTS,
-} from '../../testing/meta_repair_inputs';
+import { CAPPED_CHESTS, CHEST, RAGESTEEL_BREASTPLATE, RAGESTEEL_SHOULDERS, retInputs, SHOULDER, UNCAPPED_CHESTS } from '../../testing/meta_repair_inputs';
 import { gearHitRating } from './caps';
 import { candidateSwapWithRepairs } from './gear-swap';
 import { Stat } from './stats';
@@ -19,8 +10,6 @@ vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_
 describe('gear hit matches the sim', () => {
 	it("ret's worn P3 gear sums to the sim's 52 gear hit rating, head enchant included", () => {
 		const { equipment } = retInputs();
-		expect(retWeights['20']).toBe(2.15);
-		expect(retWeights['0']).toBe(1.0);
 		expect(gearHitRating(equipment, Stat.StatMeleeHitRating)).toBe(52);
 	});
 

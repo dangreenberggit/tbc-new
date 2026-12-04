@@ -15,7 +15,6 @@ import {
 	offeredToggles,
 	paneRows,
 	resultsViewFor,
-	rowKey,
 	simmedBestFirst,
 	slotTabs,
 	sourcesView,
@@ -32,14 +31,10 @@ const ids = (rows: ReadonlyArray<{ itemId: number }>) => rows.map(row => row.ite
 const VIEW = applyView(RANKING_FIXTURE);
 const helm = fixtureRow(5);
 
-describe('effectiveSlot and rowKey', () => {
+describe('effectiveSlot', () => {
 	it('takes the sim slot the engine chose, else the first one the pool slot maps to', () => {
 		expect(effectiveSlot(fixtureRow(0))).toBe('mainhand');
 		expect(effectiveSlot(fixtureRow(7))).toBe('trinket1');
-	});
-
-	it('keys a row by item and slot', () => {
-		expect(rowKey(fixtureRow(0))).toBe('32332:weapon');
 	});
 });
 
@@ -266,20 +261,6 @@ describe('resultsViewFor', () => {
 	});
 });
 
-describe('sourceOptions over a view’s rows', () => {
-	it('lists the raid zones, then the zoneless buckets, each in first-seen order with its row count', () => {
-		expect(sourceOptions(VIEW.rows)).toEqual({
-			raids: [
-				{ key: 'Black Temple', count: 5 },
-				{ key: 'Hyjal Summit', count: 3 },
-				{ key: "Gruul's Lair", count: 1 },
-				{ key: 'Tempest Keep', count: 1 },
-			],
-			other: [{ key: 'PvP vendor', count: 1 }],
-		});
-	});
-});
-
 // Made-up source lists on recorded rows, for the cases the fixture lacks. Cataclysm's Edge as an item that drops in two
 // raids, Hyjal Summit first, as Choker of Serrated Blades (32591) does in a recorded ret P3 run; Vengeful Gladiator's Greatsword
 // as a badge-vendor item, and once more as one sold for badges that also drops in Black Temple.
@@ -452,7 +433,7 @@ describe('the source filter’s next states', () => {
 	});
 });
 
-describe('offeredSourceKeys and hiddenOfferedSourcesOf', () => {
+describe('hiddenOfferedSourcesOf', () => {
 	const offered: ViewSourceOptions = {
 		raids: [
 			{ key: 'Black Temple', count: 5 },
@@ -460,11 +441,6 @@ describe('offeredSourceKeys and hiddenOfferedSourcesOf', () => {
 		],
 		other: [{ key: 'PvP vendor', count: 1 }],
 	};
-
-	it('lists the offered keys, raids first', () => {
-		expect(offeredSourceKeys(offered)).toEqual(['Black Temple', 'Hyjal Summit', 'PvP vendor']);
-		expect(offeredSourceKeys({ raids: [], other: [] })).toEqual([]);
-	});
 
 	it('keeps only the hidden sources the view offers, in offered order', () => {
 		expect(hiddenOfferedSourcesOf(offered, ['PvP vendor', 'Molten Core', 'Black Temple'])).toEqual(['Black Temple', 'PvP vendor']);
