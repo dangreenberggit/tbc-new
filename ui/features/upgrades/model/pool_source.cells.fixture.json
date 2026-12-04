@@ -1,0 +1,279 @@
+{
+	"cells": {
+		"balance-p1": {
+			"exclude": 393,
+			"include": 433,
+			"bisRows": 25
+		},
+		"balance-p2": {
+			"exclude": 551,
+			"include": 591,
+			"bisRows": 16
+		},
+		"balance-p3": {
+			"exclude": 758,
+			"include": 798,
+			"bisRows": 16
+		},
+		"balance-p4": {
+			"exclude": 839,
+			"include": 879,
+			"bisRows": 16
+		},
+		"balance-p5": {
+			"exclude": 1037,
+			"include": 1077,
+			"bisRows": 17
+		},
+		"ele-p1": {
+			"exclude": 466,
+			"include": 518,
+			"bisRows": 28
+		},
+		"ele-p2": {
+			"exclude": 651,
+			"include": 703,
+			"bisRows": 16
+		},
+		"ele-p3": {
+			"exclude": 903,
+			"include": 955,
+			"bisRows": 16
+		},
+		"ele-p4": {
+			"exclude": 1013,
+			"include": 1065,
+			"bisRows": 15
+		},
+		"ele-p5": {
+			"exclude": 1253,
+			"include": 1305,
+			"bisRows": 17
+		},
+		"enh-p1": {
+			"exclude": 476,
+			"include": 529,
+			"bisRows": 26
+		},
+		"enh-p2": {
+			"exclude": 666,
+			"include": 719,
+			"bisRows": 17
+		},
+		"enh-p3": {
+			"exclude": 926,
+			"include": 979,
+			"bisRows": 16
+		},
+		"enh-p4": {
+			"exclude": 1037,
+			"include": 1090,
+			"bisRows": 16
+		},
+		"enh-p5": {
+			"exclude": 1290,
+			"include": 1343,
+			"bisRows": 17
+		},
+		"feral-p1": {
+			"exclude": 392,
+			"include": 433,
+			"bisRows": 33
+		},
+		"feral-p2": {
+			"exclude": 550,
+			"include": 591,
+			"bisRows": 23
+		},
+		"feral-p3": {
+			"exclude": 757,
+			"include": 798,
+			"bisRows": 18
+		},
+		"feral-p4": {
+			"exclude": 838,
+			"include": 879,
+			"bisRows": 18
+		},
+		"feral-p5": {
+			"exclude": 1036,
+			"include": 1077,
+			"bisRows": 16
+		},
+		"hunter-p1": {
+			"exclude": 436,
+			"include": 487,
+			"bisRows": 36
+		},
+		"hunter-p2": {
+			"exclude": 603,
+			"include": 654,
+			"bisRows": 25
+		},
+		"hunter-p3": {
+			"exclude": 837,
+			"include": 888,
+			"bisRows": 26
+		},
+		"hunter-p4": {
+			"exclude": 946,
+			"include": 997,
+			"bisRows": 27
+		},
+		"hunter-p5": {
+			"exclude": 1179,
+			"include": 1230,
+			"bisRows": 27
+		},
+		"mage-p1": {
+			"exclude": 295,
+			"include": 325,
+			"bisRows": 28
+		},
+		"mage-p2": {
+			"exclude": 404,
+			"include": 434,
+			"bisRows": 16
+		},
+		"mage-p3": {
+			"exclude": 553,
+			"include": 583,
+			"bisRows": 21
+		},
+		"mage-p4": {
+			"exclude": 608,
+			"include": 638,
+			"bisRows": 21
+		},
+		"mage-p5": {
+			"exclude": 741,
+			"include": 771,
+			"bisRows": 21
+		},
+		"ret-p1": {
+			"exclude": 505,
+			"include": 562,
+			"bisRows": 26
+		},
+		"ret-p2": {
+			"exclude": 710,
+			"include": 767,
+			"bisRows": 16
+		},
+		"ret-p3": {
+			"exclude": 985,
+			"include": 1042,
+			"bisRows": 17
+		},
+		"ret-p4": {
+			"exclude": 1116,
+			"include": 1173,
+			"bisRows": 17
+		},
+		"ret-p5": {
+			"exclude": 1382,
+			"include": 1439,
+			"bisRows": 17
+		},
+		"rogue-p1": {
+			"exclude": 388,
+			"include": 429,
+			"bisRows": 28
+		},
+		"rogue-p2": {
+			"exclude": 535,
+			"include": 576,
+			"bisRows": 17
+		},
+		"rogue-p3": {
+			"exclude": 740,
+			"include": 781,
+			"bisRows": 17
+		},
+		"rogue-p4": {
+			"exclude": 824,
+			"include": 865,
+			"bisRows": 17
+		},
+		"rogue-p5": {
+			"exclude": 1024,
+			"include": 1065,
+			"bisRows": 17
+		},
+		"shadow-p1": {
+			"exclude": 311,
+			"include": 340,
+			"bisRows": 25
+		},
+		"shadow-p2": {
+			"exclude": 432,
+			"include": 461,
+			"bisRows": 25
+		},
+		"shadow-p3": {
+			"exclude": 593,
+			"include": 622,
+			"bisRows": 31
+		},
+		"shadow-p4": {
+			"exclude": 647,
+			"include": 676,
+			"bisRows": 31
+		},
+		"shadow-p5": {
+			"exclude": 792,
+			"include": 821,
+			"bisRows": 31
+		},
+		"warlock-p1": {
+			"exclude": 301,
+			"include": 333,
+			"bisRows": 35
+		},
+		"warlock-p2": {
+			"exclude": 414,
+			"include": 446,
+			"bisRows": 17
+		},
+		"warlock-p3": {
+			"exclude": 567,
+			"include": 599,
+			"bisRows": 15
+		},
+		"warlock-p4": {
+			"exclude": 622,
+			"include": 654,
+			"bisRows": 15
+		},
+		"warlock-p5": {
+			"exclude": 759,
+			"include": 791,
+			"bisRows": 17
+		},
+		"warrior-p1": {
+			"exclude": 551,
+			"include": 613,
+			"bisRows": 32
+		},
+		"warrior-p2": {
+			"exclude": 768,
+			"include": 830,
+			"bisRows": 23
+		},
+		"warrior-p3": {
+			"exclude": 1074,
+			"include": 1136,
+			"bisRows": 23
+		},
+		"warrior-p4": {
+			"exclude": 1216,
+			"include": 1278,
+			"bisRows": 24
+		},
+		"warrior-p5": {
+			"exclude": 1518,
+			"include": 1580,
+			"bisRows": 19
+		}
+	}
+}

@@ -1,0 +1,21 @@
+{
+	"source": "wowsims/tbc-new ui/specs/druid/balance/presets.ts PreRaidEPWeights",
+	"pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
+	"label": "Pre-raid",
+	"notes": [
+		"Transcribed from ui/specs/druid/balance/presets.ts.",
+		"ui/specs/druid/balance/spec.ts:60 wires Phase3EPWeights as the default. DefaultEPWeights, labelled 'Default (P2)', is an alias of Phase2EPWeights (presets.ts:132)."
+	],
+	"weights": {
+		"3": 0.61,
+		"5": 1.0,
+		"6": 0.99,
+		"10": 0.01,
+		"12": 1.76,
+		"13": 0.67,
+		"14": 1.24,
+		"16": 0.13,
+		"35": 0.05
+	},
+	"pseudoWeights": {}
+}
