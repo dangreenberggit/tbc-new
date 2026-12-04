@@ -92,6 +92,18 @@ describe('useRunStale', () => {
 		expect(view.result.current.stale).toBe(true);
 	});
 
+	it('marks a result stale when a tab setting or the iterations change', async () => {
+		const { view, finishRun } = mountRun();
+		await finishRun();
+
+		view.rerender({ settings: { ...SETTINGS, excludedSources: ['Black Temple'] } });
+		expect(view.result.current.stale).toBe(true);
+		view.rerender({ settings: { ...SETTINGS, iterations: 2000 } });
+		expect(view.result.current.stale).toBe(true);
+		view.rerender({ settings: SETTINGS });
+		expect(view.result.current.stale).toBe(false);
+	});
+
 	it('keeps a result current through an edit the run does not read, and a render with the same settings', async () => {
 		const { view, changeSeed, finishRun } = mountRun();
 		await finishRun();
