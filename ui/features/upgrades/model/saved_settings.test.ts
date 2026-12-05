@@ -85,14 +85,6 @@ describe('openSavedUpgradesStore', () => {
 		expect(state.view).toEqual({ withSetPotential: false, onlyBis: false });
 	});
 
-	it('lets the dev link’s iterations win over the saved ones, as a settings link wins over saved settings in the sim', () => {
-		const storage = memoryStorage();
-		const first = openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY);
-		first.getState().setIterations(5000, undefined);
-
-		expect(openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY, { iterations: 300 }).getState().settings.iterations).toBe(300);
-	});
-
 	it('restores no cap: a page without the dev link runs uncapped whatever a dev page set', () => {
 		const storage = memoryStorage({ [KEY]: JSON.stringify({ version: SAVED_VERSION, settings: { candidateCap: 25 } }) });
 		const devPage = openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY, { candidateCap: 3 });

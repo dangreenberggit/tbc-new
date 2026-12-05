@@ -7,24 +7,21 @@ import { useRunStale } from '@features/upgrades/hooks/useRunStale';
 import { useUpgradesRun } from '@features/upgrades/hooks/useUpgradesRun';
 import { useUpgradesSettings } from '@features/upgrades/hooks/useUpgradesSettings';
 import { selectRun, useUpgradesStore } from '@features/upgrades/hooks/useUpgradesStore';
-import { specIdFor } from '@features/upgrades/model/run';
+import { rankForPlayer, specIdFor } from '@features/upgrades/model/run';
 import { inputsSignature, pageInputsSignature } from '@features/upgrades/model/run_inputs';
 import { finishedRanking, measuredOnOf } from '@features/upgrades/model/run_state';
 import { DEV_FLAGS } from '@features/upgrades/utils/dev_flags';
-import { runFnForFlags } from '@features/upgrades/utils/run_fn_for_flags';
 import { usePlayer, useSim } from '@sim/context/SimHostContext';
 import { useSimReady } from '@sim/hooks/useSimReady';
 import { TabPanelColumns } from '@ui-kit/TabPanelColumns';
 import { useCallback } from 'react';
-
-const RUN_FN = runFnForFlags(DEV_FLAGS);
 
 export const UpgradesTabBodyInner = () => {
 	const sim = useSim();
 	const player = usePlayer();
 	const ready = useSimReady();
 	const run = useUpgradesStore(selectRun);
-	const { start, stop, loadFixture } = useUpgradesRun(RUN_FN);
+	const { start, stop, loadFixture } = useUpgradesRun(rankForPlayer);
 	const settings = useUpgradesSettings();
 	const { runSettings } = settings;
 	const stale = useRunStale(runSettings);

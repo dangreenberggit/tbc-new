@@ -3,7 +3,7 @@ import { fakeHost as fakeSimHost } from '@sim/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
-import { fetchFixture, FIXTURE_SCHEMA_VERSION, loadFixture, type TabFixture, validateFixture } from './fixture';
+import { FIXTURE_SCHEMA_VERSION, loadFixture, type TabFixture, validateFixture } from './fixture';
 
 const FIXTURE: TabFixture = {
 	schemaVersion: FIXTURE_SCHEMA_VERSION,
@@ -60,21 +60,5 @@ describe('loadFixture', () => {
 		await expect(loadFixture(host, FIXTURE, show)).resolves.toEqual({ ok: false, reason: 'spec', detail: 'fixture is ret, page is feral' });
 		expect(calls).toEqual([]);
 		expect(show).not.toHaveBeenCalled();
-	});
-});
-
-describe('fetchFixture', () => {
-	it('reads the fixture the dev server serves under its name', async () => {
-		const fetchStub = vi.fn(async () => new Response(JSON.stringify(FIXTURE), { headers: { 'content-type': 'application/json' } }));
-		vi.stubGlobal('fetch', fetchStub);
-
-		await expect(fetchFixture('ret-p3-p2')).resolves.toEqual(FIXTURE);
-		expect(fetchStub).toHaveBeenCalledWith('/tbc/tab-fixtures/ret-p3-p2.json');
-	});
-
-	it('fails on a fixture the dev server does not have', async () => {
-		vi.stubGlobal('fetch', async () => new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain' } }));
-
-		await expect(fetchFixture('nope')).rejects.toThrow('no fixture named nope');
 	});
 });

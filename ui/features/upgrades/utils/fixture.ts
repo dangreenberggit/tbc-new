@@ -77,16 +77,6 @@ export async function loadFixture(host: IndividualSimHost<Spec>, payload: unknow
 	return { ok: true, rows: fixture.ranking.items.length };
 }
 
-export const fixtureUrl = (name: string): string => `/tbc/tab-fixtures/${encodeURIComponent(name)}.json`;
-
-export async function fetchFixture(name: string): Promise<TabFixture> {
-	const response = await fetch(fixtureUrl(name));
-	if (!response.ok) throw new Error(`no fixture named ${name} (HTTP ${response.status})`);
-	const checked = validateFixture(await response.json());
-	if (!checked.ok) throw new Error(`fixture ${name} rejected: ${checked.reason}`);
-	return checked.fixture;
-}
-
 export const recordingOf = (host: IndividualSimHost<Spec>, ranking: Ranking | undefined): FixtureRecording | null =>
 	ranking
 		? {

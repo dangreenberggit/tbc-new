@@ -78,7 +78,7 @@ const savedTabOf = ({ settings: { candidateCap: _notSaved, ...settings }, sort, 
 	exportFlavour,
 });
 
-export type LinkedSettings = Partial<Pick<Settings, 'iterations' | 'candidateCap'>>;
+export type LinkedSettings = Partial<Pick<Settings, 'candidateCap'>>;
 
 export function openSavedUpgradesStore(initial: InitialSettings, storage: Storage, key: string, link: LinkedSettings = {}): UpgradesStore {
 	const saved = readSavedTab(storage, key);

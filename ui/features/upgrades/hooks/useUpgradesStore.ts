@@ -17,10 +17,7 @@ export { selectRun, selectRunStatus, selectSettledSignature, selectSort } from '
 
 const INITIAL_SETTINGS: InitialSettings = { iterations: TAB_DEFAULT_ITERATIONS };
 
-const DEV_LINK: LinkedSettings = {
-	...(DEV_FLAGS.iterations !== undefined && { iterations: DEV_FLAGS.iterations }),
-	...(DEV_FLAGS.cap !== undefined && { candidateCap: DEV_FLAGS.cap }),
-};
+const DEV_LINK: LinkedSettings = DEV_FLAGS.cap === undefined ? {} : { candidateCap: DEV_FLAGS.cap };
 
 const stores = new WeakMap<Sim, UpgradesStore>();
 
