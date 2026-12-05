@@ -18,7 +18,6 @@ export const BatchToggle = ({ itemId, randomSuffix }: { itemId: number; randomSu
 			aria-pressed={inBatch}
 			title={i18n.t(inBatch ? 'upgrades_tab.toggles.batch_remove' : 'upgrades_tab.toggles.batch_add', { ns: 'upgrades' })}
 			className="w-8 aria-pressed:text-brand"
-			data-testid="upgrades-batch-toggle"
 			onClick={() => (inBatch ? removeBulkItem : addBulkItem)(player, spec)}>
 			<Icon name="arrow-right-arrow-left" size="xl" />
 		</Button>

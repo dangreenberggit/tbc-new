@@ -60,13 +60,7 @@ export const GearSetChips = ({ chips, selectedKeys, prune, onToggleGearSet, onPr
 			<ChipRow options={chips.thisPhase} selectedKeys={selectedKeys} tooltipId={tooltipId} onToggleGearSet={onToggleGearSet} />
 			{chips.otherPhases.length > 0 && (
 				<>
-					<Button
-						variant="link"
-						size="inline"
-						data-testid="upgrades-sets-other"
-						aria-expanded={otherOpen}
-						aria-controls={otherId}
-						onClick={() => setOtherOpen(open => !open)}>
+					<Button variant="link" size="inline" aria-expanded={otherOpen} aria-controls={otherId} onClick={() => setOtherOpen(open => !open)}>
 						{i18n.t('upgrades_tab.settings.sets_other_phases', { ns: 'upgrades', n: chips.otherPhases.length })}
 					</Button>
 					<div id={otherId} hidden={!otherOpen}>

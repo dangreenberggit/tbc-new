@@ -106,7 +106,6 @@ export const SortableResultsHead = ({ table }: SortableResultsHeadProps) => (
 					<Button
 						variant="unstyled"
 						className="text-inherit [font:inherit] focus-visible:focus-ring"
-						data-testid={`upgrades-sort-${column}`}
 						onClick={() => table.getColumn(column)?.toggleSorting()}>
 						{columnName(column)}
 						{dir && <SortIndicator dir={dir} />}

@@ -21,7 +21,6 @@ export const FavoriteToggle = ({ itemId }: { itemId: number }) => {
 			aria-pressed={favorite}
 			title={i18n.t(favorite ? 'upgrades_tab.toggles.favorite_remove' : 'upgrades_tab.toggles.favorite_add', { ns: 'upgrades' })}
 			className="w-8 aria-pressed:text-brand"
-			data-testid="upgrades-favorite-toggle"
 			onClick={toggle}>
 			<Icon name="star" style={favorite ? 'solid' : 'regular'} size="xl" />
 		</Button>

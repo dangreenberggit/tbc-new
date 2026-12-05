@@ -19,16 +19,15 @@ export const ViewSourcesDialog = ({ open, onOpenChange, options, hidden, onToggl
 	<Dialog
 		open={open}
 		onOpenChange={onOpenChange}
-		testId="upgrades-view-sources-dialog"
 		size="md"
 		bodyGap="gap-3"
 		title={i18n.t('upgrades_tab.view.filter_by_source', { ns: 'upgrades' })}
 		footer={
 			<div className="flex gap-2">
-				<Button variant="secondary" data-testid="upgrades-view-sources-show-all" onClick={onShowAll}>
+				<Button variant="secondary" onClick={onShowAll}>
 					{i18n.t('upgrades_tab.view.sources_show_all', { ns: 'upgrades' })}
 				</Button>
-				<Button variant="secondary" data-testid="upgrades-view-sources-hide-all" onClick={onHideAll}>
+				<Button variant="secondary" onClick={onHideAll}>
 					{i18n.t('upgrades_tab.view.sources_hide_all', { ns: 'upgrades' })}
 				</Button>
 			</div>

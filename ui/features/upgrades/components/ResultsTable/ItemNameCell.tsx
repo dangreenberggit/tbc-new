@@ -52,7 +52,7 @@ export const ItemNameCell = memo(({ row, quality, gearSetBadges, bisHeadings, no
 								</span>
 							))}
 							{row.owned && <span>({i18n.t('upgrades_tab.results.owned', { ns: 'upgrades' })})</span>}
-							{notUpgrade && <span data-testid="upgrades-not-upgrade">({i18n.t('upgrades_tab.results.not_upgrade', { ns: 'upgrades' })})</span>}
+							{notUpgrade && <span>({i18n.t('upgrades_tab.results.not_upgrade', { ns: 'upgrades' })})</span>}
 						</span>
 					)}
 				</span>
