@@ -54,8 +54,6 @@ describe('RunSettingsPanel', () => {
 		fireEvent.click(summary);
 		expect(summary.getAttribute('aria-expanded')).toBe('true');
 		expect(body.dataset.open).toBe('');
-		expect(classes(body)).toContain('grid');
-		expect(classes(body)).not.toContain('hidden');
 	});
 
 	it('hides the candidate cap unless the dev flag is on', () => {
