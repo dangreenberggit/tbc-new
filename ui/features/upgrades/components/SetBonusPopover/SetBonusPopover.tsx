@@ -1,7 +1,6 @@
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import i18n from '@i18n/config';
 import { Popover, type PopoverSide } from '@ui-kit/Popover';
-import clsx from 'clsx';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
 import type { SetBonusPopoverContent } from '../../model/set_bonus_popover';
@@ -47,9 +46,7 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 								<div key={line.id} className="contents" data-testid={line.total ? 'upgrades-set-bonus-popover-total' : undefined}>
 									<dt
 										data-muted={line.muted ? '' : undefined}
-										className={
-											line.total ? 'border-t border-t-border pt-0.5 font-semibold' : clsx('font-normal', line.muted && 'text-muted')
-										}>
+										className={line.total ? 'border-t border-t-border pt-0.5 font-semibold' : 'font-normal data-muted:text-muted'}>
 										{line.label}
 										{line.marker && <small className="block text-muted">{line.marker}</small>}
 									</dt>
@@ -58,7 +55,7 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 										className={
 											line.total
 												? 'm-0 border-t border-t-border pt-0.5 text-right font-semibold tabular-nums'
-												: clsx('m-0 text-right tabular-nums', line.muted && 'text-muted')
+												: 'm-0 text-right tabular-nums data-muted:text-muted'
 										}>
 										{line.value}
 									</dd>

@@ -92,8 +92,8 @@ describe('SetBonusPopover', () => {
 		expect(popupLines()).toEqual(['Total +26.3', 'Thunderheart Harness 4pc with Thunderheart Pauldrons 74.1 DPS more']);
 		expect(screen.getAllByTestId('upgrades-set-bonus-popover-total').map(total => total.textContent)).toEqual(['Total+26.3']);
 		const [total, reachable] = within(popup()).getAllByRole('term');
-		expect([total, total?.nextElementSibling].map(cell => cell?.classList.contains('text-muted'))).toEqual([false, false]);
-		expect([reachable, reachable?.nextElementSibling].map(cell => cell?.classList.contains('text-muted'))).toEqual([true, true]);
+		expect([total, total?.nextElementSibling].map(cell => (cell as HTMLElement).dataset.muted)).toEqual([undefined, undefined]);
+		expect([reachable, reachable?.nextElementSibling].map(cell => (cell as HTMLElement).dataset.muted)).toEqual(['', '']);
 	});
 
 	describe('opens right of the figure when the popup fits there, above it otherwise', () => {
