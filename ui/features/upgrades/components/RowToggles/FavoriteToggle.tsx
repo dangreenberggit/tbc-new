@@ -2,7 +2,6 @@ import i18n from '@i18n/config';
 import { useSimHost } from '@sim/context/SimHostContext';
 import { Button } from '@ui-kit/Button';
 import { Icon } from '@ui-kit/Icon';
-import clsx from 'clsx';
 import { useStore } from 'zustand';
 
 export const FavoriteToggle = ({ itemId }: { itemId: number }) => {
@@ -21,7 +20,7 @@ export const FavoriteToggle = ({ itemId }: { itemId: number }) => {
 			aria-label={i18n.t('upgrades_tab.results.favorite', { ns: 'upgrades' })}
 			aria-pressed={favorite}
 			title={i18n.t(favorite ? 'upgrades_tab.toggles.favorite_remove' : 'upgrades_tab.toggles.favorite_add', { ns: 'upgrades' })}
-			className={clsx('w-8', favorite && 'text-brand')}
+			className="w-8 aria-pressed:text-brand"
 			data-testid="upgrades-favorite-toggle"
 			onClick={toggle}>
 			<Icon name="star" style={favorite ? 'solid' : 'regular'} size="xl" />

@@ -1,6 +1,5 @@
 import type { UIItem } from '@generated/proto/ui';
 import type { Sim } from '@sim/sim';
-import clsx from 'clsx';
 import { memo, type Ref } from 'react';
 
 import type { RankedItem } from '../../model/engine/rank';
@@ -37,7 +36,7 @@ export const ResultRow = memo(({ row, position, context, notUpgrade = false, ref
 	return (
 		<tr
 			ref={ref}
-			className={clsx('border-b border-b-border', row.owned && 'text-muted')}
+			className="border-b border-b-border data-worn:text-muted"
 			data-testid="upgrades-result-row"
 			data-index={position - 1}
 			data-item-id={row.itemId}
