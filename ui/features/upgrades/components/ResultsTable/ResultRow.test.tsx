@@ -241,7 +241,7 @@ describe('ResultRow', () => {
 		expect(within(renderRow(fixtureRow(1))).queryByTestId('upgrades-item-ilvl')).toBeNull();
 	});
 
-	it('grays a worn row and says it is owned', () => {
+	it('marks a worn row and says it is owned', () => {
 		const worn = renderRow(fixtureRow(7));
 		expect(worn.dataset.worn).toBe('true');
 		expect(worn.textContent).toContain('(Owned)');

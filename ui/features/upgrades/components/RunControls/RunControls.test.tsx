@@ -1,9 +1,12 @@
+import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createUpgradesStore } from '../../model/upgrades_store';
 import { fixtureRow } from '../../testing/ranking_fixture';
 import { RunControls } from './RunControls';
+
+loadEnglishBundles();
 
 const mount = ({ ready = true, running = false }: { ready?: boolean; running?: boolean } = {}) => {
 	const store = createUpgradesStore({ iterations: 500 });
@@ -19,8 +22,8 @@ const mount = ({ ready = true, running = false }: { ready?: boolean; running?: b
 			/>,
 		).container,
 	);
-	const runButton = view.getByTestId('upgrades-run-button') as HTMLButtonElement;
-	const field = within(view.getByTestId('upgrades-iterations-picker')).getByRole('textbox') as HTMLInputElement;
+	const runButton = view.getByRole('button', { name: 'Simulate' }) as HTMLButtonElement;
+	const field = view.getByRole('textbox', { name: 'Iterations' }) as HTMLInputElement;
 	return { store, onStart, runButton, field };
 };
 

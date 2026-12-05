@@ -32,9 +32,9 @@ describe('SourcesButton', () => {
 	it('lists raids and other sources in two groups, every source ticked', () => {
 		render(<Harness />);
 		expect(summary()).toBe('All 3 sources included');
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
+		fireEvent.click(screen.getByRole('button', { name: 'Select item sources' }));
 
-		const dialog = screen.getByTestId('upgrades-sources-dialog');
+		const dialog = screen.getByRole('dialog', { name: 'Sources' });
 		expect([...dialog.querySelectorAll('legend')].map(legend => legend.textContent)).toEqual(['Raids and dungeons', 'Other sources']);
 		expect(screen.getAllByTestId('upgrades-source-row').map(element => element.dataset.source)).toEqual(['Black Temple', 'Hyjal Summit', 'Badge vendor']);
 		expect(
@@ -46,7 +46,7 @@ describe('SourcesButton', () => {
 
 	it('unticks a source and counts it in the summary', () => {
 		render(<Harness />);
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
+		fireEvent.click(screen.getByRole('button', { name: 'Select item sources' }));
 		fireEvent.click(within(row('Hyjal Summit')).getByRole('checkbox'));
 
 		expect(within(row('Hyjal Summit')).getByRole('checkbox').getAttribute('aria-checked')).toBe('false');
@@ -55,6 +55,6 @@ describe('SourcesButton', () => {
 
 	it('cannot open with no sources to offer', () => {
 		render(<Harness sources={{ raids: [], other: [] }} />);
-		expect((screen.getByTestId('upgrades-sources-button') as HTMLButtonElement).disabled).toBe(true);
+		expect((screen.getByRole('button', { name: 'Select item sources' }) as HTMLButtonElement).disabled).toBe(true);
 	});
 });

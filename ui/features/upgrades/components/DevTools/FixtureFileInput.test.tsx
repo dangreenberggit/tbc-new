@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const choose = (text: string) => {
-	const input = screen.getByTestId('upgrades-fixture-file');
+	const input = screen.getByLabelText('Load a fixture file');
 	fireEvent.change(input, { target: { files: [new File([text], 'fixture.json', { type: 'application/json' })] } });
 };
 

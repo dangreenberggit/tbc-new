@@ -1,5 +1,5 @@
 import { loadEnglishBundles } from '@features/upgrades/testing/locales';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { createUpgradesStore } from '../../model/upgrades_store';
@@ -8,7 +8,7 @@ import { CandidateCapPicker } from './CandidateCapPicker';
 
 loadEnglishBundles();
 
-const input = () => within(screen.getByTestId('upgrades-candidate-cap-picker')).getByRole('textbox') as HTMLInputElement;
+const input = () => screen.getByRole('textbox', { name: 'Candidates' }) as HTMLInputElement;
 
 const mount = (candidateCap?: number) => {
 	const store = createUpgradesStore({ iterations: 500 }, { settings: { candidateCap } });

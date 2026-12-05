@@ -45,21 +45,21 @@ const withCutoff = (absDps: number) => ({ ...CONTEXT, rankingContext: { ranking:
 
 describe('BelowCutoffGroup', () => {
 	it('starts collapsed, with its row count, and renders no table until opened', () => {
-		const { getByTestId, queryByTestId } = group();
+		const { getByRole, queryByTestId } = group();
 
-		expect(getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('2 more items');
+		expect(getByRole('button', { name: '2 more items' })).toBeTruthy();
 		expect(queryByTestId('upgrades-results-table')).toBeNull();
 	});
 
 	it('says "item", not "items", for one row', () => {
-		expect(group([ROWS[0]!]).getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 more item');
+		expect(group([ROWS[0]!]).getByRole('button', { name: '1 more item' })).toBeTruthy();
 	});
 
 	it('names the cutoff in its title when the ranking has one, in the singular for one row', () => {
-		expect(group([ROWS[0]!], withCutoff(3)).getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 item that gains less than 3 DPS');
+		expect(group([ROWS[0]!], withCutoff(3)).getByRole('button', { name: '1 item that gains less than 3 DPS' })).toBeTruthy();
 	});
 
 	it('counts the rows in the cutoff title', () => {
-		expect(group(ROWS, withCutoff(3)).getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('2 items that gain less than 3 DPS');
+		expect(group(ROWS, withCutoff(3)).getByRole('button', { name: '2 items that gain less than 3 DPS' })).toBeTruthy();
 	});
 });

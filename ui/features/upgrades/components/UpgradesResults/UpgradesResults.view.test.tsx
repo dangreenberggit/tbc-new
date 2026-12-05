@@ -50,7 +50,7 @@ const rowOf = (container: HTMLElement, itemId: number) =>
 	within(activePane(container))
 		.getAllByTestId('upgrades-result-row')
 		.find(row => Number(row.dataset.itemId) === itemId)!;
-const tick = (container: HTMLElement, testId: string) => fireEvent.click(within(within(container).getByTestId(testId)).getByRole('checkbox'));
+const tick = (container: HTMLElement, name: string) => fireEvent.click(within(container).getByRole('checkbox', { name }));
 
 const faceguard: RankedItem = {
 	...fixtureRow(10),
@@ -62,31 +62,31 @@ const ahead = (ids: number[], first: number, second: number) => ids.indexOf(firs
 describe('UpgradesResults view toggles', () => {
 	it('keeps a ticked toggle in the tab store, so the results shown again keep it ticked', () => {
 		const first = show(done(RANKING_FIXTURE));
-		tick(first.container, 'upgrades-view-only-bis');
+		tick(first.container, 'BiS only');
 		first.unmount();
 
 		expect(upgradesStoreFor(host).getState().view).toEqual({ withSetPotential: false, onlyBis: true });
 		const again = show(done(RANKING_FIXTURE));
-		const checked = (testId: string) => within(again.getByTestId(testId)).getByRole('checkbox').getAttribute('aria-checked');
-		expect(checked('upgrades-view-only-bis')).toBe('true');
-		expect(checked('upgrades-view-set-potential')).toBe('false');
+		const checked = (name: string) => again.getByRole('checkbox', { name }).getAttribute('aria-checked');
+		expect(checked('BiS only')).toBe('true');
+		expect(checked('Set potential')).toBe('false');
 	});
 
 	it('shows both toggles over a finished run only, and BiS only only when a row is on a BiS list', () => {
 		const finished = show(done(RANKING_FIXTURE));
-		expect(finished.queryByTestId('upgrades-view-set-potential')).not.toBeNull();
-		expect(finished.queryByTestId('upgrades-view-only-bis')).not.toBeNull();
+		expect(finished.queryByRole('checkbox', { name: 'Set potential' })).not.toBeNull();
+		expect(finished.queryByRole('checkbox', { name: 'BiS only' })).not.toBeNull();
 		finished.unmount();
 
 		const untagged = show(done({ ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.map(row => ({ ...row, bisTags: [] })) }));
-		expect(untagged.queryByTestId('upgrades-view-set-potential')).not.toBeNull();
-		expect(untagged.queryByTestId('upgrades-view-only-bis')).toBeNull();
+		expect(untagged.queryByRole('checkbox', { name: 'Set potential' })).not.toBeNull();
+		expect(untagged.queryByRole('checkbox', { name: 'BiS only' })).toBeNull();
 		untagged.unmount();
 
 		const stopped = show({ status: 'stopped', runId: 1, result: STOPPED_FIXTURE });
-		expect(stopped.queryByTestId('upgrades-view-sources-button')).not.toBeNull();
-		expect(stopped.queryByTestId('upgrades-view-set-potential')).toBeNull();
-		expect(stopped.queryByTestId('upgrades-view-only-bis')).toBeNull();
+		expect(stopped.queryByRole('button', { name: 'Filter by source' })).not.toBeNull();
+		expect(stopped.queryByRole('checkbox', { name: 'Set potential' })).toBeNull();
+		expect(stopped.queryByRole('checkbox', { name: 'BiS only' })).toBeNull();
 		stopped.unmount();
 
 		const running = show({ status: 'running', runId: 1, startedAt: 0, landedRows: [fixtureRow(0)], stopping: false });
@@ -95,7 +95,7 @@ describe('UpgradesResults view toggles', () => {
 
 	it('with BiS only, leaves the rows on a BiS list', () => {
 		const { container } = show(done(RANKING_FIXTURE));
-		tick(container, 'upgrades-view-only-bis');
+		tick(container, 'BiS only');
 		expect(rowIds(container)).toEqual([32332, 32235, 28830]);
 	});
 
@@ -103,10 +103,10 @@ describe('UpgradesResults view toggles', () => {
 		const { container } = show(done(WITH_POTENTIAL));
 		expect(ahead(rowIds(container), 28830, 30989)).toBe(true);
 
-		tick(container, 'upgrades-view-set-potential');
+		tick(container, 'Set potential');
 		expect(ahead(rowIds(container), 30989, 28830)).toBe(true);
 
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-delta_dps'));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^DPS/ }));
 		expect(ahead(rowIds(container), 30989, 28830)).toBe(true);
 	});
 
@@ -115,7 +115,7 @@ describe('UpgradesResults view toggles', () => {
 		const figure = () => within(rowOf(container, faceguard.itemId)).getByRole('button');
 		expect(figure().textContent).toBe('+4.4');
 
-		tick(container, 'upgrades-view-set-potential');
+		tick(container, 'Set potential');
 		vi.useFakeTimers();
 		try {
 			fireEvent.mouseEnter(figure());
@@ -148,8 +148,8 @@ const tabLabels = (container: HTMLElement) =>
 const tabNames = (container: HTMLElement) => tabLabels(container).map(label => label?.replace(/ \(\d+\)$/, ''));
 const clickTab = (container: HTMLElement, label: string) =>
 	fireEvent.click(within(within(container).getByTestId('upgrades-results-subtabs')).getByRole('tab', { name: new RegExp(`^${label}`) }));
-const openSourcesDialog = (container: HTMLElement) => fireEvent.click(within(container).getByTestId('upgrades-view-sources-button'));
-const closeSourcesDialog = () => fireEvent.click(within(screen.getByTestId('upgrades-view-sources-dialog')).getByTestId('sim-dialog-close'));
+const openSourcesDialog = (container: HTMLElement) => fireEvent.click(within(container).getByRole('button', { name: 'Filter by source' }));
+const closeSourcesDialog = () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter by source' })).getByRole('button', { name: 'Close' }));
 const untickSource = (key: string) =>
 	fireEvent.click(within(screen.getAllByTestId('upgrades-view-source-row').find(row => row.dataset.source === key)!).getByRole('checkbox'));
 
@@ -182,7 +182,7 @@ describe('UpgradesResults Filter by source', () => {
 		const tabsBefore = tabNames(container);
 
 		openSourcesDialog(container);
-		fireEvent.click(screen.getByTestId('upgrades-view-sources-hide-all'));
+		fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
 		closeSourcesDialog();
 
 		expect(tabNames(container)).toEqual(tabsBefore);
@@ -191,7 +191,7 @@ describe('UpgradesResults Filter by source', () => {
 		expect(within(container).getByTestId('upgrades-view-sources-summary').textContent).toBe('5 of 5 sources hidden');
 
 		openSourcesDialog(container);
-		fireEvent.click(screen.getByTestId('upgrades-view-sources-show-all'));
+		fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
 		closeSourcesDialog();
 		expect(rowIds(container)).toHaveLength(RANKING_FIXTURE.items.filter(row => !row.belowCutoff).length);
 	});

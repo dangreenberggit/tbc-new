@@ -1,5 +1,5 @@
 import { loadEnglishBundles } from '@features/upgrades/testing/locales';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NO_VIEW_TOGGLES, type ViewSourceOptions } from '../../model/results_view';
@@ -20,22 +20,22 @@ describe('ViewToggles', () => {
 	});
 
 	it('shows only the toggles on offer, each checked as set', () => {
-		const { getByTestId, queryByTestId } = render(
+		const { getByRole, queryByRole } = render(
 			<ViewToggles offered={{ withSetPotential: true, onlyBis: false }} toggles={BOTH} rankedPhase={3} onChange={vi.fn()} sources={NO_SOURCES} />,
 		);
-		expect(within(getByTestId('upgrades-view-set-potential')).getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
-		expect(queryByTestId('upgrades-view-only-bis')).toBeNull();
+		expect(getByRole('checkbox', { name: 'Set potential' }).getAttribute('aria-checked')).toBe('true');
+		expect(queryByRole('checkbox', { name: 'BiS only' })).toBeNull();
 	});
 
 	it('reports which toggle changed', () => {
 		const onChange = vi.fn();
-		const { getByTestId } = render(<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={onChange} sources={NO_SOURCES} />);
-		fireEvent.click(within(getByTestId('upgrades-view-only-bis')).getByRole('checkbox'));
+		const { getByRole } = render(<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={onChange} sources={NO_SOURCES} />);
+		fireEvent.click(getByRole('checkbox', { name: 'BiS only' }));
 		expect(onChange).toHaveBeenCalledWith('onlyBis', true);
 	});
 
 	it('offers Filter by source after the toggles when the table has a source to filter', () => {
-		const { getByTestId, queryByTestId } = render(
+		const { getByRole, getByTestId } = render(
 			<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={vi.fn()} sources={{ ...NO_SOURCES, options: BLACK_TEMPLE }} />,
 		);
 		const controls = [...getByTestId('upgrades-view-toggles').querySelectorAll('[data-testid]')].map(element => element.getAttribute('data-testid'));
@@ -45,11 +45,11 @@ describe('ViewToggles', () => {
 			'upgrades-view-sources-button',
 			'upgrades-view-sources-summary',
 		]);
-		expect(queryByTestId('upgrades-view-sources-button')?.textContent).toBe('Filter by source');
+		expect(getByRole('button', { name: 'Filter by source' })).toBeTruthy();
 	});
 
 	it('shows only Filter by source when the run offers no toggle but the table has sources', () => {
-		const { getByTestId, queryByTestId } = render(
+		const { getByRole, queryByRole } = render(
 			<ViewToggles
 				offered={NO_VIEW_TOGGLES}
 				toggles={NO_VIEW_TOGGLES}
@@ -58,14 +58,14 @@ describe('ViewToggles', () => {
 				sources={{ ...NO_SOURCES, options: BLACK_TEMPLE }}
 			/>,
 		);
-		expect(getByTestId('upgrades-view-sources-button')).not.toBeNull();
-		expect(queryByTestId('upgrades-view-set-potential')).toBeNull();
-		expect(queryByTestId('upgrades-view-only-bis')).toBeNull();
+		expect(getByRole('button', { name: 'Filter by source' })).not.toBeNull();
+		expect(queryByRole('checkbox', { name: 'Set potential' })).toBeNull();
+		expect(queryByRole('checkbox', { name: 'BiS only' })).toBeNull();
 	});
 
 	it('leaves Filter by source out when the table has no source to filter', () => {
-		const { queryByTestId } = render(<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={vi.fn()} sources={NO_SOURCES} />);
-		expect(queryByTestId('upgrades-view-sources-button')).toBeNull();
+		const { queryByRole } = render(<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={vi.fn()} sources={NO_SOURCES} />);
+		expect(queryByRole('button', { name: 'Filter by source' })).toBeNull();
 	});
 
 	describe('the phase the BiS tags come from', () => {

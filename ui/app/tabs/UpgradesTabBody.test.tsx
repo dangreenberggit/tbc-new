@@ -117,7 +117,7 @@ const mount = (outside?: ReactNode) =>
 	);
 
 const clickRun = () => {
-	fireEvent.click(screen.getByTestId('upgrades-run-button'));
+	fireEvent.click(screen.getByRole('button', { name: 'Simulate' }));
 	const run = runs.at(-1);
 	if (!run) throw new Error('Run did not start a run');
 	return run;
@@ -156,13 +156,13 @@ const tabSetKeys = () =>
 		.map(chip => chip.dataset.gearSetKey)
 		.sort()
 		.join(',');
-const tabIterations = () => (within(screen.getByTestId('upgrades-iterations-picker')).getByRole('textbox') as HTMLInputElement).value;
+const tabIterations = () => (screen.getByRole('textbox', { name: 'Iterations' }) as HTMLInputElement).value;
 
 describe('UpgradesTabBody', () => {
 	it('shows rows as they land, and keeps them when Cancel ends the run', async () => {
 		mount();
 		const run = clickRun();
-		expect(screen.getByTestId('upgrades-run-progress')).not.toBeNull();
+		expect(screen.getByRole('dialog', { name: 'Ranking upgrades' })).not.toBeNull();
 
 		act(() => {
 			run.deps.onLanded(rowA);
@@ -170,14 +170,14 @@ describe('UpgradesTabBody', () => {
 		});
 		expect(tableRows()).toHaveLength(2);
 
-		fireEvent.click(screen.getByTestId('progress-tracker-modal-cancel-btn'));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(run.deps.signal.aborted).toBe(true);
 		expect(screen.getByTestId('progress-tracker-modal-message').textContent).toBe('Cancelling after the current step finishes.');
 		await act(async () => run.settle({ ...RANKING_FIXTURE, items: [rowA, rowB], complete: false, durationMs: 800 }));
 
 		expect(screen.getByTestId('upgrades-baseline-summary').textContent).toMatch(/^Cancelled: the rows below come from the sims that finished\./);
 		expect(tableRows()).toHaveLength(2);
-		expect(screen.queryByTestId('upgrades-run-progress')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Ranking upgrades' })).toBeNull();
 	});
 
 	it('shows the whole ranking and how long it took when the run finishes', async () => {
@@ -187,22 +187,22 @@ describe('UpgradesTabBody', () => {
 
 		expect(screen.getByTestId('upgrades-baseline-summary').textContent).toMatch(/Took 4\.2s\.$/);
 		expect(tableRows()).toHaveLength(10);
-		expect(screen.getAllByTestId('upgrades-below-cutoff-trigger')[0]?.textContent).toBe('1 item that gains less than 3 DPS');
-		expect((screen.getByTestId('upgrades-run-button') as HTMLButtonElement).disabled).toBe(false);
+		expect(screen.getAllByRole('button', { name: '1 item that gains less than 3 DPS' })).not.toHaveLength(0);
+		expect((screen.getByRole('button', { name: 'Simulate' }) as HTMLButtonElement).disabled).toBe(false);
 	});
 
 	it('runs with the excluded sources, the selected sets and the iterations the column holds', () => {
 		mount();
 		expect(screen.getByTestId('upgrades-eligible-count').dataset.count).toBe('3');
 
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
+		fireEvent.click(screen.getByRole('button', { name: 'Select item sources' }));
 		const hyjal = screen.getAllByTestId('upgrades-source-row').find(row => row.dataset.source === 'Hyjal Summit');
 		if (!hyjal) throw new Error('no Hyjal row');
 		fireEvent.click(within(hyjal).getByRole('checkbox'));
 		expect(screen.getByTestId('upgrades-eligible-count').dataset.count).toBe('2');
-		fireEvent.click(screen.getByTestId('sim-dialog-close'));
+		fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-		const iterations = within(screen.getByTestId('upgrades-iterations-picker')).getByRole('textbox');
+		const iterations = screen.getByRole('textbox', { name: 'Iterations' });
 		act(() => {
 			fireEvent.change(iterations, { target: { value: '750' } });
 		});

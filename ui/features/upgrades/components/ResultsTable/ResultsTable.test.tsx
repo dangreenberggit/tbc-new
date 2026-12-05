@@ -106,19 +106,19 @@ describe('ResultsTable', () => {
 
 	it('marks the sorted column for assistive tech, and stores the sort of the header clicked', () => {
 		storeSort([{ id: 'delta_dps', desc: true }]);
-		const { getByTestId, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole, getByTestId, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
 
 		const ariaSorts = getAllByRole('columnheader').map(th => th.getAttribute('aria-sort'));
 		expect(ariaSorts).toEqual([null, 'none', 'descending', 'none', 'none', null, null]);
-		expect(getByTestId('upgrades-sort-delta_dps').textContent).toBe('DPS▼sorted descending');
+		expect(getByRole('button', { name: /^DPS/ }).textContent).toBe('DPS▼sorted descending');
 
-		fireEvent.click(getByTestId('upgrades-sort-source'));
+		fireEvent.click(getByRole('button', { name: /^Source/ }));
 		expect(storedSort()).toEqual([{ id: 'source', desc: true }]);
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: false }]);
-		expect(getByTestId('upgrades-sort-item').textContent).toBe('Item▲sorted ascending');
+		expect(getByRole('button', { name: /^Item/ }).textContent).toBe('Item▲sorted ascending');
 		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual([
 			"Cataclysm's Edge",
 			'Cursed Vision of Sargeras',
@@ -128,37 +128,37 @@ describe('ResultsTable', () => {
 	});
 
 	it('renumbers the rows it moves when a header is clicked on a table already shown', () => {
-		const { getByTestId } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole, getByTestId } = render(onPage(<Sortable rows={FOUR} />));
 		const table = getByTestId('upgrades-results-table');
 		const elementsBefore = new Map(rowsOf(table).map(row => [row.dataset.itemId, row]));
 		expect(placesOf(table)).toEqual(placesFor(FOUR.map(row => row.name)));
 
 		const ascending = ["Cataclysm's Edge", 'Cursed Vision of Sargeras', 'Torch of the Damned', "Vengeful Gladiator's Greatsword"];
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
 		expect(placesOf(table)).toEqual(placesFor([...ascending].reverse()));
 		expect(rowsOf(table).every(row => elementsBefore.get(row.dataset.itemId) === row)).toBe(true);
 
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: false }]);
 		expect(placesOf(table)).toEqual(placesFor(ascending));
 		expect(rowsOf(table).every(row => elementsBefore.get(row.dataset.itemId) === row)).toBe(true);
 	});
 
 	it('replaces the sort on a shift-click rather than adding a second column', () => {
-		const { getByTestId } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole } = render(onPage(<Sortable rows={FOUR} />));
 
-		fireEvent.click(getByTestId('upgrades-sort-source'));
-		fireEvent.click(getByTestId('upgrades-sort-item'), { shiftKey: true });
+		fireEvent.click(getByRole('button', { name: /^Source/ }));
+		fireEvent.click(getByRole('button', { name: /^Item/ }), { shiftKey: true });
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
 	});
 
 	it('has a plain head with no sort buttons while a run is in flight, and shows the rows landed so far best first whatever the stored sort', () => {
 		storeSort([{ id: 'item', desc: false }]);
-		const { getByTestId, queryByTestId } = render(onPage(<ProvisionalResultsTable landedRows={FOUR} rowContext={CONTEXT} />));
+		const { getByTestId, queryByRole } = render(onPage(<ProvisionalResultsTable landedRows={FOUR} rowContext={CONTEXT} />));
 
 		expect(getByTestId('upgrades-results-table').dataset.provisional).toBe('true');
-		expect(queryByTestId('upgrades-sort-item')).toBeNull();
+		expect(queryByRole('button', { name: /^Item/ })).toBeNull();
 		expect(within(getByTestId('upgrades-results-table')).getAllByRole('columnheader')).toHaveLength(7);
 		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual([
 			'Torch of the Damned',

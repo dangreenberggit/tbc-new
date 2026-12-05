@@ -68,12 +68,12 @@ const namesIn = (root: HTMLElement) =>
 describe('UpgradesResults', () => {
 	it('shows a running run’s rows best first, in a table with nothing to sort', () => {
 		const landed = [fixtureRow(3), fixtureRow(0), fixtureRow(2)];
-		const { getByTestId, queryByTestId } = show({ status: 'running', runId: 1, startedAt: 0, landedRows: landed, stopping: false });
+		const { getByTestId, queryByRole, queryByTestId } = show({ status: 'running', runId: 1, startedAt: 0, landedRows: landed, stopping: false });
 
 		const table = getByTestId('upgrades-results-table');
 		expect(table.dataset.provisional).toBe('true');
 		expect(namesIn(table)).toEqual(['Torch of the Damned', 'Cursed Vision of Sargeras', "Vengeful Gladiator's Greatsword"]);
-		expect(queryByTestId('upgrades-sort-item')).toBeNull();
+		expect(queryByRole('button', { name: /^Item/ })).toBeNull();
 		expect(queryByTestId('upgrades-results-subtabs')).toBeNull();
 	});
 

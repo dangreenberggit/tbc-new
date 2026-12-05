@@ -41,15 +41,15 @@ const classes = (element: HTMLElement) => element.className.split(' ');
 describe('RunSettingsPanel', () => {
 	it('keeps the settings behind a summary button below xl, with the count and Run outside it', () => {
 		mount();
-		const summary = screen.getByTestId('upgrades-run-settings-summary');
+		const summary = screen.getByRole('button', { name: 'Run settings' });
 		const body = screen.getByTestId('upgrades-run-settings-body');
 		expect(summary.getAttribute('aria-expanded')).toBe('false');
 		expect(summary.getAttribute('aria-controls')).toBe(body.id);
 		expect(body.dataset.open).toBeUndefined();
 		expect(classes(summary)).toContain('xl:hidden');
-		expect(classes(body)).toEqual(expect.arrayContaining(['hidden', 'xl:grid']));
+		expect(classes(body)).toEqual(expect.arrayContaining(['hidden', 'data-open:grid', 'xl:grid']));
 		expect(body.contains(screen.getByTestId('upgrades-eligible-count'))).toBe(false);
-		expect(body.contains(screen.getByTestId('upgrades-run-button'))).toBe(false);
+		expect(body.contains(screen.getByRole('button', { name: 'Simulate' }))).toBe(false);
 
 		fireEvent.click(summary);
 		expect(summary.getAttribute('aria-expanded')).toBe('true');
@@ -58,11 +58,11 @@ describe('RunSettingsPanel', () => {
 
 	it('hides the candidate cap unless the dev flag is on', () => {
 		mount();
-		expect(screen.getByTestId('upgrades-candidate-cap-picker').parentElement?.hidden).toBe(true);
+		expect(screen.queryByRole('textbox', { name: 'Candidates' })).toBeNull();
 	});
 
 	it('shows the candidate cap under the dev flag', () => {
 		mount(true);
-		expect(screen.getByTestId('upgrades-candidate-cap-picker').parentElement?.hidden).toBe(false);
+		expect(screen.getByRole('textbox', { name: 'Candidates' })).toBeTruthy();
 	});
 });

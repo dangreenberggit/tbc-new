@@ -48,12 +48,12 @@ const onPage = (props: PaneProps) =>
 
 describe('ResultsPane', () => {
 	it('shows the main table as a sortable table and the rest in a collapsed group', () => {
-		const { getAllByTestId, getByTestId } = onPage({ rows: paneRowsOf([fixtureRow(0), fixtureRow(1)], [fixtureRow(5)]), rowContext: CONTEXT });
+		const { getAllByTestId, getByRole, getByTestId } = onPage({ rows: paneRowsOf([fixtureRow(0), fixtureRow(1)], [fixtureRow(5)]), rowContext: CONTEXT });
 
 		expect(getAllByTestId('upgrades-results-table')).toHaveLength(1);
 		expect(within(getByTestId('upgrades-results-table')).getAllByTestId('upgrades-result-row')).toHaveLength(2);
-		expect(getByTestId('upgrades-sort-item')).not.toBeNull();
-		expect(getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 more item');
+		expect(getByRole('button', { name: /^Item/ })).not.toBeNull();
+		expect(getByRole('button', { name: '1 more item' })).not.toBeNull();
 	});
 
 	it('names the group columns for screen readers only, with the shared sort, under the main table head', () => {
@@ -62,7 +62,7 @@ describe('ResultsPane', () => {
 			.setSort([{ id: 'delta_dps', desc: true }]);
 		const { getByTestId } = onPage({ rows: paneRowsOf([fixtureRow(0)], [fixtureRow(5)]), rowContext: CONTEXT });
 		const group = getByTestId('upgrades-below-cutoff');
-		fireEvent.click(within(group).getByTestId('upgrades-below-cutoff-trigger'));
+		fireEvent.click(within(group).getByRole('button', { name: '1 more item' }));
 
 		const headers = within(within(group).getByTestId('upgrades-results-table')).getAllByRole('columnheader');
 		expect(headers.map(header => header.textContent)).toEqual(['Rank', 'Item', 'DPS', 'Slot', 'Source', 'Favorite', 'Batch sim']);
@@ -73,9 +73,9 @@ describe('ResultsPane', () => {
 	it('gives the group its own sortable head when no main table sits above it', () => {
 		const { getByTestId } = onPage({ rows: paneRowsOf([], [fixtureRow(5)]), rowContext: CONTEXT });
 		const group = getByTestId('upgrades-below-cutoff');
-		fireEvent.click(within(group).getByTestId('upgrades-below-cutoff-trigger'));
+		fireEvent.click(within(group).getByRole('button', { name: '1 more item' }));
 
-		expect(within(group).getByTestId('upgrades-sort-item')).not.toBeNull();
+		expect(within(group).getByRole('button', { name: /^Item/ })).not.toBeNull();
 	});
 
 	it('has no group when every row cleared the cutoff', () => {
@@ -88,11 +88,11 @@ describe('ResultsPane', () => {
 		expect(gainedBelowCutoff.deltaDps).toBeGreaterThan(0);
 		expect(gainedBelowCutoff.deltaDps).toBeLessThan(RANKING_FIXTURE.cutoff.absDps);
 		const rowContext = { ...CONTEXT, rankingContext: { ranking: RANKING_FIXTURE } };
-		const { getByTestId, queryByTestId } = onPage({ rows: paneRowsOf([], [gainedBelowCutoff]), rowContext });
+		const { getByRole, queryByTestId } = onPage({ rows: paneRowsOf([], [gainedBelowCutoff]), rowContext });
 
 		expect(queryByTestId('upgrades-empty-state')).toBeNull();
 		expect(queryByTestId('upgrades-results-table')).toBeNull();
-		expect(getByTestId('upgrades-below-cutoff-trigger').textContent).toBe('1 item that gains less than 3 DPS');
+		expect(getByRole('button', { name: '1 item that gains less than 3 DPS' })).not.toBeNull();
 	});
 
 	it('says it has no items to show, and suggests wider filters, when the pane has no row at all', () => {

@@ -34,6 +34,7 @@ const panes = (view: ResultsViewResult) => (
 	</SimHostProvider>
 );
 
+const BELOW_CUTOFF = /^\d+ (more )?items?\b/;
 const tabStrip = (container: HTMLElement) => within(within(container).getByTestId('upgrades-results-subtabs'));
 const tabLabels = (container: HTMLElement) =>
 	tabStrip(container)
@@ -88,7 +89,7 @@ describe('ResultsPanes', () => {
 
 	it('keeps a below-cutoff group open across a switch to another pane and back', async () => {
 		const { container } = render(panes(VIEW));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-below-cutoff-trigger'));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: BELOW_CUTOFF }));
 		const groupRows = () => within(within(activePane(container)).getByTestId('upgrades-below-cutoff')).queryAllByTestId('upgrades-result-row');
 		const opened = groupRows().length;
 		expect(opened).toBeGreaterThan(0);
@@ -108,8 +109,8 @@ describe('ResultsPanes', () => {
 				.filter(row => row.dataset.worn !== 'true')
 				.map(row => Number(row.dataset.itemId));
 
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^Item/ }));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^Item/ }));
 		clickTab(container, 'Head');
 		clickTab(container, 'Upgrades');
 		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
@@ -128,7 +129,7 @@ describe('ResultsPanes', () => {
 
 	it('closes a below-cutoff group that a new result took away, as before its state moved here', () => {
 		const { container, rerender } = render(panes(VIEW));
-		const trigger = () => within(activePane(container)).queryByTestId('upgrades-below-cutoff-trigger');
+		const trigger = () => within(activePane(container)).queryByRole('button', { name: BELOW_CUTOFF });
 		fireEvent.click(trigger()!);
 		expect(trigger()?.getAttribute('aria-expanded')).toBe('true');
 
@@ -138,10 +139,10 @@ describe('ResultsPanes', () => {
 		expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
 	});
 
-	it('under BiS only dims a slot with no BiS-list row over an empty pane', () => {
+	it('under BiS only counts no rows for a slot with no BiS-list row, over an empty pane', () => {
 		const bisOnly = resultsViewFor({ status: 'done', runId: 1, result: RANKING_FIXTURE }, { withSetPotential: false, onlyBis: true })!;
 		const { container } = render(panes(bisOnly));
-		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).parentElement?.className).toContain('opacity-60');
+		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).textContent).toBe('Chest (0)');
 
 		clickTab(container, 'Chest');
 		expect(namesIn(activePane(container))).toEqual([]);
