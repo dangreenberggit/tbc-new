@@ -46,6 +46,7 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 							{section.lines.map(line => (
 								<div key={line.id} className="contents" data-testid={line.total ? 'upgrades-set-bonus-popover-total' : undefined}>
 									<dt
+										data-muted={line.muted ? '' : undefined}
 										className={
 											line.total ? 'border-t border-t-border pt-0.5 font-semibold' : clsx('font-normal', line.muted && 'text-muted')
 										}>
@@ -53,6 +54,7 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 										{line.marker && <small className="block text-muted">{line.marker}</small>}
 									</dt>
 									<dd
+										data-muted={line.muted ? '' : undefined}
 										className={
 											line.total
 												? 'm-0 border-t border-t-border pt-0.5 text-right font-semibold tabular-nums'
