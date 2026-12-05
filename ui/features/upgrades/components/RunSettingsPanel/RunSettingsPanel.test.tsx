@@ -45,6 +45,7 @@ describe('RunSettingsPanel', () => {
 		const body = screen.getByTestId('upgrades-run-settings-body');
 		expect(summary.getAttribute('aria-expanded')).toBe('false');
 		expect(summary.getAttribute('aria-controls')).toBe(body.id);
+		expect(body.dataset.open).toBeUndefined();
 		expect(classes(summary)).toContain('xl:hidden');
 		expect(classes(body)).toEqual(expect.arrayContaining(['hidden', 'xl:grid']));
 		expect(body.contains(screen.getByTestId('upgrades-eligible-count'))).toBe(false);
@@ -52,6 +53,7 @@ describe('RunSettingsPanel', () => {
 
 		fireEvent.click(summary);
 		expect(summary.getAttribute('aria-expanded')).toBe('true');
+		expect(body.dataset.open).toBe('');
 		expect(classes(body)).toContain('grid');
 		expect(classes(body)).not.toContain('hidden');
 	});

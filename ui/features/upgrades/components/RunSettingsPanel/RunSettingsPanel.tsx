@@ -34,7 +34,11 @@ export const RunSettingsPanel = memo(({ settings, ready, running, showDevControl
 				onClick={() => setOpen(wasOpen => !wasOpen)}>
 				{i18n.t('upgrades_tab.settings_title', { ns: 'upgrades' })}
 			</Button>
-			<div id={bodyId} className={clsx(open ? 'grid' : 'hidden', 'gap-6 xl:grid')} data-testid="upgrades-run-settings-body">
+			<div
+				id={bodyId}
+				className={clsx(open ? 'grid' : 'hidden', 'gap-6 xl:grid')}
+				data-open={open ? '' : undefined}
+				data-testid="upgrades-run-settings-body">
 				<PhaseSelector />
 				<SourcesButton sources={settings.sources} excluded={settings.excludedSources} onToggle={settings.toggleExcludedSource} />
 				<GearSetChips
