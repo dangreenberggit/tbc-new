@@ -11,21 +11,10 @@ import { exportPayload } from '../../model/export';
 import { selectExportFlavor } from '../../model/upgrades_store';
 
 export interface ExportPanelProps {
-	/**
-	 * The rows that meet the cutoff (`view.shortlist`) in the sort on screen, so the payload keeps the ranked
-	 * order across slots. The Upgrades pane's main table also shows BiS-list rows that miss the cutoff;
-	 * those are marked as not upgrades, so they stay out of the export.
-	 */
 	rows: readonly RankedItem[];
 }
 
-/**
- * The rows above the cutoff as JSON for a loot-priority tool such as ThatsMyBis. The token or gear
- * choice lives in the tab's store, which saves it with the tab's settings. Hidden when there is
- * nothing to export.
- */
 export const ExportPanel = ({ rows }: ExportPanelProps) => {
-	/** Whether a tier piece exports as itself or as its token. */
 	const flavor = useUpgradesStore(selectExportFlavor);
 	const setExportFlavor = useUpgradesStore(state => state.setExportFlavor);
 	const flavorId = useId();

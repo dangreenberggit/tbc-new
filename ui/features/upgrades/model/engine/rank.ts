@@ -1,13 +1,3 @@
-/**
- * rankUpgrades: the engine's entry point, RankInput → Ranking.
- *
- * No spec-mismatch check: the gear source reads the page's gear under the
- * page's selected spec, so it always matches `input.spec`, and
- * `LoggedGear.className`/`specIdHint` go unused. The content hash is the
- * canonical-JSON string itself, not a digest, like `simCacheKey` in
- * seams/sim-runner.ts.
- */
-
 import { type GemContext, gemContext } from './candidate-gems';
 import { capProfileFor } from './cap-profile';
 import { compose } from './compose';
@@ -31,7 +21,17 @@ import {
 	resolveSeeds,
 	type RunContext,
 } from './rank-setup';
-import { type Deps, type PartialRanking, type Progress, type RankedItem, RankError, type Ranking, type RankInput, type ResolvedFight } from './rank-types';
+import {
+	byBisTagCountThenItemId,
+	type Deps,
+	type PartialRanking,
+	type Progress,
+	type RankedItem,
+	RankError,
+	type Ranking,
+	type RankInput,
+	type ResolvedFight,
+} from './rank-types';
 import { candidateSkipNote, metaPreferenceNotes, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
 import type { SimObservation } from './seams/sim-runner';
 import { emptySetPhase, runSetPhase, type SetPhaseOutcome } from './set-phase';
@@ -57,14 +57,9 @@ export {
 	type PartialRanking,
 } from './rank-types';
 
-/**
- * What setup settled that only `runRanking` reads, beside the fixed inputs
- * in `RunContext`.
- */
 type RunSetup = {
 	resolved: ResolvedFight;
 	contentHash: string;
-	/** The gem context before the baseline's stats read adds the hit budget. */
 	gems: GemContext;
 	metaAdjusted: boolean;
 	metaRecolors: GemRecolor[];
@@ -87,23 +82,15 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 
 	onProgress?.({ stage: 'composing' });
 	const race = input.race ?? raceFromSkeleton(deps.raidSimSkeleton);
-	// Every request describes its own equipment in its own database, as the sim
-	// does when it sets `player.database` from the gear (`ui/sim/sim.ts`).
-	// Without a resolver this is a plain compose call, the CLI path.
 	const composeFor = (forEquipment: readonly SimItemSpec[]) => {
 		const database = deps.simDatabaseFor?.(forEquipment);
 		return compose(deps.raidSimSkeleton, {
 			name: input.character.name.toLowerCase(),
 			race,
 			equipment: forEquipment,
-			// Spread rather than `database: undefined`: exactOptionalPropertyTypes
-			// tells an absent key from an explicit undefined. `!== undefined`, not
-			// truthiness: an empty database ("no extra rows") is still written.
 			...(database !== undefined ? { database } : {}),
 		});
 	};
-	// Set when the gem repair values hit only up to the hit cap, read through
-	// `computeStats`, which every runner has.
 	const capProfile = capProfileFor(input.spec);
 	const hitPercentStat = capProfile.repair.kind === 'budget' ? capProfile.repair.hitPercentPseudoStat : undefined;
 
@@ -123,10 +110,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 
 	const simVersion = await deps.sim.version();
 
-	// Hashed on every eligible candidate, not the post-cap set; `candidateCap`
-	// is its own hashed field. Hashed here rather than at entry because the
-	// logged gear, the largest input to every delta, is known only after
-	// readGear, and this is still before the expensive sim loop.
 	const contentHash = rankingContentHash({ input, race, fight, logged, ordered: pool.ordered, gems, deps, iterations, seeds, simVersion, hitPercentStat });
 
 	const cached = await asInternal(() => deps.store.get<Ranking>(rankingCacheKey(contentHash)));
@@ -156,10 +139,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 	return runRanking(ctx, { resolved, contentHash, gems, metaAdjusted, metaRecolors, pool });
 }
 
-/**
- * The run past the ranking-cache miss: baseline, hit budget, candidates, set
- * phase, replication, ranks, and the saved ranking.
- */
 async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | PartialRanking> {
 	const { deps, onProgress, simVersion, runOpts, request } = ctx;
 	const simCounts: SimCounts = { done: 0, total: 0 };
@@ -172,12 +151,7 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	const { observation } = baselineOutcome;
 	simCounts.done = 1;
 
-	// One stats read of the baseline gives the repair hit budget every later
-	// swap starts from, so it runs before the first candidate. A read Stop
-	// ended is no failure: the candidate loop returns a partial ranking.
 	const baselineHitBudget = await readBaselineHitBudget(ctx, setup.gems, observation);
-	// One instance per run, built after the read: its read memo and its Stop
-	// latch are shared by every set-phase call.
 	const requestsPerLayout = makeRequestsPerLayout(ctx, baselineHitBudget);
 
 	const candidates = await runCandidates(ctx, setup.pool, baselineHitBudget, observation.dps, simCounts);
@@ -185,22 +159,15 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	let { aborted } = candidates;
 	const signal = deps.signal;
 
-	// The set-bonus sims and paired replication only refine the ranking, so
-	// once Stop fires neither runs: what already simmed stands and the
-	// unsimmed rows stay unsimmed.
 	const setPhase = await runSetPhase(ctx, candidates, baselineHitBudget, observation, requestsPerLayout, aborted);
 	if (signal?.aborted) aborted = true;
 	onProgress?.({ stage: 'ranking' });
-	// Sorted here so replication can pick the top of the list, and again
-	// below, because replication rewrites `deltaDps`. Unsimmed rows sort last.
 	ranked.sort(bySimmedThenDelta);
 	let replicated: ReplicatedRow[] = [];
 	if (!aborted) {
 		try {
 			replicated = await replicateTopItems(ctx, simCounts, ranked, winningRequests);
 		} catch (err) {
-			// The guard refused a replication sim, so Stop fired; the re-read
-			// below sees it. Any other error still fails the ranking.
 			if (!(err instanceof StopRefusedSim)) throw err;
 		}
 	}
@@ -217,26 +184,13 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	return saveRanking(deps, setup, rankingBase, aborted);
 }
 
-/**
- * The order rows are ranked in: simmed rows by delta, unsimmed rows last.
- * The tiebreak matches view.ts's compareRows (bisTags richness, then
- * itemId), so stamped rank and rendered order agree inside exact ties,
- * unless set potential is on and compareRows adds rankableSetPotential.
- */
 function bySimmedThenDelta(a: RankedItem, b: RankedItem): number {
 	if (a.simmed === false && b.simmed !== false) return 1;
 	if (b.simmed === false && a.simmed !== false) return -1;
 	if (a.deltaDps !== b.deltaDps) return b.deltaDps - a.deltaDps;
-	const richness = b.bisTags.length - a.bisTags.length;
-	if (richness !== 0) return richness;
-	return a.itemId - b.itemId;
+	return byBisTagCountThenItemId(a, b);
 }
 
-/**
- * A Stop after the candidate loop returns what a Stop during its last
- * sim returns. Worn-set values cut short would charge losses at counts
- * never measured, so no partial set figure is kept.
- */
 function dropSetFigures(ranked: RankedItem[], setPhase: SetPhaseOutcome): void {
 	setPhase.setBonusResult = emptySetPhase();
 	setPhase.bonusGearResult = undefined;
@@ -245,15 +199,9 @@ function dropSetFigures(ranked: RankedItem[], setPhase: SetPhaseOutcome): void {
 	for (const item of ranked) delete item.setContext;
 }
 
-/**
- * Numbers the simmed rows that meet the cutoff in their sorted order. Every
- * other row gets `rank: null`.
- */
 function stampRanks(ranked: readonly RankedItem[]): void {
 	let rank = 1;
 	for (const item of ranked) {
-		// Stop left this row unsimmed: there is no measured delta to classify
-		// or group.
 		if (item.simmed === false) {
 			item.rank = null;
 			continue;
@@ -267,10 +215,6 @@ function stampRanks(ranked: readonly RankedItem[]): void {
 	}
 }
 
-/**
- * The ranking's fields but `complete`: the baseline, the assumptions, every
- * note in its fixed order, the rows, and the set figures the run kept.
- */
 function assembleRanking(
 	ctx: RunContext,
 	setup: RunSetup,
@@ -324,15 +268,8 @@ function assembleRanking(
 	};
 }
 
-/**
- * Writes a complete ranking to the ranking cache, then returns it. A partial
- * ranking is returned without a write.
- */
 async function saveRanking(deps: Deps, setup: RunSetup, rankingBase: Omit<Ranking, 'complete'>, aborted: boolean): Promise<Ranking | PartialRanking> {
 	if (aborted) {
-		// No ranking-cache row for a partial run; this branch is the only
-		// thing that enforces it (see `Ranking.complete`). Per-sim rows already
-		// landed via `cacheSimResult`, so a re-run still resumes cheaply.
 		const partial: PartialRanking = { ...rankingBase, complete: false };
 		return partial;
 	}

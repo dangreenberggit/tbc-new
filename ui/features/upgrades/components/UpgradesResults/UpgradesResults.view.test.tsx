@@ -11,11 +11,9 @@ import type { GearSetOption } from '../../model/settings_pool';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span />, BatchToggle: () => <span /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
-// Every row, so the assertions are about the table's order rather than what it windowed; `useVirtualRows.test.tsx` covers the windowing.
 vi.mock('../../hooks/useVirtualRows', () => ({
 	useVirtualRows: (keys: readonly string[]) => ({ indexes: keys.map((_key, index) => index), paddingTop: 0, paddingBottom: 0, measureRow: () => {} }),
 }));
@@ -30,7 +28,6 @@ const host = fakeTabHost({
 	individualConfig: { presets: { gear: [] } },
 	sim: { db: { getItemById: (id: number) => UIItem.create({ id, name: 'Item', quality: ItemQuality.ItemQualityEpic }) } },
 });
-// Every test here shares the page's store, so each starts from its initial state (zustand's reset guide).
 beforeEach(() => {
 	const store = upgradesStoreFor(host);
 	store.setState(store.getInitialState(), true);
@@ -55,7 +52,6 @@ const rowOf = (container: HTMLElement, itemId: number) =>
 		.find(row => Number(row.dataset.itemId) === itemId)!;
 const tick = (container: HTMLElement, testId: string) => fireEvent.click(within(within(container).getByTestId(testId)).getByRole('checkbox'));
 
-// Lightbringer Faceguard (4.42) with a measured 2-piece bonus, which Set potential credits past Dragonspine Trophy (5.2).
 const faceguard: RankedItem = {
 	...fixtureRow(10),
 	setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
@@ -87,7 +83,6 @@ describe('UpgradesResults view toggles', () => {
 		expect(untagged.queryByTestId('upgrades-view-only-bis')).toBeNull();
 		untagged.unmount();
 
-		// A stopped run's table is settled too, so it offers Filter by source, but not the toggles.
 		const stopped = show({ status: 'stopped', runId: 1, result: STOPPED_FIXTURE });
 		expect(stopped.queryByTestId('upgrades-view-sources-button')).not.toBeNull();
 		expect(stopped.queryByTestId('upgrades-view-set-potential')).toBeNull();
@@ -174,13 +169,10 @@ describe('UpgradesResults Filter by source', () => {
 		expect(within(container).getByTestId('upgrades-view-sources-summary').textContent).toBe('1 of 5 sources hidden');
 		expect(tabNames(container)).toEqual(tabsBefore);
 		expect(tabLabels(container)).toContain('Legs (0)');
-		// The filter is view state: the run and the settings a staleness check compares are the same objects.
 		expect(upgradesStoreFor(host).getState().run).toBe(run);
 		expect(upgradesStoreFor(host).getState().settings).toBe(settings);
-		// The export reads the filtered shortlist: its six rows less Dragonspine Trophy, which is worn.
 		expect(exportCount()).toBe('5 items');
 
-		// Legs' only row, Leggings of the Forgotten Conqueror, is a Black Temple token.
 		clickTab(container, 'Legs');
 		expect(within(activePane(container)).getByTestId('upgrades-empty-state').textContent).toBe('No rows from the shown sources.');
 	});
@@ -219,10 +211,7 @@ describe('UpgradesResults Filter by source', () => {
 		expect(within(hyjal).getByRole('checkbox').getAttribute('aria-checked')).toBe('false');
 	});
 
-	// The Source cell reads only the hidden sources this view offers (`useResultsView` `hiddenOfferedSources`).
 	it('leaves every Source cell alone for a stored hidden source the view does not offer', () => {
-		// Vengeful Gladiator's Greatsword sold for badges and dropped in Black Temple. The dialog lists it under Black
-		// Temple, and no row here comes from badges alone, so the view does not offer "Badge vendor".
 		const badgeOrRaidSword: RankedItem = {
 			...fixtureRow(3),
 			source: { kind: 'badge', cost: 150 },
@@ -232,7 +221,6 @@ describe('UpgradesResults Filter by source', () => {
 			],
 		};
 		const ranking = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.map(row => (row.itemId === badgeOrRaidSword.itemId ? badgeOrRaidSword : row)) };
-		// The Source cell is the row's fifth (`ResultRow`).
 		const sourceCells = (container: HTMLElement) =>
 			within(activePane(container))
 				.getAllByTestId('upgrades-result-row')

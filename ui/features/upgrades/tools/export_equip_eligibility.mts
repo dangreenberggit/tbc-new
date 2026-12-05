@@ -1,8 +1,3 @@
-// Exports per-spec equip eligibility, keyed by PlayerSpecs name, by running canEquipItem
-// (ui/sim/proto/items.ts) over assets/database/db.json, so an external consumer need not
-// re-implement the equip rules. Nothing here decides equip legality itself.
-// Run from the repo root (README.md in this folder has the command).
-
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
@@ -12,30 +7,24 @@ import { installBrowserShims } from './headless.mjs';
 
 installBrowserShims();
 
-// Imported after the shims are installed: these modules touch browser globals
-// at module-evaluation time (see headless.mts).
+// These modules touch browser globals when they load, so they must be imported after installBrowserShims().
 const { PlayerSpecs } = await import('@sim/player/specs');
 const { UIDatabase } = await import('@generated/proto/ui');
 const { canEquipItem } = await import('@sim/proto/items');
 
-// This folder is ui/features/upgrades/tools, four levels below the repo root.
+const ANY_SLOT = undefined;
+
 const REPO_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 function readRepoCommit(): string {
 	return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
 }
 
-// PlayerSpecs mixes spec classes with helpers. Only specs carry specID and canDualWield,
-// the two fields canEquipItem reads, so this tells them apart without naming a spec.
 function isPlayerSpec(value: unknown): boolean {
 	const v = value as { specID?: unknown; canDualWield?: unknown } | null;
 	return v != null && typeof v.specID === 'number' && typeof v.canDualWield === 'boolean';
 }
 
-/**
- * JSON with each spec's id array on one line. `JSON.stringify(payload, null, 2)`
- * puts every id on its own line, which bloats the file and every diff of it.
- */
 function serialize(payload: { _comment: string; generatedFrom: Record<string, string>; itemCount: number; specs: Record<string, number[]> }): string {
 	const lines = [
 		'{',
@@ -62,8 +51,6 @@ async function main(): Promise<void> {
 		.filter(([, value]) => isPlayerSpec(value))
 		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-	// A change to PlayerSpecs' shape would otherwise yield an empty export that
-	// looks like success.
 	if (entries.length === 0) throw new Error('no PlayerSpecs entries matched the spec shape -- has PlayerSpecs changed?');
 	if (db.items.length === 0) throw new Error('db.json parsed to zero items');
 
@@ -73,9 +60,7 @@ async function main(): Promise<void> {
 		const spec = value as Parameters<typeof canEquipItem>[1];
 		const ids: number[] = [];
 		for (const item of db.items) {
-			// slot undefined: "equippable in at least one slot". Slot-specific
-			// legality (off-hand rules) is left to the consumer.
-			if (canEquipItem(item, spec, undefined)) ids.push(item.id);
+			if (canEquipItem(item, spec, ANY_SLOT)) ids.push(item.id);
 		}
 		ids.sort((a, b) => a - b);
 		specs[name] = ids;

@@ -4,8 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { epWeightsPresetFor } from './data';
 
 describe('epWeightsPresetFor', () => {
-	// A page with no talents yet, or a talents string with no points, must not count as Arms or Survival: the variant
-	// tree has to lead with at least one point.
 	it.each([
 		['no trees', []],
 		['an empty talents string', getTalentTreePoints('')],

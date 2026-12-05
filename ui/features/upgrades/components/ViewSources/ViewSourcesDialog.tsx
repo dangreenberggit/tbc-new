@@ -15,7 +15,6 @@ export interface ViewSourcesDialogProps {
 	onHideAll: () => void;
 }
 
-/** Which sources a settled table shows: raids first, then the other sources, with Show all and Hide all. */
 export const ViewSourcesDialog = ({ open, onOpenChange, options, hidden, onToggle, onShowAll, onHideAll }: ViewSourcesDialogProps) => (
 	<Dialog
 		open={open}

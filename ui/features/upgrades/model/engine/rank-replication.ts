@@ -1,8 +1,3 @@
-/**
- * Paired replication: the top rows re-simmed at every seed against the
- * baseline at the same seed, and the sim counts the progress events report.
- */
-
 import { type Cutoff, meetsCutoff } from './cutoff';
 import { promisePool } from './promise-pool';
 import type { RunContext } from './rank-setup';
@@ -11,20 +6,10 @@ import { isReplicable, PAIRED_REPLICATE_TOP_N, pairedReplicateSe, usesPairedRepl
 import type { RaidSimRequest, SimObservation } from './seams/sim-runner';
 import { simOrFailure, StopRefusedSim } from './sim-calls';
 
-/**
- * The sim counts the progress events report. One object per run, so the
- * candidate loop, `replicateTopItems` and `bumpProgress` add to the same
- * counts.
- */
 export type SimCounts = { done: number; total: number };
 
-/** A replicated row and its paired deltas, one per seed. */
 export type ReplicatedRow = { item: RankedItem; deltas: number[] };
 
-/**
- * The top rows' paired deltas, one per seed. It writes nothing to the rows,
- * so a Stop part-way through leaves them as the candidate loop left them.
- */
 export async function replicateTopItems(
 	ctx: RunContext,
 	simCounts: SimCounts,
@@ -33,9 +18,6 @@ export async function replicateTopItems(
 ): Promise<ReplicatedRow[]> {
 	const { seeds, onProgress, request } = ctx;
 	const top = usesPairedReplication(seeds) ? ranked.filter(isReplicable).slice(0, PAIRED_REPLICATE_TOP_N) : [];
-	// The total sent so far budgeted re-sims for up to top-N rows; only now is
-	// the number of rows known, so the total is restated as the sims done
-	// plus the sims this function will run.
 	simCounts.total = simCounts.done + (top.length === 0 ? 0 : (seeds.length - 1) * (1 + top.length));
 	onProgress?.({
 		stage: 'simming',
@@ -51,11 +33,6 @@ export async function replicateTopItems(
 		return candReq;
 	});
 
-	// Every sim here is independent of the others, so they run at the
-	// runner's concurrency, as the candidate loop's do: one at a time left all
-	// but one web worker idle. The tasks keep the order the sims were sent in
-	// one at a time, the baselines first, and `promisePool` keeps each result
-	// at its task's index, so the deltas do not depend on the finish order.
 	const simAt = (req: RaidSimRequest, s: number) => async (): Promise<number> => {
 		const { dps } = await simFor(ctx, req, s);
 		bumpProgress(ctx, simCounts, s);
@@ -70,10 +47,6 @@ export async function replicateTopItems(
 	});
 }
 
-/**
- * Counts one replication sim. A first-seed sim is not counted: the baseline
- * and the candidate loop already ran it with that seed.
- */
 function bumpProgress(ctx: RunContext, simCounts: SimCounts, seedForRun: number): void {
 	if (seedForRun === ctx.seeds[0]) return;
 	simCounts.done += 1;
@@ -84,14 +57,8 @@ function bumpProgress(ctx: RunContext, simCounts: SimCounts, seedForRun: number)
 	});
 }
 
-/**
- * One replication sim at `seedForRun`, through the Stop guard. A refused
- * sim rethrows `StopRefusedSim`; any other failure fails the run.
- */
 async function simFor(ctx: RunContext, req: RaidSimRequest, seedForRun: number): Promise<SimObservation> {
 	const opts = { seed: seedForRun, iterations: ctx.iterations };
-	// The store goes through `guardedDeps` too: `stopGuardedDeps` keeps
-	// `deps`'s own store, and only the sim is guarded.
 	const outcome = await simOrFailure(ctx.guardedDeps, req, ctx.simVersion, opts);
 	if ('simError' in outcome) {
 		const err = outcome.simError;
@@ -101,10 +68,6 @@ async function simFor(ctx: RunContext, req: RaidSimRequest, seedForRun: number):
 	return outcome.observation;
 }
 
-/**
- * Puts each replicated row's paired figures in place of the candidate
- * loop's: the mean delta, its standard error, and the cutoff test.
- */
 export function applyReplicatedDeltas(replicated: readonly ReplicatedRow[], baselineDps: number, cutoff: Cutoff): void {
 	for (const { item, deltas } of replicated) {
 		item.se = pairedReplicateSe(deltas);

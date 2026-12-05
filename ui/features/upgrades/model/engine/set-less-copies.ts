@@ -1,35 +1,12 @@
-/**
- * Copies of set pieces, used to measure one set bonus on unchanged gear.
- *
- * No request field turns off one set bonus, so the same gear is simmed twice with some
- * set pieces sent as copies: in one request the copies keep their set, in the other they
- * belong to no set. Copies keep every stat, so the difference is the bonus alone, except
- * in sockets recolored to keep the meta gem active, where each request wears the gems
- * chosen for its own hit. The pieces are copies in both requests because the Go sim keys
- * item effects, PvP glove mods, trinket, ring and weapon checks, item swaps and class code
- * on item id (for example `itemEffects[eq.ID]`, sim/core/item_effects.go). A copy lacks
- * those effects in both requests, so they cancel.
- */
-
 import type { Cutoff } from './cutoff';
 import type { RaidSimRequest } from './seams/sim-runner';
 import type { DpsSample } from './set-value';
 
-/**
- * Added to an item id to name its copy that belongs to no set. Go skips a piece with a
- * blank set name (`getSetBonuses`, sim/core/item_sets.go). The copy cannot reuse the real
- * id, and must be a fixed function of it, because the item map is shared by every request
- * in the process and keeps the first row per id (`addToDatabase`, sim/core/database.go).
- * 1,000,000 is above every item id, and the sum stays inside int32.
- */
+// A copy's id must differ from the real id and be fixed by it: Go's item map
+// (addToDatabase, sim/core/database.go) is shared by every request and keeps
+// the first row per id. Both offsets stay above every item id, inside int32.
 export const SET_LESS_ID_OFFSET = 1_000_000;
 
-/**
- * Added to an item id to name its copy that keeps its set: the real row with only its id
- * changed. Go matches a piece to its set by set id and name, not item id, so the copy
- * still counts. Its own offset keeps the two copies of one item apart in the shared item
- * map; the sum stays inside int32.
- */
 export const SET_KEPT_ID_OFFSET = 2_000_000;
 
 type MutableItem = { id?: number } & Record<string, unknown>;
@@ -45,13 +22,6 @@ function firstPlayer(request: Record<string, unknown>): MutablePlayer {
 	return player;
 }
 
-/**
- * A copy of `request` with each `setLess` slot's item swapped for its set-less copy and
- * each `setKept` slot's for its set-kept copy. A player database gains one row per copy,
- * from the real row: set-less has `setName` "" and `setId` 0, set-kept changes only `id`.
- * A request with no database (the CLI, built with the full item database) gets the id
- * swap only.
- */
 export function applyCopies(request: RaidSimRequest, copies: { setLess?: readonly number[]; setKept?: readonly number[] }): RaidSimRequest {
 	const out = structuredClone(request) as Record<string, unknown>;
 	const player = firstPlayer(out);
@@ -87,24 +57,14 @@ export function applySetLessCopies(request: RaidSimRequest, slots: readonly numb
 	return applyCopies(request, { setLess: slots });
 }
 
-/** A sim that failed, with the sim's own error text for the player. */
 export type SimFailure = { simError: string };
 
 export const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** A request that could not be built, with the error that stopped it; no sim ran. */
 export type BuildFailure = { buildError: string };
 
 export const isBuildFailure = <T extends object>(value: T | BuildFailure | undefined): value is BuildFailure => value !== undefined && 'buildError' in value;
 
-/**
- * One set bonus's value on `composedRequest`'s gear: a sim where the first
- * `setPieceSlots.length − lowerCount` set pieces (in slot order) are copies that keep
- * their set, minus one where those copies belong to no set. With `lowerCount` one below
- * the bonus's count, both sims keep every smaller bonus. Undefined when nothing is left
- * to copy. With `requestsFor`, both requests come from one call so each can carry the
- * gems chosen for its own hit; a rejection from it goes to the caller.
- */
 export async function measureSameGearBonus(
 	runSim: (request: RaidSimRequest) => Promise<DpsSample | SimFailure>,
 	composedRequest: RaidSimRequest,
@@ -150,15 +110,6 @@ export type WornSetCountValue = {
 	unmeasured?: 'sim-failed';
 };
 
-/**
- * The value of each bonus count of a worn set, from 2 up to the number worn; empty below
- * 2. With the pieces in slot order, sim `c` keeps the first piece real, sends pieces 2 to
- * `c` as copies that keep their set and the rest as copies with no set, so Go counts `c`
- * pieces and no sim carries an id-keyed effect of pieces 2 onward. Count `c` is worth sim
- * `c` minus sim `c - 1`; its `se` is an upper bound, as the sims share a seed. A failed
- * sim makes both counts that use it `sim-failed`, and `onFailed` gets `notBuilt` when the
- * request could not be built.
- */
 export async function measureWornSetCounts(
 	runSim: (request: RaidSimRequest) => Promise<DpsSample | SimFailure>,
 	composedRequest: RaidSimRequest,
@@ -205,12 +156,6 @@ export async function measureWornSetCounts(
 	return out;
 }
 
-/**
- * Whether a set-bonus value measured on unchanged gear is above noise: greater than both
- * `cutoff.absDps` and twice its SE. Every value it reads is one sim minus another, so it
- * is held to the cutoff itself, not to `setBonusNoiseFloorDps`, which is for a four-sim
- * figure. It takes the `Cutoff`, not a number, so that floor cannot be passed in.
- */
 export function clearsSameGearNoise(dps: number, se: number, cutoff: Cutoff): boolean {
 	return dps > Math.max(cutoff.absDps, 2 * se);
 }

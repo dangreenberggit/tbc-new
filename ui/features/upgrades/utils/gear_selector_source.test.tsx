@@ -25,7 +25,6 @@ const rep = {
 const soldBy = { source: { oneofKind: 'soldBy' as const, soldBy: { npcId: 5, npcName: "G'eras", zoneId: 0 } } };
 const crafted = { source: { oneofKind: 'crafted' as const, crafted: { profession: Profession.Tailoring, spellId: 0 } } };
 
-// One case per way out of `ItemSource`, the ones that render nothing included.
 const CASES: Array<[string, Partial<UIItem>]> = [
 	['no source, random suffixes', { randomSuffixOptions: [1] }],
 	['no source, a gladiator piece of a known season', { name: "Wrathful Gladiator's Pauldrons" }],
@@ -46,7 +45,6 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('itemSourceShows', () => {
 	it.each(CASES)('agrees with what ItemSource renders: %s', (_name, fields) => {
-		// `ItemSource` logs an error for a drop zone the database lacks.
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const item = UIItem.create({ id: 1, name: 'Item', ...fields });
 		const rendered = render(<ItemSource item={item} sim={sim} />).container.innerHTML !== '';

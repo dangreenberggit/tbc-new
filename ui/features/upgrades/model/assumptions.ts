@@ -1,20 +1,11 @@
-/**
- * The run's assumptions as one console line, for diagnosing a bad ranking. No
- * player can act on these, so none is on the page. Plain English on purpose: a
- * console line is a diagnostic, not localized UI.
- */
-
 import { bisTagPhaseFor, epWeightsPhaseMismatch, type EpWeightsPreset, type PagePoolHost, poolFor, poolSourceFor, unsourcedCountFor } from './data/data';
 import type { RunNote } from './engine/disclosure';
 import type { Ranking } from './engine/rank';
 import type { RunSettings } from './run_state';
 
 export type AssumptionsContext = {
-	/** Absent for a replay or a loaded fixture, which leaves out the EP-weights lines. */
 	epWeightsPreset?: EpWeightsPreset;
-	/** Absent for a loaded fixture, which does not record its run settings. */
 	settings?: RunSettings;
-	/** Without it, or before the page's database loads, the pool lines are left out. */
 	host?: PagePoolHost;
 };
 
@@ -46,17 +37,10 @@ export function assumptionsLine(ranking: Pick<Ranking, 'assumptions' | 'cutoff'>
 	return `[upgrades] assumptions — ${lines.join(' · ')}`;
 }
 
-/**
- * A sim crash's note carries the whole Go stack trace, whose first line
- * says what went wrong. Its line breaks arrive as real newlines and as written-out
- * backslash-n pairs, because the sim's error object is stringified into the detail.
- */
 export function noteFirstLine(detail: string): { line: string; truncated: boolean } {
 	const [line = detail, ...rest] = detail.split(/\r?\n|\\n/);
-	// An empty error after the line leaves nothing for the console to add.
 	return { line, truncated: rest.join('').trim() !== '' };
 }
 
-/** The full text of every reason the page shortens, and every failed call's error, which the page does not show. */
 export const noteConsoleLines = (notes: readonly RunNote[]): string[] =>
 	notes.filter(s => noteFirstLine(s.detail).truncated || s.error?.trim()).map(s => `[upgrades] ${s.field}: ${s.detail}${s.error ? `\n${s.error}` : ''}`);

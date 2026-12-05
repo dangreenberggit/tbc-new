@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetBonusPopoverContent } from '../../model/set_bonus_popover';
 import { fixtureRow, RANKING_FIXTURE } from '../../testing/ranking_fixture';
 
-// The engine reads set membership from the sim database, which a unit test does not load.
 vi.mock('../../model/engine/items', async importOriginal => ({
 	...(await importOriginal<typeof import('../../model/engine/items')>()),
 	getItem: () => ({ setId: null, setName: null }),
@@ -34,7 +33,6 @@ const show = (popover: SetBonusPopoverContent | null, figure = '+4.4') => {
 	return screen.getByRole('button', { name: figure });
 };
 
-/** The popover opens once the pointer rests on the figure, as the site's other hover popovers do. A browser fires `pointerenter` before the mouse events. */
 const hover = (trigger: HTMLElement) => {
 	vi.useFakeTimers();
 	fireEvent.pointerEnter(trigger);
@@ -103,7 +101,6 @@ describe('SetBonusPopover', () => {
 	});
 
 	describe('opens right of the figure when the popup fits there, above it otherwise', () => {
-		/** Puts the figure's right edge `room` px short of the window's right edge. */
 		const withRoom = (trigger: HTMLElement, room: number) => {
 			const right = window.innerWidth - room;
 			trigger.getBoundingClientRect = () => DOMRect.fromRect({ x: right - 40, y: 100, width: 40, height: 20 });
@@ -124,8 +121,6 @@ describe('SetBonusPopover', () => {
 			expect(side()).toBe('top');
 		});
 
-		// The widest popup needs 30rem (480 px) + the 10 px gap + the 6 px margin Base UI's flip keeps from the window's
-		// edge (its default 5 px collisionPadding plus 1 px): 496 px. With less, Base UI would flip it to the left.
 		it('right, at exactly the room the widest popup needs past Base UI’s collision margin', () => {
 			const trigger = show(FACEGUARD_POPOVER);
 			withRoom(trigger, 496);

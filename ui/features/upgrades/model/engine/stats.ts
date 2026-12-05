@@ -1,7 +1,3 @@
-/**
- * Stat-index helpers for raw stats / socketBonus arrays.
- */
-
 import { Stat } from '@generated/proto/common';
 
 export { Stat };
@@ -10,15 +6,8 @@ export function statAt(stats: readonly number[], stat: Stat): number {
 	return stats[stat] ?? 0;
 }
 
-/**
- * `epScore`'s weights: sparse (`{"17": 0.41}`) or dense (index-aligned array).
- */
 export type EpWeights = Readonly<Record<string, number>> | readonly number[];
 
-/**
- * EP of a dense stats array under sparse (`{"17": 0.41}`) or dense weights.
- * Missing weight → 0.
- */
 export function epScore(stats: readonly number[], weights: EpWeights): number {
 	if (Array.isArray(weights)) {
 		let total = 0;

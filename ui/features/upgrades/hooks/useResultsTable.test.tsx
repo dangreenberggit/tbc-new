@@ -15,10 +15,8 @@ import { upgradesStoreFor } from './useUpgradesStore';
 
 loadEnglishBundles({ character: true });
 
-// Torch (weapon, Black Temple), Cursed Vision (head, Black Temple), Midnight Chestguard (chest, Hyjal Summit), Greatsword (weapon, PvP).
 const ROWS = [fixtureRow(0), fixtureRow(2), fixtureRow(6), fixtureRow(3)];
 
-// A page per test, so a sort one test stores does not reach the next.
 let host: ReturnType<typeof fakeTabHost>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
@@ -32,7 +30,6 @@ interface TableSetup {
 	hiddenSources?: readonly string[];
 }
 
-/** A results table on the test's page, with `stored` as the tab store's sort before it renders. */
 const renderTable = (rows: readonly RankedItem[], stored: ResultsSort, { dpsKey, sortable, hiddenSources }: TableSetup = {}) => {
 	upgradesStoreFor(host).getState().setSort(stored);
 	const context: RowContext = {
@@ -130,9 +127,7 @@ describe('the results table sort', () => {
 		expect(ids(sameBoss, [{ id: 'source', desc: false }])).toEqual([32332, 32235]);
 	});
 
-	// The column sorts on the source its cell names, the first shown one, not the row's first source.
 	it('sorts a row whose first source is hidden on the source its cell names', () => {
-		// Cataclysm's Edge as a drop in Hyjal Summit and Black Temple, beside Dragonspine Trophy from Gruul's Lair.
 		const hyjalOrBlackTemple: RankedItem = {
 			...fixtureRow(1),
 			sources: [fixtureRow(1).source, { kind: 'raid', zone: 'Black Temple', boss: 'Illidan Stormrage' }],

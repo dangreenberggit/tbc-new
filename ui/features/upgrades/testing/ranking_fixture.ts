@@ -2,13 +2,6 @@ import type { RankedItem, Ranking } from '../model/engine/rank';
 import { candidateSkipNote } from '../model/engine/run-notes';
 import type { StoppedRanking } from '../model/run_state';
 
-/**
- * A small finished ranking for the tab's unit tests. Rows 0-5, which tests read by
- * index, are trimmed from a recorded Retribution run with its real numbers: four
- * ranked rows, one set row (renumbered to 5) and one row below the cutoff. Rows
- * 6-10 and the note are made up so each results feature has a row to show;
- * they are not in engine order, which `applyView` does not need.
- */
 export const RANKING_FIXTURE: Ranking = {
 	contentHash: 'fixture:ret-p3-p2-trimmed',
 	cutoff: { absDps: 3 },
@@ -134,7 +127,6 @@ export const RANKING_FIXTURE: Ranking = {
 			belowCutoff: true,
 		},
 		{
-			// Recorded figures: 3.32 DPS clears the 3 DPS cutoff.
 			rank: 6,
 			itemId: 30905,
 			name: 'Midnight Chestguard',
@@ -232,7 +224,6 @@ export const RANKING_FIXTURE: Ranking = {
 	complete: true,
 };
 
-/** A row Stop never reached, with the placeholder figures the engine gives one. */
 const unsimmed = (itemId: number, name: string, slot: RankedItem['slot']): RankedItem => ({
 	rank: null,
 	itemId,
@@ -248,10 +239,6 @@ const unsimmed = (itemId: number, name: string, slot: RankedItem['slot']): Ranke
 	belowCutoff: false,
 });
 
-/**
- * What Stop returns for the same run: every row above in engine order (simmed
- * rows by ΔDPS, highest first), then two rows Stop never simmed.
- */
 export const STOPPED_FIXTURE: StoppedRanking = {
 	...RANKING_FIXTURE,
 	items: [
@@ -263,7 +250,6 @@ export const STOPPED_FIXTURE: StoppedRanking = {
 	durationMs: 41_200,
 };
 
-/** One of the fixture's rows, for tests that name rows; throws on an index the fixture does not have. */
 export function fixtureRow(index: number): RankedItem {
 	const row = RANKING_FIXTURE.items[index];
 	if (!row) throw new Error(`RANKING_FIXTURE has no row ${index}`);

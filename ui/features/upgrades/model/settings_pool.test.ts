@@ -38,8 +38,6 @@ const entry = (itemId: number, source: PoolEntry['source'], extra: Partial<PoolE
 const BT = { kind: 'raid', zone: 'Black Temple' } as const;
 const HYJAL = { kind: 'raid', zone: 'Hyjal Summit' } as const;
 
-// Two raids, an item that drops in both, a zoneless badge item, a crafted item
-// (filed under Crafted), and a Kael legendary.
 const POOL: PoolEntry[] = [
 	entry(1, BT, { bisTags: ['BiS'] }),
 	entry(2, BT, { sources: [BT, HYJAL] }),
@@ -50,7 +48,6 @@ const POOL: PoolEntry[] = [
 	entry(6, BT, { phase: 4 }),
 ];
 
-// An item from Hyjal Summit and Zul'Aman where no item has Zul'Aman first, as no real pool has.
 const ZUL_AMAN = { kind: 'raid', zone: "Zul'Aman" } as const;
 const TWO_ZONE_POOL: PoolEntry[] = [
 	entry(7, HYJAL, { sources: [HYJAL, ZUL_AMAN] }),
@@ -60,7 +57,6 @@ const TWO_ZONE_POOL: PoolEntry[] = [
 
 const gear = (...ids: number[]) => ({ items: ids.map(id => ({ id })) });
 
-/** No main hand worn, so the off-hand rule holds nothing out; `settings_pool.offhand.test.ts` covers the rule. */
 const NO_WEAPON = { spec: undefined, wornMainHandId: undefined };
 
 describe('sourceKeyOf', () => {
@@ -96,7 +92,6 @@ describe('sourceKeysInPool', () => {
 		expect([...raids, ...other].map(o => o.key)).toEqual(sourceKeysInPool(POOL));
 	});
 
-	// An entry's second zone is offered though no entry has it first, after the first zones.
 	it('offers every zone an entry matches, each zone that is some entry’s first in its old place', () => {
 		expect(sourceKeysInPool(TWO_ZONE_POOL)).toEqual(['Hyjal Summit', 'Tempest Keep', "Zul'Aman", 'Badge vendor']);
 		expect(sourceOptions(TWO_ZONE_POOL).raids).toEqual([
@@ -171,7 +166,6 @@ describe('gearSetOptions', () => {
 	});
 
 	it('defaults to the presets of the BiS-tag phase whose in-pool items are all BiS-tagged', () => {
-		// P3's in-pool items 1 and 3 are BiS; Bulwark's 5 is only Alt; P2 is another phase.
 		expect(defaultGearSetKeys(options, POOL, 3)).toEqual(['preset:3:P3']);
 		expect(defaultGearSetKeys(options, POOL, undefined)).toEqual([]);
 	});
@@ -188,7 +182,6 @@ describe('gearSetOptions', () => {
 	});
 });
 
-// Hunter's "DW - 6% hit" exists once per wowsims group in a phase.
 describe('gearSetOptions over presets that share a phase and a name', () => {
 	const options = gearSetOptions({
 		presets: [
@@ -255,10 +248,7 @@ describe('rowBadges', () => {
 	});
 });
 
-// Warrior's and hunter's gear sets sit under two wowsims headings each (Fury and Arms; Beast Mastery and
-// Survival), and both builds' sets are BiS sets, so every badge for a set names its heading. Ret's sit under none.
 describe('badges on a page whose sets sit under more than one heading', () => {
-	/** The page's offer, default selection and BiS headings at `phase`, as `useUpgradesSettings` builds them over the spec's presets. */
 	const pageAt = (spec: 'warrior' | 'hunter' | 'ret', phase: 4) => {
 		const host = dbPoolHost(spec);
 		const presets = presetsWithPhase(host, host.individualConfig.presets.gear);
@@ -273,19 +263,23 @@ describe('badges on a page whose sets sit under more than one heading', () => {
 	};
 
 	it('names Fury or Arms on every warrior badge, for an item in one build’s set or in both', () => {
+		const DREADBOOTS_OF_THE_LEGION = 32345;
+		const STORMRAGE_SIGNET_RING = 32497;
 		const { offer, bisHeadingsOf, labelsOf } = pageAt('warrior', 4);
 		expect(offer.defaultGearSetKeys).toEqual(['preset:4:Fury/BIS', 'preset:4:Arms/BIS']);
-		expect(labelsOf(32345)).toEqual(['BIS (Fury)']); // Dreadboots of the Legion
-		expect(labelsOf(32497)).toEqual(['BIS (Fury)', 'BIS (Arms)']); // Stormrage Signet Ring
-		expect(bisHeadingsOf(32345)).toEqual(['Fury']);
-		expect(bisHeadingsOf(32497)).toEqual(['Fury', 'Arms']);
+		expect(labelsOf(DREADBOOTS_OF_THE_LEGION)).toEqual(['BIS (Fury)']);
+		expect(labelsOf(STORMRAGE_SIGNET_RING)).toEqual(['BIS (Fury)', 'BIS (Arms)']);
+		expect(bisHeadingsOf(DREADBOOTS_OF_THE_LEGION)).toEqual(['Fury']);
+		expect(bisHeadingsOf(STORMRAGE_SIGNET_RING)).toEqual(['Fury', 'Arms']);
 	});
 
 	it('names Beast Mastery or Survival on every hunter badge', () => {
+		const BONEWEAVE_GIRDLE = 32346;
+		const BAND_OF_THE_ETERNAL_CHAMPION = 29301;
 		const { bisHeadingsOf, labelsOf } = pageAt('hunter', 4);
-		expect(labelsOf(32346)).toEqual(['2H - 9% hit (Beast Mastery)', 'DW - 9% hit (Beast Mastery)']); // Boneweave Girdle
-		expect(labelsOf(29301)).toEqual(['2H - 6% hit (Survival)', 'DW - 6% hit (Survival)']); // Band of the Eternal Champion
-		expect(bisHeadingsOf(32346)).toEqual(['Beast Mastery']);
+		expect(labelsOf(BONEWEAVE_GIRDLE)).toEqual(['2H - 9% hit (Beast Mastery)', 'DW - 9% hit (Beast Mastery)']);
+		expect(labelsOf(BAND_OF_THE_ETERNAL_CHAMPION)).toEqual(['2H - 6% hit (Survival)', 'DW - 6% hit (Survival)']);
+		expect(bisHeadingsOf(BONEWEAVE_GIRDLE)).toEqual(['Beast Mastery']);
 	});
 
 	it('keeps the phase in front of two picked sets of one heading that share a name', () => {
@@ -316,8 +310,6 @@ describe('rowBadgeIndex', () => {
 	});
 });
 
-// The pool offers one id of items db.json describes the same but the id, the worn one if any, so a set
-// can name the id the pool left out. The set still holds the item the pool offers.
 describe('a set that names the other id of an item the pool offers once', () => {
 	const twins = twinIdsOf(TEST_DB.items);
 	const cloaks = [testItem(28377)!, testItem(28380)!];
@@ -411,7 +403,6 @@ describe('sources that start unticked (Q-heroic, include-unticked)', () => {
 		const offered = ['Black Temple', HEROIC];
 		expect(effectiveExcludedSources([], offered)).toEqual([HEROIC]);
 		expect(effectiveExcludedSources(['Black Temple'], offered)).toEqual(['Black Temple', HEROIC]);
-		// A stored default-off key is the user's tick.
 		expect(effectiveExcludedSources([HEROIC], offered)).toEqual([]);
 		expect(effectiveExcludedSources([], ['Black Temple'])).toEqual([]);
 	});

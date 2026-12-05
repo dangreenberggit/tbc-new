@@ -1,16 +1,9 @@
-/**
- * A dev-only run that replays a saved ranking through the real run path without a
- * sim: rows land a few at a time, progress ticks, Stop ends it with the rows so far.
- * It never calls `deps.getRunContext`, so it builds no WASM workers.
- */
-
 import type { Ranking } from './engine/rank';
 import { emitProgress } from './progress_channel';
 import type { RunFn } from './run';
 
 export type ReplayPacing = {
 	rowsPerBatch?: number;
-	/** The default lands a 467-row ranking in about 4 s. */
 	batchDelayMs?: number;
 };
 
@@ -36,7 +29,6 @@ export function replayRows(ranking: Ranking, { rowsPerBatch = 3, batchDelayMs = 
 			for (const row of rows.slice(landed, landed + rowsPerBatch)) {
 				deps.onLanded(row);
 				landed += 1;
-				// Stop can land inside a batch; the rows after it were never "simmed".
 				if (deps.signal.aborted) break;
 			}
 			tick();

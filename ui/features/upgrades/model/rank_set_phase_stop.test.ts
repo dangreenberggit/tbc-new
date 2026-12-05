@@ -1,20 +1,9 @@
-/**
- * Stop after the candidate loop: a Stop during any later sim sends no further sim and gives
- * the result of a Stop during the last candidate sim, on the model sim of
- * `testing/set_bonus_scenario.ts`. No hand-derived literals.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import { COPY_OFFSET, runScenario, type Scenario, SCREEN_RUN_SCENARIO, STOP_SCENARIOS } from '../testing/set_bonus_scenario';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-/**
- * The first set-phase sim's call index: candidate requests carry no copy
- * id, and the set phase's first sim always does.
- */
 const firstSetPhaseCall = (calls: readonly number[][]) => calls.findIndex(ids => ids.some(id => id >= COPY_OFFSET));
 
 describe('Stop after the candidate loop', () => {
@@ -24,7 +13,6 @@ describe('Stop after the candidate loop', () => {
 			try {
 				const full = await runScenario(scenario);
 				expect(full.ranking.complete).toBe(true);
-				// The model sim never fails, so a full run writes no warning.
 				expect(warn).not.toHaveBeenCalled();
 				const first = firstSetPhaseCall(full.calls);
 				expect(first).toBeGreaterThan(0);
@@ -32,7 +20,6 @@ describe('Stop after the candidate loop', () => {
 					...scenario,
 					stopDuringCall: first - 1,
 				});
-				// No set-phase sim ran, so `first` is the set phase's first sim.
 				expect(before.runCount).toBe(first);
 				expect(before.ranking.complete).toBe(false);
 				for (let i = first; i < full.runCount; i++) {
@@ -79,7 +66,6 @@ describe('Stop after the candidate loop', () => {
 		const scenario: Scenario = {
 			...SCREEN_RUN_SCENARIO,
 			setScreenMode: 'on',
-			// At least ITERATIONS apart, or the seed guard refuses them.
 			seeds: [11, 5011, 10011],
 		};
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -91,7 +77,6 @@ describe('Stop after the candidate loop', () => {
 			const firstSet = firstSetPhaseCall(full.calls);
 			const firstReplica = full.callOpts.findIndex(o => o.seed !== 11);
 			expect(firstReplica).toBeGreaterThan(firstSet);
-			// Replication is the run's tail: every later sim is at another seed.
 			expect(full.callOpts.slice(firstReplica).every(o => o.seed !== 11)).toBe(true);
 			const before = await runScenario({
 				...scenario,

@@ -1,11 +1,3 @@
-/**
- * Move gems from a worn piece onto a candidate item the way
- * `EquippedItem.withItem` (ui/sim/proto/equipped_item.ts) does.
- *
- * `gemEligibleForSocket` repeats the one-line export of the same name in
- * ui/sim/proto/gems.ts; callers and tests import it from this module.
- */
-
 import { GemColor } from '@generated/proto/common';
 
 import { getGem } from './gems';

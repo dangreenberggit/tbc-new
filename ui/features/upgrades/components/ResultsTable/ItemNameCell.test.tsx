@@ -7,7 +7,6 @@ import type { RankedItem } from '../../model/engine/rank';
 import { type GearSetOption, type RowBadge, rowBadgeIndex } from '../../model/settings_pool';
 import { fixtureRow } from '../../testing/ranking_fixture';
 
-// The icon lookup fetches from wowhead; the cell's text is under test.
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
 const { ItemNameCell } = await import('./ItemNameCell');
@@ -57,7 +56,6 @@ describe('ItemNameCell badges', () => {
 		expect(badgesOf(fixtureRow(1), [])).toEqual([]);
 	});
 
-	// On warrior's page the BiS gear sets sit under Fury and Arms.
 	it('names each heading of the BiS gear sets that hold a row in no selected gear set', () => {
 		expect(badgesOf(torch, [], ['Fury'])).toEqual(['BiS (Fury)']);
 		expect(badgesOf(torch, [], ['Fury', 'Arms'])).toEqual(['BiS (Fury)', 'BiS (Arms)']);

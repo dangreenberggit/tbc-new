@@ -11,21 +11,12 @@ const EMPTY_BODY_KEYS = {
 } as const satisfies Record<Exclude<PaneEmptyReason, 'no-upgrades'>, string>;
 
 export interface ResultsPaneProps {
-	/** The pane's rows as `paneRows` splits them; with no main table and no below-cutoff group, `emptyReason` picks the empty state's text. */
 	rows: PaneRows;
 	rowContext: RowContext;
-	/** Whether the below-cutoff group is open; `ResultsPanes` keeps it per pane, so it survives a switch to another pane. */
 	groupOpen: boolean;
 	onGroupOpenChange: (open: boolean) => void;
 }
 
-/**
- * One sub-tab's results: its main table, then the rows below the cutoff behind a
- * button that expands them. Under a main table the group's head is for screen
- * readers only; with no main table the group gets the sortable head. Both follow the
- * store's one sort. The empty-state message shows only when the pane shows no row at
- * all, since beside the group it would be false.
- */
 export const ResultsPane = ({ rows, rowContext, groupOpen, onGroupOpenChange }: ResultsPaneProps) => {
 	const { main, notUpgradeKeys, belowCutoff, emptyReason } = rows;
 	const mainTable = useResultsTable(main, rowContext);

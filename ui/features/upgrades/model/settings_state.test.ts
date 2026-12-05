@@ -48,7 +48,6 @@ describe('the settings changes', () => {
 		expect(withCandidateCap(fresh(), undefined).candidateCap).toBeUndefined();
 	});
 
-	// The store writes nothing for a change that returns the state it was given, so the page saves nothing either.
 	it('returns the state it was given when prune, the cap or the iterations already hold the value', () => {
 		const capped = withCandidateCap(fresh(), 40);
 		expect(withPrune(capped, false)).toBe(capped);

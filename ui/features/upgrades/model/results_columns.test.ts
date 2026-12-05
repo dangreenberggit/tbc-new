@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { fixtureRow } from '../testing/ranking_fixture';
 import { compareSortValues, sortValue } from './results_columns';
 
-// Torch of the Damned (weapon, Black Temple).
 const TORCH = fixtureRow(0);
 const LABELS = { slot: () => 'Main Hand', source: () => 'Black Temple' };
 

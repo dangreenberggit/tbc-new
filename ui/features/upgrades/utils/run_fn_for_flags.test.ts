@@ -2,11 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
 
-// The live run pulls in the engine and its data; this test only needs to tell it apart.
 const rankForPlayer = vi.fn();
 vi.mock('../model/run', () => ({ rankForPlayer, specIdFor: () => 'ret' }));
 
-/** `FIXTURES_ENABLED` is read once at module load, so each switch value needs a fresh module graph. */
 const importModules = async (enabled: boolean) => {
 	vi.resetModules();
 	vi.stubEnv('DEV', enabled);

@@ -10,7 +10,6 @@ loadEnglishBundles();
 
 const input = () => within(screen.getByTestId('upgrades-candidate-cap-picker')).getByRole('textbox') as HTMLInputElement;
 
-/** The settings hook's contract in small: the change writes the tab store, which the picker reads back. */
 const mount = (candidateCap?: number) => {
 	const store = createUpgradesStore({ iterations: 500 }, { settings: { candidateCap } });
 	render(<CandidateCapPicker store={store} onCapChange={cap => store.getState().setCandidateCap(cap, undefined)} />);
@@ -34,7 +33,6 @@ describe('CandidateCapPicker', () => {
 		expect(input().value).toBe('10');
 	});
 
-	// A notification rewrites the field from the store, which would wipe text the user has typed but not committed.
 	it('is not notified by a run writing the store', () => {
 		const store = mount(10);
 		input().value = '7';

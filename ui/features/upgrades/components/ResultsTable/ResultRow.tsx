@@ -14,42 +14,24 @@ import { DeltaCell } from './DeltaCell';
 import { ItemNameCell } from './ItemNameCell';
 import { SourceCell } from './SourceCell';
 
-/**
- * What every table and row of one results area shares. Built once per area and
- * kept stable, so a memoized row renders again only when its own row changes.
- */
 export type RowContext = {
 	itemOf: (itemId: number) => UIItem | undefined;
-	/** The page's sim, whose database the Source cell's links read. */
 	sim: Sim;
-	/** What the set-bonus popover and the below-cutoff rounding read; it has no ranking while a run is in flight. */
 	rankingContext: RankingContext;
-	/** The badges of the selected gear sets that hold an item; one array per item, so the name cell's memo holds. */
 	gearSetBadgesOf: (itemId: number) => readonly RowBadge[];
-	/** The headings the "BiS" badge names on a row in no selected gear set (`bisHeadingIndex`). */
 	bisHeadingsOf: (itemId: number) => readonly string[];
-	/** What the ΔDPS column sorts on; undefined is the bare ΔDPS. */
 	dpsKey?: DpsSortKey;
-	/** The offered sources "Filter by source" hides from a settled table, which the Source cell must not name; undefined hides none. */
 	hiddenSources?: readonly string[];
 };
 
 export interface ResultRowProps {
 	row: RankedItem;
-	/** The row's place in its own table, shown in the Rank column. */
 	position: number;
 	context: RowContext;
-	/** A BiS-list row the main table shows although it misses the cutoff. */
 	notUpgrade?: boolean;
 	ref?: Ref<HTMLTableRowElement>;
 }
 
-/**
- * One ranked item. DPS comes before Slot so a phone shows the figure without scrolling sideways.
- * Memoized because each row a run finishes renders the table again. A new row or a sort still moves
- * `position` for the rows below it, so the costly cells are memoized on their own and only the Rank
- * cell changes. The virtualizer reads `data-index` when it measures the row.
- */
 export const ResultRow = memo(({ row, position, context, notUpgrade = false, ref }: ResultRowProps) => {
 	const item = context.itemOf(row.itemId);
 	return (

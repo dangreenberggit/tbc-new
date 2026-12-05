@@ -9,7 +9,6 @@ import { PhaseSelector } from './PhaseSelector';
 
 loadEnglishBundles();
 
-/** The page's phase, in a real sim store. */
 const mount = () => {
 	const store = createSimStore();
 	patchSlice(store, 'sim', { phase: 3 });

@@ -16,7 +16,6 @@ describe('openSavedUpgradesStore', () => {
 		const first = openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY);
 		first.getState().setIterations(5000, undefined);
 		first.getState().toggleExcludedSource('raid:hyjal', undefined);
-		// A write with a scope is what stores that scope's defaults, as in production.
 		first.getState().setPrune(true, { specPhase: 'feral:3', defaultGearSetKeys: ['preset:P3'], poolSourceKeys: ['raid:hyjal'] });
 		first.getState().setSort([{ id: 'slot', desc: false }]);
 
@@ -58,7 +57,6 @@ describe('openSavedUpgradesStore', () => {
 		expect(state.view.onlyBis).toBe(true);
 	});
 
-	// In version 1 a stored source key meant "excluded"; a stored default-off key now means "ticked".
 	it('reads a version-1 entry that unticked "Heroic dungeon" as nothing saved, so the run still excludes it', () => {
 		const heroic = zonelessSourceKey('heroic');
 		const raw = JSON.stringify({ version: 1, settings: { excludedSources: [heroic] } });
@@ -95,7 +93,6 @@ describe('openSavedUpgradesStore', () => {
 		expect(openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY, { iterations: 300 }).getState().settings.iterations).toBe(300);
 	});
 
-	// The cap picker shows only on a page with `?upgrades-dev`, so a cap that came back on another page would cut the run unseen.
 	it('restores no cap: a page without the dev link runs uncapped whatever a dev page set', () => {
 		const storage = memoryStorage({ [KEY]: JSON.stringify({ version: SAVED_VERSION, settings: { candidateCap: 25 } }) });
 		const devPage = openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY, { candidateCap: 3 });

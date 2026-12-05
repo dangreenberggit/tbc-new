@@ -38,7 +38,6 @@ describe('DEV_FLAGS', () => {
 		window.history.replaceState(null, '', '/');
 	});
 
-	/** `FIXTURES_ENABLED` and `DEV_FLAGS` are read once at module load, so each switch value needs a fresh module. */
 	const importWith = async (dev: boolean, harness: string) => {
 		vi.stubEnv('DEV', dev);
 		vi.stubEnv('VITE_TBC_TAB_FIXTURES', harness);

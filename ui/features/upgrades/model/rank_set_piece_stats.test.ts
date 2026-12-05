@@ -1,20 +1,24 @@
-/**
- * The set-potential credit counts the other path pieces' own stats, on the model sim of
- * `testing/set_bonus_scenario.ts`. Every literal is derived by hand from that model.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
-import { B2_TH, B4_TH, bonusOf, bsvDps, FLOOR, MALORNE, runMalorneOverThunderheart2pc, sortedIds, thRow } from '../testing/set_bonus_scenario';
+import {
+	bonusOf,
+	bsvDps,
+	FLOOR,
+	MALORNE,
+	runMalorneOverThunderheart2pc,
+	sortedIds,
+	thRow,
+	THUNDERHEART_2PC_BONUS,
+	THUNDERHEART_4PC_BONUS,
+} from '../testing/set_bonus_scenario';
 import { rankableSetPotential, setPotentialTerms } from './engine/set-potential';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe("other set pieces' own stats", () => {
 	it("a package member's ON figure equals the measured package delta", async () => {
 		const on = await runMalorneOverThunderheart2pc({
-			676: { b2: B2_TH, b4: B4_TH },
+			676: { b2: THUNDERHEART_2PC_BONUS, b4: THUNDERHEART_4PC_BONUS },
 			640: { b2: 40, b4: 30 },
 		});
 		const r = on.ranking;
@@ -28,12 +32,8 @@ describe("other set pieces' own stats", () => {
 	});
 
 	it("a worn bonus within the noise is not a break; the pieces' own stats still hold it", async () => {
-		// On the flag path a worn bonus that measures at or within the noise is
-		// not a break at all, so no line charges it and no piece adds it back.
-		// The chest row still ends at pkgΔ4, because the hands piece's own stats
-		// (its single, −2) hold the loss. The bonus is worth 2, below the 3 DPS bar.
 		const on = await runMalorneOverThunderheart2pc({
-			676: { b2: 2, b4: B4_TH },
+			676: { b2: 2, b4: THUNDERHEART_4PC_BONUS },
 			640: { b2: 40, b4: 30 },
 		});
 		const r = on.ranking;
@@ -46,8 +46,6 @@ describe("other set pieces' own stats", () => {
 		expect(p4!.breaks ?? []).toEqual([]);
 		const chest = thRow(r, MALORNE.chest);
 		const f4 = (chest.setContext?.futureBonuses ?? []).find(f => f.threshold === 4);
-		// The pieces are the 4pc's partner choice, and the credited gear's sim,
-		// not the pieces' own stats, holds the hands' −2 (3570 − 3202 = 368).
 		expect((f4?.pieces ?? []).map(p => p.itemId)).toEqual([MALORNE.head, MALORNE.shoulder, MALORNE.hands]);
 		expect(f4?.bonusGearDps).toBeCloseTo(368, 9);
 		const res = setPotentialTerms(chest.setContext, FLOOR);

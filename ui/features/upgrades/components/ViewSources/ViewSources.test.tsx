@@ -19,7 +19,6 @@ const OPTIONS: ViewSourceOptions = {
 	],
 };
 
-/** A stand-in for the tab store: it keeps the hidden sources, so the dialog shows what a click changed. */
 const Harness = ({ initial = [] }: { initial?: readonly string[] }) => {
 	const [hidden, setHidden] = useState<readonly string[]>(initial);
 	const onToggle = (key: string) => setHidden(keys => (keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key]));

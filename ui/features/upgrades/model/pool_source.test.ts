@@ -16,12 +16,6 @@ import {
 import cellsFixture from './pool_source.cells.fixture.json';
 import { effectiveExcludedSources, effectivePool, sourceKeysInPool } from './settings_pool';
 
-// Per spec-phase pool sizes under the exclude and include heroic five-man policies, and the include pool's BiS-tagged
-// rows, each measured once by a separate script that applied the pool rule to db.json. To re-pin after db.json, the
-// presets or the pool rule change, list the item ids each changed cell gained or lost (`dbPoolFor`) and check each one
-// against db.json and the rule in pool_source.ts before copying the new sizes; a size copied without that check pins
-// whatever the code does.
-// The fixture's shape is asserted here, never derived from the JSON import.
 const CELLS = (cellsFixture as { cells: Record<string, { exclude: number; include: number; bisRows: number }> }).cells;
 const poolOf = (spec: SpecId, phase: number, policy: HeroicFiveManPolicy) => dbPoolFor(spec, phase, policy);
 
@@ -62,8 +56,6 @@ describe('selectPool over db.json and the specs’ presets', () => {
 		expect(heroicOnly.length).toBeGreaterThan(0);
 	});
 
-	// What a default run ranks under `include-unticked`: the Sources dialog starts "Heroic dungeon" unticked, and the
-	// pool's sources (`utils/item_sources.ts`) must then leave exactly the `exclude` pool.
 	it.each(CELL_NAMES)('%s: the default source ticks rank exactly the exclude pool', name => {
 		const [spec, phase] = name.split('-p') as [SpecId, string];
 		const pool = poolOf(spec, Number(phase), 'include-unticked');
@@ -87,8 +79,6 @@ describe('selectPool over db.json and the specs’ presets', () => {
 		expect([ids.has(23206), ids.has(23207)]).toEqual([true, true]);
 	});
 
-	// db.json gives 28378/28379 and 28377/28380 the same record but the id, so each would show twice. The two Marks
-	// differ in effect (attack power or spell damage), so both stay.
 	it('offers each Sergeant’s cape and cloak once and keeps both Mark of the Champion items', () => {
 		const pool = poolOf('ret', 5, 'include');
 		const count = (name: string) => pool.filter(e => e.name === name).length;
@@ -98,7 +88,6 @@ describe('selectPool over db.json and the specs’ presets', () => {
 	it.each(CELL_NAMES)('%s offers no two items db.json describes the same but the id', name => {
 		const [spec, phase] = name.split('-p') as [SpecId, string];
 		const items = poolOf(spec, Number(phase), 'include').map(e => testItem(e.itemId)!);
-		// Equal records share a name, so only same-name pairs need the full comparison.
 		const twins = items.flatMap((a, i) =>
 			items
 				.slice(i + 1)
@@ -174,7 +163,6 @@ describe('bisGearSetsFor', () => {
 		expect(bisGearSetsFor(sets.slice(1), 1, () => undefined)).toBeUndefined();
 	});
 
-	// The items each cell gained when the name rule went.
 	it.each([
 		['ret', 3, [28485]],
 		['feral', 2, [30222, 30223, 30229, 30230, 30834]],

@@ -7,17 +7,11 @@ import { ViewSourcesDialog } from './ViewSourcesDialog';
 
 export interface ViewSourcesButtonProps {
 	options: ViewSourceOptions;
-	/** The hidden sources as stored, which may name a source this table does not offer. */
 	hidden: readonly string[];
 	onToggle: (key: string) => void;
 	onSetHidden: (keys: readonly string[]) => void;
 }
 
-/**
- * The "Filter by source" button, a count of the sources it hides, and its dialog.
- * The count reads only the sources this table offers, so a source hidden in an
- * earlier run that this one does not offer, which hides nothing here, is not counted.
- */
 export const ViewSourcesButton = ({ options, hidden, onToggle, onSetHidden }: ViewSourcesButtonProps) => {
 	const [open, setOpen] = useState(false);
 	const summaryId = useId();

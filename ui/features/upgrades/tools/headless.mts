@@ -1,16 +1,3 @@
-// Lets the upgrades exporters run the sim's own rule functions, such as canEquipItem,
-// under plain Node. Each shim stands in for a browser global that an imported module
-// touches at load time. The shims must stay empty placeholders: an exporter that needs
-// what a shim returns is relying on UI behavior, not a pure rule, and is not safe.
-//
-// No known module needs the window.location shim; whether one still does is untested.
-//
-//   window.location            (see above)
-//   localStorage               ui/i18n/locale_service.ts     reads a saved language
-//   virtual:i18next-loader     ui/i18n/config.ts             Vite-only specifier for
-//                                                            the translation bundle
-//                                                            (served by hooks.mjs)
-
 const storage = {
 	getItem: () => null,
 	setItem: () => {},

@@ -5,8 +5,6 @@ import { createSimStore } from '@sim/state/sim_store';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-// The tab's code fails to download, as a network error or a removed chunk would make it. A file of its own, because
-// `lazy` keeps the first outcome for the page's life and `UpgradesTabBody.test.tsx` needs the import to succeed.
 vi.mock('@features/upgrades/components/UpgradesTab', () => {
 	throw new Error('Failed to fetch dynamically imported module');
 });
@@ -17,7 +15,6 @@ loadEnglishBundles();
 
 describe('UpgradesTabBody when its code fails to load', () => {
 	it('shows a reload message in the pane and leaves the rest of the page mounted', async () => {
-		// React reports the caught error on the console; the test expects it.
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		render(
 			<SimHostProvider host={fakeTabHost({ sim: { store: createSimStore() } })}>

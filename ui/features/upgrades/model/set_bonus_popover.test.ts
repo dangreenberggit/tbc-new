@@ -4,7 +4,6 @@ import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
 import type { RankedItem, Ranking, SetContext } from './engine/rank';
 import { SCREEN_ON_RULE } from './engine/set-screen';
 
-// The engine reads set membership from the sim database, which a unit test does not load.
 const THUNDERHEART = { setId: 676, setName: 'Thunderheart Harness' };
 vi.mock('./engine/items', async importOriginal => ({
 	...(await importOriginal<typeof import('./engine/items')>()),
@@ -19,11 +18,6 @@ const lines = (popover: SetBonusPopoverContent | null) =>
 	(popover?.entries ?? []).filter((entry): entry is Extract<PopoverEntry, { type: 'line' }> => entry.type === 'line');
 const tenths = (dps: number | undefined) => Math.round((dps ?? 0) * 10);
 
-/**
- * The receipt's rule: the lines above the total add up to the total, as shown
- * in tenths; a total alone is the row's figure. Lines after the total are not
- * counted.
- */
 const addsUp = (popover: SetBonusPopoverContent | null) => {
 	const all = lines(popover);
 	const at = all.findIndex(line => line.label.kind === 'total');
@@ -34,7 +28,6 @@ const addsUp = (popover: SetBonusPopoverContent | null) => {
 const context = { ranking: RANKING_FIXTURE };
 
 type FutureBonus = NonNullable<SetContext['futureBonuses']>[number];
-/** A bonus-gear ranking's measured 2pc future: worth 26 DPS over the row alone when the row's figure is 4.5. */
 const future = (over: Partial<FutureBonus> = {}): FutureBonus => ({
 	threshold: 2,
 	piecesNeeded: 1,
@@ -45,7 +38,6 @@ const future = (over: Partial<FutureBonus> = {}): FutureBonus => ({
 	breaks: [],
 	...over,
 });
-/** Fixture row 10, a Lightbringer Battlegear helm, on a bonus-gear ranking, at 4.5 DPS, breaking nothing unless `over` says so. */
 const bonusGearRow = (over: Partial<SetContext>): RankedItem => ({
 	...fixtureRow(10),
 	deltaDps: 4.5,
@@ -60,10 +52,6 @@ const reachable = (dps: number, broken: Array<{ setName: string; threshold: numb
 });
 const totalLine = (dps: number) => ({ type: 'line', label: { kind: 'total' }, dps });
 
-/**
- * A ranking whose set screen dropped Lightbringer for `reason`. The dropped set has no
- * `setBonuses` entry; `olderMarker` adds the one older rankings have.
- */
 const screenedRanking = (reason: 'outside-band' | 'exact-zero' | 'below-zero', olderMarker = false): Ranking => ({
 	...RANKING_FIXTURE,
 	setBonuses: olderMarker
@@ -87,7 +75,6 @@ describe('setBonusPopoverLines', () => {
 	});
 
 	it('gives nothing for a set row whose only line would repeat the figure', () => {
-		// Lightbringer Breastplate as a ranking that did not measure bonus gear: its future bonuses are within the noise and it breaks nothing.
 		const { usesBonusGear: _, ...withoutBonusGear } = fixtureRow(4).setContext!;
 		const row: RankedItem = { ...fixtureRow(4), setContext: withoutBonusGear };
 		expect(setBonusPopoverLines(row, context)).toBeNull();
@@ -104,7 +91,6 @@ describe('setBonusPopoverLines', () => {
 		expect(addsUp(popover)).toBe(true);
 	});
 
-	// The popover's total is the figure the cell shows, so it never reads as the cutoff for a row below it.
 	describe('a total just below the cutoff', () => {
 		const nearBar: RankedItem = { ...fixtureRow(10), deltaDps: 2.96 };
 		const totalOf = (popover: SetBonusPopoverContent | null) => lines(popover).find(line => line.label.kind === 'total')?.dps;
@@ -143,7 +129,6 @@ describe('setBonusPopoverLines', () => {
 			expect(totalOf(setBonusPopoverLines(fixtureRow(10), context))).toBe(4.42);
 		});
 
-		// With the toggle off the cell shows the item alone, so the line must read as that cell does.
 		it('shows the item-alone line one tenth under the cutoff when an outcome is marked', () => {
 			const row: RankedItem = {
 				...bonusGearRow({
@@ -193,7 +178,6 @@ describe('setBonusPopoverLines', () => {
 	});
 
 	it('values the worn bonus a row with no set context breaks, from the ranking’s measured values', () => {
-		// Feral wearing Thunderheart Gauntlets and Leggings (2pc); a non-set pair of legs breaks the 2pc.
 		const worn = [8345, 30017, 30055, 29994, 30101, 29966, 31034, 30106, 31044, 28545, 29997, 30052, 30627, 29383, 32014, 0, 32387];
 		const legs: RankedItem = { ...fixtureRow(0), itemId: 30900, name: 'Bow-stitched Leggings', slot: 'legs', deltaDps: -94.1, deltaPct: -3.8 };
 		const ranking = { ...RANKING_FIXTURE, brokenSetValues: [{ setId: 676, setName: 'Thunderheart Harness', threshold: 2, dps: 106.24, se: 2 }] };
@@ -218,7 +202,6 @@ describe('setBonusPopoverLines', () => {
 		expect(lines(on)).toContainEqual({ type: 'line', label: { kind: 'bonus', set: 'Lightbringer Battlegear', threshold: 2, worn: 0 }, dps: undefined });
 	});
 
-	// The toggle decides what the figure counts, never whether the popover exists.
 	describe('the not-counted section', () => {
 		it('lists a reachable bonus under the total with the toggle off, as an outcome against the item alone', () => {
 			const popover = setBonusPopoverLines(bonusGearRow({ futureBonuses: [future()] }), context);
@@ -248,7 +231,6 @@ describe('setBonusPopoverLines', () => {
 
 		it('values a reachable bonus against the row’s own swap, not against its figure after replication', () => {
 			const popover = setBonusPopoverLines(bonusGearRow({ singleDeltaDps: 2, futureBonuses: [future()] }), context);
-			// 30.5 bonus gear DPS less the 2 DPS own swap; the row's 4.5 DPS figure would give 26.
 			expect(lines(popover).at(-1)).toEqual(reachable(28.5));
 		});
 
@@ -271,7 +253,6 @@ describe('setBonusPopoverLines', () => {
 			expect(setBonusPopoverLines(row, context)).toBeNull();
 		});
 
-		// A screened set is not counted whatever the toggle says, so its heading gives no reason.
 		it.each([
 			['outside-band', false],
 			['exact-zero', false],
@@ -281,7 +262,6 @@ describe('setBonusPopoverLines', () => {
 		] as const)('names a set the screen dropped (%s), toggle on: %s', (reason, withSetPotential) => {
 			const popover = setBonusPopoverLines(bonusGearRow({ futureBonuses: [] }), { ranking: screenedRanking(reason), withSetPotential });
 			expect(popover?.subLine).toBe('hover_hint');
-			// No figure, not even for below-zero, whose measure is the pieces and the bonus together.
 			expect(popover?.entries).toEqual([
 				totalLine(4.5),
 				{ type: 'heading', heading: 'not_counted' },
@@ -318,7 +298,6 @@ describe('setBonusPopoverLines', () => {
 			expect(setBonusPopoverLines(row, context)?.entries).toEqual([totalLine(4.5), { type: 'heading', heading: 'not_counted_off' }, reachable(26)]);
 		});
 
-		// Each line says how much the figure would change if the tab counted that bonus in place of what it counts now.
 		describe('a bonus past the credited bonus, with the toggle on', () => {
 			const PIECES_4PC = ['Lightbringer Breastplate', 'Lightbringer Greaves', 'Lightbringer Shoulderbraces'];
 			const fourPiece = (bonusGearDps: number, over: Partial<FutureBonus> = {}): FutureBonus =>
@@ -339,7 +318,6 @@ describe('setBonusPopoverLines', () => {
 				dps,
 				outcome: true,
 			});
-			/** The 4pc past the credited bonus; `undefined` is a figure within the noise. */
 			const pastCredited4 = (dps: number | undefined, broken: Array<{ setName: string; threshold: number }> = []) => ({
 				...reachable4(dps as number, broken),
 				againstCreditedGear: true,
@@ -347,7 +325,6 @@ describe('setBonusPopoverLines', () => {
 			});
 
 			it('lists the 4pc past a credited 2pc like the toggle-off line, valued against the credited bonus’s gear', () => {
-				// 2pc gear 30.5 and 4pc gear 20 against current gear: the credited bonus is the 2pc, and the 4pc would move the figure by 20 - 30.5.
 				const row = bonusGearRow({ futureBonuses: [future(), fourPiece(20)] });
 				expect(setBonusPopoverLines(row, { ...context, withSetPotential: true })?.entries).toEqual([
 					{ type: 'line', label: { kind: 'item_stats', unmeasuredBreaks: [] }, dps: 4.5 },
@@ -357,7 +334,6 @@ describe('setBonusPopoverLines', () => {
 					{ type: 'heading', heading: 'not_counted' },
 					pastCredited4(-10.5),
 				]);
-				// Toggle off is unchanged: both bonuses, each against the item alone.
 				expect(setBonusPopoverLines(row, context)?.entries).toEqual([
 					totalLine(4.5),
 					{ type: 'heading', heading: 'not_counted_off' },
@@ -367,21 +343,16 @@ describe('setBonusPopoverLines', () => {
 			});
 
 			it('gives a bonus past the credited bonus no figure when its difference from the credited bonus’s gear is within the noise', () => {
-				// The gap is one bonus gear's sim minus another's, so its floor is the item cutoff, 3, not √2 × 3.
-				// A tie under the strict highest-credit rule, then a gap of exactly 3.
 				for (const bonusGearDps of [30.5, 27.5]) {
 					const row = bonusGearRow({ futureBonuses: [future(), fourPiece(bonusGearDps)] });
 					const popover = setBonusPopoverLines(row, { ...context, withSetPotential: true });
 					expect(popover?.entries.slice(-2)).toEqual([{ type: 'heading', heading: 'not_counted' }, pastCredited4(undefined)]);
 				}
-				// A 3.5 gap meets the cutoff, so it gets its figure.
 				const row = bonusGearRow({ futureBonuses: [future(), fourPiece(27)] });
 				expect(setBonusPopoverLines(row, { ...context, withSetPotential: true })?.entries.at(-1)).toEqual(pastCredited4(-3.5));
 			});
 
 			it('compares the gap with twice the two bonus gears’ standard errors added in quadrature', () => {
-				// A 10.5 gap. Either error alone at 6 hides it (2 × 6 = 12), so a check that read only the other one would show it.
-				// Both at 4 hide it only together: 2 × √32 = 11.31, but 2 × 4 = 8. At 3, the cutoff 3 and 2 × √18 = 8.49 do not.
 				for (const [creditedSe, pastCreditedSe, expected] of [
 					[6, 0, pastCredited4(undefined)],
 					[0, 6, pastCredited4(undefined)],

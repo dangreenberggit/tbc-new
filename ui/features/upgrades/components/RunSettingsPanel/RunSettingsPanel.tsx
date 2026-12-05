@@ -16,16 +16,10 @@ export interface RunSettingsPanelProps {
 	settings: UpgradesSettings;
 	ready: boolean;
 	running: boolean;
-	/** `?upgrades-dev`: shows the candidate cap and the fixture file input. */
 	showDevControls: boolean;
 	onStart: () => void;
 }
 
-/**
- * The run settings panel. Below `xl` the settings sit behind a summary button, so a
- * phone does not scroll past them to reach the results; the eligible count and Run
- * never collapse. Memoized: every row a run finishes renders the tab but changes no prop.
- */
 export const RunSettingsPanel = memo(({ settings, ready, running, showDevControls, onStart }: RunSettingsPanelProps) => {
 	const [open, setOpen] = useState(false);
 	const bodyId = useId();
@@ -50,8 +44,6 @@ export const RunSettingsPanel = memo(({ settings, ready, running, showDevControl
 					onToggleGearSet={settings.toggleGearSet}
 					onPruneChange={settings.setPrune}
 				/>
-				{/* Always in the page, so a test driving a production build can set the cap. Hidden without
-				    `?upgrades-dev`, because a cap on the candidate list the user cannot see drops real upgrades. */}
 				<div className="grid gap-6" hidden={!showDevControls}>
 					<CandidateCapPicker store={settings.store} onCapChange={settings.setCandidateCap} />
 					<FixtureFileInput />

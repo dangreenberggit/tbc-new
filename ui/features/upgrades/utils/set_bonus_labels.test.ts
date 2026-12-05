@@ -137,7 +137,6 @@ describe('the not-counted section', () => {
 		]);
 	});
 
-	// A bonus past the credited bonus shows the 4-piece's own amount, negative included.
 	it('prints a bonus past the credited bonus as a signed figure like the receipt’s, and one within the noise in words', () => {
 		const malorne4 = reachable('Malorne Harness', 4, ['Mantle of Malorne', 'Breastplate of Malorne', 'Greaves of Malorne']);
 		const rows = setBonusPopoverText({
@@ -171,12 +170,10 @@ describe('the not-counted section', () => {
 	});
 
 	it.each([
-		// Toggle off: the 4pc breaks the worn Malorne 2pc.
 		[
 			reachable('Thunderheart Harness', 4, ['Thunderheart Pauldrons', 'Thunderheart Chestguard', 'Thunderheart Leggings'], [malorne2]),
 			`Thunderheart Harness${NBSP}4pc with Thunderheart Pauldrons, Thunderheart Chestguard and Thunderheart Leggings, breaks Malorne Harness${NBSP}2pc`,
 		],
-		// Toggle off.
 		[
 			reachable('Malorne Harness', 4, ['Mantle of Malorne', 'Breastplate of Malorne', 'Greaves of Malorne']),
 			`Malorne Harness${NBSP}4pc with Mantle of Malorne, Breastplate of Malorne and Greaves of Malorne`,

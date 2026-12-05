@@ -1,8 +1,3 @@
-/**
- * What every ranking assumes (`StandingAssumption`) and the notes one run adds
- * (`RunNote`).
- */
-
 import type { GemRecolor } from './meta-repair';
 import type { SimOrderName } from './slots';
 import type { ContentPhase, Race } from './types';
@@ -20,23 +15,13 @@ export type Assumptions = {
 	iterations: number;
 	race: Race;
 	presetId: string;
-	/** Assumptions every ranking makes, whatever the run. */
 	standing: StandingAssumption[];
 };
 
-/** One line of the run's "Items left out and other notes" list. `field` and `detail` are stored names. */
 export type RunNote = {
 	field: string;
 	detail: string;
-	/**
-	 * The slot a failed item try was for. Set only on item lines, because the
-	 * same ring, trinket or one-hander is tried once per slot.
-	 */
 	slot?: SimOrderName;
-	/**
-	 * The error that a failed sim, stats read or request build gave, word for word,
-	 * apart from the tab's one-sentence `detail`.
-	 */
 	error?: string;
 };
 

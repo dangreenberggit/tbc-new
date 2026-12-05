@@ -1,11 +1,3 @@
-/**
- * Meta repair with a hit budget, through `rankUpgrades`: the run reads the
- * worn gear's, the baseline's and each candidate's hit with `computeStats`,
- * and each repair counts hit only up to the cap that read leaves. The cases
- * check the layouts against literals from the sim's `/computeStats` readings
- * and probe results.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -46,7 +38,6 @@ import { SIM_ORDER } from './engine/slots';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-/** The note a full-weight spec gets. */
 const FULL_WEIGHT_DETAIL = 'If gems were swapped to turn your meta gem on, hit rating was counted ' + 'at full value, with no hit cap applied for this spec.';
 
 describe('rankUpgrades reads the baseline hit', () => {
@@ -69,9 +60,6 @@ describe('rankUpgrades reads the baseline hit', () => {
 	});
 
 	it("a failed baseline read fails the run with the sim's error", async () => {
-		// Oracle: the read is a sim call, so its failure ends the run as a
-		// failed baseline sim does, with the sim's own message. No repair runs
-		// at full weight under a note of the tab's own wording.
 		let reads = 0;
 		let sims = 0;
 		await expect(
@@ -86,8 +74,6 @@ describe('rankUpgrades reads the baseline hit', () => {
 				},
 			}),
 		).rejects.toMatchObject(SIM_FAILED_WORKER_DIED);
-		// The worn meta is on, so the baseline's is the only read; it follows
-		// the baseline sim and no candidate is simmed.
 		expect(reads).toBe(1);
 		expect(sims).toBe(1);
 	});
@@ -134,7 +120,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 		const baselineChest = requestItems(run.requests[0]!)[CHEST]!;
 		expect(baselineChest.gems).toEqual([BOLD, INSCRIBED, 28363]);
 		expect(run.ranking.baseline?.metaAdjusted).toBe(true);
-		// The worn gear's read, then the baseline's; candidate reads follow.
 		expect(calls).toBeGreaterThanOrEqual(2);
 		expect(requestItems(run.statsRequests[0]!)[CHEST]!.gems).toEqual(worn[CHEST]!.gems);
 		expect(gearKey(run.statsRequests[1]!)).toBe(gearKey(run.requests[0]!));
@@ -142,7 +127,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 
 	it('with stats readable and hit under the cap, the worn repair keeps Rigid in the chest', async () => {
 		const worn = wornWithMetaOff();
-		// Two hit percent under the baseline's leaves about 31 rating of room, more than Rigid's 8.
 		const run = await runSpec({
 			worn,
 			pool: S_POOL,
@@ -156,9 +140,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 	});
 
 	it("a failed worn-gear read fails the run with the sim's error before any sim", async () => {
-		// Oracle: the worn-gear read is the run's first sim call, so its failure
-		// ends the run there, with the sim's own message. The worn repair does
-		// not go on at full weight under a note of the tab's own wording.
 		const worn = wornWithMetaOff();
 		let reads = 0;
 		let sims = 0;
@@ -183,8 +164,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 		const run = await runSpec({ pool: S_POOL, computeStats: gearHitReads() });
 		const hashed = JSON.parse(run.ranking.contentHash) as Record<string, unknown>;
 		expect(canonicalJson(hashed)).toBe(run.ranking.contentHash);
-		// Dropping the hit-cap field changes the key, so the field is hashed. That a full-weight
-		// run leaves the field out is the source's rule (rank-setup.ts), not checked here.
 		const { metaRepairHitCap: _, ...fullWeight } = hashed;
 		expect(canonicalJson(fullWeight)).not.toBe(run.ranking.contentHash);
 	});
@@ -192,8 +171,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 
 describe('Stop ends a stats read', () => {
 	it('a Stop during a never-answering stats read returns a PartialRanking', async () => {
-		// The abort fires inside the read, before it returns its promise, so a
-		// race that attached its listener after calling the read would miss it.
 		const store = new MemoryStore();
 		const controller = new AbortController();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -214,8 +191,6 @@ describe('Stop ends a stats read', () => {
 			warn.mockRestore();
 		}
 		expect(stopped.ranking.complete).toBe(false);
-		// No ranking was cached: a second run on the same store reads the hit
-		// again instead of returning a stored ranking.
 		const again = await runSpec({ pool: S_POOL, store, computeStats: gearHitReads() });
 		expect(again.statsRequests.length).toBeGreaterThan(0);
 		expect(again.ranking.complete).toBe(true);
@@ -224,8 +199,6 @@ describe('Stop ends a stats read', () => {
 
 describe("a candidate's repair reads its own hit", () => {
 	it("a caster's repair charges spell hit against the slot-13 budget", async () => {
-		// Oracle: the read holds spell hit in slot 13 only. 10 rating over the
-		// cap keeps Great Dawnstone out; 30 under it lets one in.
 		const over = await warlockRun({ bonusHit: 0, localBudget: -10 });
 		for (const items of over.rows) {
 			expect(holdsGem(items, GREAT_DAWNSTONE)).toBe(false);
@@ -237,9 +210,6 @@ describe("a candidate's repair reads its own hit", () => {
 	});
 
 	it('a candidate that breaks a spell hit set repairs on its own read, which counts the lost bonus', async () => {
-		// Oracle: the run's budget moved by gear hit leaves −10, but the swap
-		// also loses the 2pc's 35 spell hit, so the candidate's own read gives
-		// 25 and Great Dawnstone fits.
 		const run = await warlockRun({ bonusHit: MANA_ETCHED_HIT, localBudget: -10 });
 		for (const items of run.rows) {
 			expect(holdsGem(items, GREAT_DAWNSTONE)).toBe(true);
@@ -247,12 +217,6 @@ describe("a candidate's repair reads its own hit", () => {
 	});
 
 	it('a melee candidate that completes a hit set repairs on its own read', async () => {
-		// Oracle: the Greaves row completes Justicar 2pc (+40, scripted),
-		// which the run's budget misses. Justicar Greaves (23 hit, no socket)
-		// replace Crystalforge Greaves (21 hit, the Ornate Topaz), so the meta
-		// needs one yellow back. On the run's budget, 31.5 − 2 = 29.5 rating
-		// left, the Ragesteel Shoulders' Bold becomes Rigid. On the row's own
-		// read, 29.5 − 40 = −10.5, hit is worth nothing and it becomes Inscribed.
 		const s = await incrementScenario('gauntlets-worn');
 		expect(V_BONUS_HIT).toBe(40);
 		expect(s.gems.repairHitBudget!.baselineRemaining).toBeCloseTo(31.54, 2);
@@ -269,10 +233,6 @@ describe("a candidate's repair reads its own hit", () => {
 	});
 
 	it("a failed candidate read fails that candidate's sim and leaves the others on their budgets", async () => {
-		// Oracle: the read is a sim-worker call, so its failure is that
-		// candidate's failed sim. Heartshatter still repairs on the budget (two
-		// Inscribed; full weight would put Rigid in), and no row is said to
-		// have repaired without the hit read.
 		const reads = gearHitReads();
 		const run = await runSpec({
 			pool: S_POOL,
@@ -289,8 +249,6 @@ describe("a candidate's repair reads its own hit", () => {
 			{
 				field: 'item 30907',
 				slot: 'chest',
-				// `error` is the call's own error, word for word, so the run's
-				// error toast can show it; the item id is for the console only.
 				detail: 'This item was not ranked in this slot, because its sim failed.\nitem 30907, slot chest',
 				error: 'worker died',
 			},
@@ -299,9 +257,6 @@ describe("a candidate's repair reads its own hit", () => {
 	});
 
 	it('a Stop during a candidate read ends the run as a partial, uncached ranking with no failed-sim row', async () => {
-		// Oracle: Stop makes the read reject with StopRefusedSim, which
-		// runCandidate returns on, so 30907 is left to the Stop placeholder
-		// (simmed: false) and is not dropped as a failed sim.
 		const store = new MemoryStore();
 		const controller = new AbortController();
 		const reads = gearHitReads();
@@ -319,17 +274,12 @@ describe("a candidate's repair reads its own hit", () => {
 		expect(stopped.ranking.complete).toBe(false);
 		expect(stopped.ranking.items.find(r => r.itemId === 30907)).toMatchObject({ simmed: false });
 		expect(stopped.ranking.substitutions.filter(s => s.field === 'item 30907' || /item 30907/.test(`${s.detail}\n${s.error ?? ''}`))).toEqual([]);
-		// No ranking was cached: a second run on the same store reads the hit
-		// again instead of returning a stored ranking.
 		const again = await runSpec({ pool: S_POOL, store, computeStats: reads });
 		expect(again.statsRequests.length).toBeGreaterThan(0);
 		expect(again.ranking.complete).toBe(true);
 	});
 
 	it("a code error beside a candidate read fails the run; it is not that candidate's failed sim", async () => {
-		// Oracle: only the read's own failure becomes a failed-sim row. The
-		// throw stands in for a bug in the request built for 30907's read,
-		// after its swap; it must reach the caller unchanged.
 		const bug = new TypeError('code bug');
 		await expect(
 			runSpec({
@@ -344,9 +294,6 @@ describe("a candidate's repair reads its own hit", () => {
 	});
 
 	it("a candidate read that gives no hit number fails that candidate's sim, not the run", async () => {
-		// Oracle: a hit value that is not a finite number is a failed read, so
-		// turning it into a number must sit inside the read's catch. 30907 gets
-		// the failed-sim row; Heartshatter is still ranked.
 		const reads = gearHitReads();
 		const run = await runSpec({
 			pool: S_POOL,

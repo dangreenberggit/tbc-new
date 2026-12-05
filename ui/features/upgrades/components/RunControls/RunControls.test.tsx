@@ -5,7 +5,6 @@ import { createUpgradesStore } from '../../model/upgrades_store';
 import { fixtureRow } from '../../testing/ranking_fixture';
 import { RunControls } from './RunControls';
 
-/** The settings hook's contract in small: the change writes the tab store, which the picker reads back. */
 const mount = ({ ready = true, running = false }: { ready?: boolean; running?: boolean } = {}) => {
 	const store = createUpgradesStore({ iterations: 500 });
 	const onStart = vi.fn();
@@ -49,7 +48,6 @@ describe('RunControls', () => {
 		expect(field.value).toBe('900');
 	});
 
-	// A notification rewrites the field from the store, which would wipe text the user has typed but not committed.
 	it('is not notified by a run writing the store', () => {
 		const { store, field } = mount();
 		field.value = '12';

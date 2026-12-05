@@ -1,20 +1,3 @@
-/**
- * A cheap first pass over the sets whose bonuses a candidate could gain. It
- * picks which sets get the full per-bonus measurement, which costs most of a
- * run's set sims.
- *
- * For a set with `worn` pieces worn whose pool pieces can reach `reach`, at
- * least 2 more: it sims the gear with all those pieces, sending the first k
- * added pieces (in slot order) as normal copies and the rest as copies with no
- * set (`applyCopies`), so the sim counts `worn` + k pieces. The pair is
- * k = 0 against k = `reach` − `worn`. Both sims share a seed and return
- * per-iteration values, so their difference has a paired standard error.
- *
- * `'on'` mode, which the tab uses, sims the pair and applies `SCREEN_ON_RULE`.
- * A dropped set gets no later set sims and no `setBonuses` entry. A set whose
- * sims failed is kept, so a failure never hides a set.
- */
-
 import { promisePool } from './promise-pool';
 import type { RaidSimRequest, SimObservation, SimRunOpts } from './seams/sim-runner';
 import { applyCopies, type BuildFailure, errorText, isBuildFailure } from './set-less-copies';
@@ -22,26 +5,14 @@ import { applyCopies, type BuildFailure, errorText, isBuildFailure } from './set
 export type SetScreenMode = 'off' | 'on';
 
 export type ScreenOnRule = {
-	/** `'M2'`: `bestStats` plus the pair's DPS. */
 	measure: 'M2';
 	iterations: number;
-	/** How many sets with the highest `measure` are always kept. */
 	keep: number;
-	/** Also keep sets within `bandC` · √2 · `sigma` of the `keep`-th `measure`. */
 	bandC: number;
-	/** Drop a set whose pair differs by exactly 0 DPS. */
 	dropExactZero: boolean;
-	/** `sigma` = `sigmaBoundScale` · √2 · baseline stdev / √`iterations`. */
 	sigmaBoundScale: number;
 };
 
-/**
- * The `'on'` mode's rule, chosen by scoring rules offline against readings of
- * the pair at several iteration counts and of every piece count: it kept every
- * set worth collecting. Changing any value means scoring
- * it again. Scored again after the set's own bonus was taken out of the
- * estimate: it kept the same sets on every scored character.
- */
 export const SCREEN_ON_RULE = {
 	measure: 'M2',
 	iterations: 300,
@@ -57,17 +28,9 @@ export type SetScreenOnSet = {
 	setId: number;
 	worn: number;
 	reach: number;
-	/** The pieces added up to `reach`, in slot order. Stored name: "package" means these added pieces. */
 	packageItemIds: number[];
-	/** DPS with all added pieces counted minus with none; absent if a sim failed. */
 	pair: { dps?: number; pairedSe?: number };
-	/**
-	 * The highest `estimatedDeltaAt` estimate over the reachable counts, if
-	 * any: the added pieces' DPS gain with no term for this set's bonuses,
-	 * which `measure` adds as the pair's DPS. Recordings store the name.
-	 */
 	bestStats?: number;
-	/** `bestStats + pair.dps`, absent when either is. */
 	measure?: number;
 	kept: boolean;
 	reason: ScreenReason;
@@ -78,86 +41,44 @@ export type SetScreenOn = {
 	seed: number;
 	iterations: number;
 	rule: Readonly<ScreenOnRule>;
-	/** Absent when the baseline stdev is not a finite number. */
 	sigma?: number;
 	sets: SetScreenOnSet[];
-	/** Sims sent to the runner, failed ones included. */
 	simmed: number;
 	fromStore: number;
 };
 
 export type SetScreen = SetScreenOn;
 
-/** The gear with a set's pieces up to `reach` swapped in, and the pieces added. */
 export type ScreenGear = {
 	request: RaidSimRequest;
-	/** The added pieces' slot indices and item ids, in slot order. */
 	added: ReadonlyArray<{ slotIndex: number; itemId: number }>;
-	/**
-	 * Each sim's request with meta repair run for that sim's own hit, one per
-	 * entry of `copiesList`: a `BuildFailure` when the request cannot be built,
-	 * or undefined when meta repair fails, in which case that sim is skipped
-	 * without a warning, as when `gearAt` returns nothing. Absent means every
-	 * sim is `request` with its copies applied.
-	 */
 	requestsFor?: (copiesList: Array<{ setKept: number[]; setLess: number[] }>) => Promise<Array<RaidSimRequest | BuildFailure | undefined>>;
 };
 
 export type SetScreenInput = {
-	/** Each set's pieces worn and the count the pool can reach. */
 	sets: ReadonlyArray<{ setId: number; worn: number; reach: number }>;
-	/**
-	 * The gear with `setId`'s chosen pieces swapped in up to `threshold`, built the
-	 * same way as the later set sims (pieces swapped in with meta repair, then
-	 * the request composed). Undefined when it cannot be built.
-	 */
 	gearAt: (setId: number, threshold: number) => ScreenGear | undefined;
-	/**
-	 * A store-cached sim with explicit options. A failed sim comes back as
-	 * `simError`; a store fault throws.
-	 */
 	runSimAt: (request: RaidSimRequest, opts: SimRunOpts) => Promise<{ observation: SimObservation; fromStore: boolean } | { simError: unknown }>;
 	seed: number;
-	/**
-	 * The caller's Stop. Once it has aborted, a failed sim is the runner refusing
-	 * it and the caller throws the results away, so no warning is written.
-	 */
 	signal?: AbortSignal;
-	/** Each failed sim's error, except a sim Stop refused. */
 	onSimFailed?: (setId: number, error: string) => void;
-	/** The error of each sim request that could not be built. */
 	onRequestNotBuilt?: (setId: number, error: string) => void;
-	/** How many sets' sims run at once (`Deps.concurrency`); absent means one. */
 	concurrency?: number;
 };
 
 export type SetScreenOnInput = SetScreenInput & {
-	/**
-	 * The estimated delta of `setId`'s chosen pieces at `threshold`: their own
-	 * deltas added up with the break corrections, the partner choice's
-	 * `'sum-of-singles'` estimate, so it needs no extra sim, less the set's bonus each
-	 * own delta reached alone. It has no term for this set's bonuses; the
-	 * pair's DPS adds them. Undefined when an input is missing.
-	 */
 	estimatedDeltaAt: (setId: number, threshold: number) => number | undefined;
-	/** The baseline sim's per-iteration standard deviation. */
 	baselineStdev: number;
 };
 
 type ScreenCounter = { simmed: number; fromStore: number };
 
-/** The gear at `reach` and the slots of its added pieces, in slot order. */
 function screenGear(input: Pick<SetScreenInput, 'gearAt'>, setId: number, reach: number) {
 	const gear = input.gearAt(setId, reach);
 	const added = gear ? [...gear.added].sort((a, b) => a.slotIndex - b.slotIndex) : [];
 	return { gear, added, slots: added.map(p => p.slotIndex) };
 }
 
-/**
- * Runs one of a set's sims for a given k. A failed sim loses only that sim;
- * a store fault throws. With `gear.requestsFor`, the first sim
- * builds all of `counts` in one call.
- */
 function countSimmer(
 	input: Pick<SetScreenInput, 'runSimAt' | 'seed' | 'signal' | 'onSimFailed' | 'onRequestNotBuilt'>,
 	setId: number,
@@ -218,19 +139,11 @@ function countSimmer(
 	};
 }
 
-/**
- * The `'on'` mode: the pair at `SCREEN_ON_RULE.iterations` for each set that can
- * gain 2 or more pieces, in set id order, then `applyScreenRule`. The caller
- * keeps every other set.
- */
 export async function runSetScreenOn(input: SetScreenOnInput): Promise<SetScreenOn> {
 	const rule = SCREEN_ON_RULE;
 	const iterations = rule.iterations;
 	const counter: ScreenCounter = { simmed: 0, fromStore: 0 };
 	const sets = [...input.sets].sort((a, b) => a.setId - b.setId).filter(({ worn, reach }) => reach - worn >= 2);
-	// Each set's pair is independent of the other sets', so the sets run at the
-	// runner's concurrency, one set's two sims after each other. A set's notes
-	// wait for the pool, so they come in set id order whatever the finish order.
 	const screened = await promisePool(
 		sets.map(set => async () => {
 			const notes: Array<() => void> = [];
@@ -276,7 +189,6 @@ export async function runSetScreenOn(input: SetScreenOnInput): Promise<SetScreen
 	};
 }
 
-/** One set's screen pair, and what `measure` the screen rule reads from it. */
 async function screenOneSet(
 	input: SetScreenOnInput,
 	{ setId, worn, reach }: { setId: number; worn: number; reach: number },
@@ -312,19 +224,6 @@ async function screenOneSet(
 	};
 }
 
-/**
- * Which sets the `'on'` mode keeps, and why. It must match the rule the offline
- * scoring applied, or that scoring no longer holds. In set id order:
- *
- * 1. a pair of exactly 0 DPS is dropped, before the next check;
- * 2. a missing `measure` or `sigma` keeps the set, without ranking it;
- * 3. `measure` + 2 · `sigma` < 0 is dropped;
- * 4. the rest are sorted by `measure` (highest first, then set id), and the
- *    first `keep` are kept;
- * 5. another set within `bandC` · √2 · `sigma` of the `keep`-th `measure`
- *    (inclusive) is kept;
- * 6. the rest are dropped.
- */
 export function applyScreenRule(
 	sets: ReadonlyArray<{ setId: number; pairDps?: number; measure?: number }>,
 	sigma: number | undefined,
@@ -363,17 +262,11 @@ export function applyScreenRule(
 	return out;
 }
 
-/** `{ [field]: sd(a_i − b_i)/√N }`, or nothing when either side lacks N values. */
 function optionalPairedSe<K extends string>(field: K, a: SimObservation | undefined, b: SimObservation | undefined, iterations: number): { [P in K]?: number } {
 	const se = pairedSe(a?.allValues, b?.allValues, iterations);
 	return (se === undefined ? {} : { [field]: se }) as { [P in K]?: number };
 }
 
-/**
- * The standard error of the mean per-iteration difference of two sims that
- * share a seed: sd(a_i − b_i)/√N, the batch sim's paired error
- * (sim/core/bulk/statistics.go). Undefined unless both have N values, N ≥ 2.
- */
 export function pairedSe(a: readonly number[] | undefined, b: readonly number[] | undefined, iterations: number): number | undefined {
 	if (!a || !b || iterations < 2 || a.length !== iterations || b.length !== iterations) {
 		return undefined;

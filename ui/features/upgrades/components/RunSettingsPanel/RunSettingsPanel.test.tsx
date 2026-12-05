@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { UpgradesSettings } from '../../hooks/useUpgradesSettings';
 import { createUpgradesStore } from '../../model/upgrades_store';
 
-// The phase picker reads the page's sim; `PhaseSelector.test.tsx` covers it.
 vi.mock('../PhaseSelector', () => ({ PhaseSelector: () => null }));
 
 const { RunSettingsPanel } = await import('./RunSettingsPanel');

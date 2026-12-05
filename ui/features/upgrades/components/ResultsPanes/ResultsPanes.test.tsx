@@ -10,11 +10,9 @@ import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
-// Every row, so the assertions are about the table's order rather than what it windowed; `useVirtualRows.test.tsx` covers the windowing.
 vi.mock('../../hooks/useVirtualRows', () => ({
 	useVirtualRows: (keys: readonly string[]) => ({ indexes: keys.map((_key, index) => index), paddingTop: 0, paddingBottom: 0, measureRow: () => {} }),
 }));
@@ -26,7 +24,6 @@ loadEnglishBundles({ character: true });
 const CONTEXT = { itemOf: () => undefined, sim: fakeTabHost().sim, rankingContext: {}, gearSetBadgesOf: () => [], bisHeadingsOf: () => [] };
 const VIEW = applyView(RANKING_FIXTURE);
 
-// A page per test, so a sort one test stores does not reach the next.
 let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
@@ -65,7 +62,6 @@ describe('ResultsPanes', () => {
 		expect(tabLabels(container)).toEqual(['Upgrades', 'Head (2)', 'Chest (2)', 'Legs (1)', 'Trinket 1 (1)', 'Main Hand (4)']);
 	});
 
-	// Only the shown pane is mounted, so only its tab can name the pane it controls.
 	it('links the shown tab to its pane and the other tabs to none', async () => {
 		const { container } = render(panes(VIEW));
 		const controls = () =>
@@ -116,12 +112,10 @@ describe('ResultsPanes', () => {
 		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
 		clickTab(container, 'Head');
 		clickTab(container, 'Upgrades');
-		// Lightbringer Greaves (30993) exports its tier token, 31098; every other shortlisted row exports its own id.
 		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
 		expect(exportedIds(container)).toContain(31098);
 	});
 
-	// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff; a BiS list keeps it in the main table, but the export is the shortlist.
 	it('leaves a BiS-list row below the cutoff out of the export', () => {
 		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
 		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
@@ -147,7 +141,6 @@ describe('ResultsPanes', () => {
 	it('under BiS only dims a slot with no BiS-list row over an empty pane', () => {
 		const bisOnly = resultsViewFor({ status: 'done', runId: 1, result: RANKING_FIXTURE }, { withSetPotential: false, onlyBis: true })!;
 		const { container } = render(panes(bisOnly));
-		// `TabNav` puts a tab's class on the list item around it.
 		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).parentElement?.className).toContain('opacity-60');
 
 		clickTab(container, 'Chest');

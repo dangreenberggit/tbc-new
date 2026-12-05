@@ -5,15 +5,9 @@ import { type ChangeEvent, useId, useState } from 'react';
 import { FIXTURE_NOT_JSON, type FixtureLoadResult } from '../../utils/fixture';
 import { fixtureOutcomeText } from '../../utils/format';
 
-/**
- * Loads a recorded fixture file from disk, for a file the dev server does not serve.
- * It goes through the page's fixture hook (`useFixtureWindowHooks`), so a file and a
- * `?upgrades-fixture` link take one path and get the same out-of-date check.
- */
 export const FixtureFileInput = () => {
 	const inputId = useId();
 	const [outcome, setOutcome] = useState<FixtureLoadResult>();
-	// The switch is read here, not through `dev_flags.ts`, so a production build drops this component's body.
 	if (!(import.meta.env.DEV || import.meta.env.VITE_TBC_TAB_FIXTURES === '1')) return null;
 
 	const onChange = async (event: ChangeEvent<HTMLInputElement>) => {

@@ -5,12 +5,8 @@ import { useVirtualRows } from './useVirtualRows';
 
 const VIEWPORT = 900;
 
-/** Where the table starts in the page's content: below the tab's settings, as on the page. */
 const TABLE_TOP = 300;
 
-// happy-dom reports every element as 0x0 at the origin. `virtual-core` reads the scroll box's `offsetWidth`
-// and `offsetHeight` (as `VirtualList.test.tsx` answers them), and the hook reads the tbody's top, which
-// moves up as the page scrolls. The rows are never rendered here, so each keeps the estimated height.
 const pageWith = () => {
 	const scrollBox = document.createElement('div');
 	scrollBox.dataset.testid = 'sim-ui';
@@ -75,13 +71,11 @@ describe('useVirtualRows', () => {
 		const { result, rerender } = renderHook(({ order }) => useVirtualRows(order, tbodyRef), { initialProps: { order: keys(100) } });
 		const unmeasured = { indexes: result.current.indexes, paddingBottom: result.current.paddingBottom };
 
-		// `row-0`, first in this order, is 200 px tall: 157 px more than the estimate.
 		const tall = document.createElement('tr');
 		tall.dataset.index = '0';
 		tall.getBoundingClientRect = () => DOMRect.fromRect({ width: 1280, height: 200 });
 		act(() => result.current.measureRow(tall));
 
-		// A sort moves `row-0` last, out of view; the row first now has never been measured.
 		rerender({ order: keys(100).reverse() });
 
 		expect(result.current.indexes).toEqual(unmeasured.indexes);

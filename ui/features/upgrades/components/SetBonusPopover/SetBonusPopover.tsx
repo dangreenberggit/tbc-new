@@ -8,28 +8,14 @@ import { popoverSections, setBonusPopoverText } from '../../utils/set_bonus_labe
 
 export interface SetBonusPopoverProps {
 	content: SetBonusPopoverContent;
-	/** The DPS figure, which is the popover's trigger. */
 	children: ReactNode;
 }
 
-/**
- * The popup's width cap. Tailwind generates a class only from a literal it finds in the source, so the cap is written
- * out once here and `WIDEST_REM` is read back from it.
- */
 const POPUP_MAX_WIDTH = 'max-w-[min(30rem,calc(100vw-1rem))]';
 const WIDEST_REM = Number(/min\((\d+(?:\.\d+)?)rem/.exec(POPUP_MAX_WIDTH)?.[1]);
-/** The popup's gap to the figure, passed to the Popover as `sideOffset` so this is the one place it is set. */
 const ANCHOR_GAP_PX = 10;
-/**
- * How far from the window's edge Base UI's `flip()` wants the popup: its default `collisionPadding` of 5 px
- * (`useAnchorPositioning.js`, which the ui-kit Popover does not override) plus the 1 px it adds to flip's padding.
- */
 const FLIP_MARGIN_PX = 5 + 1;
 
-/**
- * Right when the widest popup fits between the figure and the window's edge, above otherwise. Measured here because
- * Base UI's own fallback for `right` is `left`, which would cover the row's item name.
- */
 const sideFor = (figure: Element): PopoverSide => {
 	const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 	const windowRight = document.documentElement.clientWidth || window.innerWidth;
@@ -37,12 +23,6 @@ const sideFor = (figure: Element): PopoverSide => {
 	return room >= WIDEST_REM * rootPx + ANCHOR_GAP_PX + FLIP_MARGIN_PX ? 'right' : 'top';
 };
 
-/**
- * Where a row's set-bonus figure comes from: itemized lines that add up to the figure, or the separate
- * outcomes of a `usesBonusGear` row. Opens on hover, and from the keyboard with Enter or Space on the
- * figure (Base UI's trigger is a button). Right of the figure when it fits, so the DPS column stays
- * readable, and above it otherwise; on the right it covers the row's own Slot cell.
- */
 export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => {
 	const [side, setSide] = useState<PopoverSide>('top');
 	const measure = (event: SyntheticEvent<HTMLButtonElement>) => setSide(sideFor(event.currentTarget));

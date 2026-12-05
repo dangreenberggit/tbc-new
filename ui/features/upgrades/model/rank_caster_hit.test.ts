@@ -1,9 +1,3 @@
-/**
- * A caster's meta repair through `rankUpgrades`: the hit budget is priced by
- * the spells the baseline sim cast, each school capped at its own hit, and
- * the ranking notes a per-spell hit talent the price cannot see.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import { CHEST, holdsGem, SCHOOL } from '../testing/meta_repair_inputs';
@@ -29,13 +23,6 @@ const perSpellTalentDetail = (talent: string) =>
 
 describe("a caster's hit is priced by the spells its sim cast", () => {
 	it('a shadow priest whose cast spells are all Shadow values no hit past the Shadow cap', async () => {
-		// Oracle: the page's default shadow priest is a Troll, with no
-		// Starshards (`sim/priest/priest.go:58-62`), so all its damage is
-		// Shadow, which Shadow Focus's 10% (126 rating) caps before slot 13.
-		// 30 rating under slot 13's cap is 96 past the Shadow cap: no Great
-		// Dawnstone. The same budget with the damage in Arcane, which reads
-		// slot 13, takes one. Warlock weights, under which a Great Dawnstone
-		// wins while hit has its full value.
 		const shadow = await warlockRun({
 			spec: 'shadow',
 			weightsOf: 'warlock',
@@ -58,8 +45,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 		for (const items of arcane.rows) {
 			expect(holdsGem(items, GREAT_DAWNSTONE)).toBe(true);
 		}
-		// Below its own cap a Shadow group still values hit: a 1% school
-		// bonus leaves 30 − 12.6 = 17.4 rating, room for the 8 of a Dawnstone.
 		const underShadowCap = await warlockRun({
 			spec: 'shadow',
 			weightsOf: 'warlock',
@@ -74,8 +59,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it("against a target that is not level 73 a caster's worn repair runs no extra sim", async () => {
-		// Oracle: with no budget the sim's spells price nothing, so the first
-		// sim is the baseline, already repaired.
 		const worn = wornWithMetaOff();
 		const run = await runSpec({
 			worn,
@@ -88,9 +71,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it('a caster whose worn meta is off sims that gear first and prices the worn repair by its spells', async () => {
-		// Oracle: slot 13 reads 7%, Shadow 17%. With the damage in Shadow no
-		// hit is worth anything, so the worn repair places no Great
-		// Dawnstone; with it in Arcane, 9% (113.5 rating) is left and it does.
 		const weights = epWeightsFor('warlock');
 		const baselineGear = async (school: number) => {
 			const worn = wornWithMetaOff();
@@ -138,8 +118,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it('a warlock with Suppression gets the note that names it', async () => {
-		// Oracle: Suppression is a per-spell bonus on Affliction spells
-		// (`sim/warlock/talents.go:75-84`), in no stats slot.
 		const run = await runSpec({
 			pool: S_POOL,
 			spec: 'warlock',
@@ -155,9 +133,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it('a shadow priest with Focused Power gets the note that names it', async () => {
-		// Oracle: Focused Power is a per-spell bonus on Smite and Mind Blast
-		// (`sim/priest/talents.go:64-73`), Discipline (segment 0) index 15 in
-		// `ui/sim/talents/trees/priest.json`.
 		const run = await runSpec({
 			pool: S_POOL,
 			spec: 'shadow',
@@ -173,8 +148,6 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it('against a target that is not level 73 a caster gets only the no-cap note', async () => {
-		// Oracle: with no budget, hit was treated as always useful; the
-		// level-73 note says so, and no other hit-cap note joins it.
 		const run = await runSpec({
 			pool: S_POOL,
 			spec: 'warlock',

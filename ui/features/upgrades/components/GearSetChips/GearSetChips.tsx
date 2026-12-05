@@ -23,7 +23,6 @@ interface ChipRowProps {
 	onToggleGearSet: (key: string) => void;
 }
 
-/** A gear set with nothing in this phase's pool stays visible and muted, so its "0/m in pool" reason can be read. */
 const ChipRow = ({ options, selectedKeys, tooltipId, onToggleGearSet }: ChipRowProps) => (
 	<div className="flex flex-wrap gap-2">
 		{options.map(option => {
@@ -47,7 +46,6 @@ const ChipRow = ({ options, selectedKeys, tooltipId, onToggleGearSet }: ChipRowP
 	</div>
 );
 
-/** The gear sets a run can be limited to: this phase's chips, the other phases' behind a disclosure, and the prune toggle. */
 export const GearSetChips = ({ chips, selectedKeys, prune, onToggleGearSet, onPruneChange }: GearSetChipsProps) => {
 	const [otherOpen, setOtherOpen] = useState(false);
 	const titleId = useId();

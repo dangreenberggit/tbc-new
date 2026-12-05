@@ -12,7 +12,6 @@ export interface SourcesDialogProps {
 	onToggle: (key: string) => void;
 }
 
-/** Which item sources the run's pool keeps: raids first, then the other sources. */
 export const SourcesDialog = ({ open, onOpenChange, sources, excluded, onToggle }: SourcesDialogProps) => (
 	<Dialog
 		open={open}

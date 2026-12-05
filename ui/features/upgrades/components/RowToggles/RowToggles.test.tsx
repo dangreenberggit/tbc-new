@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BatchToggle, FavoriteToggle } from '.';
 
-// Every item fits one ring slot, so the batch has one picker group to file it in.
 vi.mock('@sim/proto/items', async () => ({
 	...(await vi.importActual<typeof import('@sim/proto/items')>('@sim/proto/items')),
 	getEligibleItemSlots: () => [ItemSlot.ItemSlotFinger1],
@@ -33,7 +32,6 @@ const fakeEquippedItem = (id: number) => {
 	return { ...item, asSpec: () => ItemSpec.create({ id }), withDynamicStats: () => item };
 };
 
-/** A page with a real store: the sim's filters and the player's Bulk list live in it, as on the site. */
 const mount = (ui: ReactNode) => {
 	const store = createSimStore();
 	const sim = {

@@ -5,12 +5,6 @@ import { Icon } from '@ui-kit/Icon';
 import clsx from 'clsx';
 import { useStore } from 'zustand';
 
-/**
- * The gear picker's favorite star for one result row, writing the sim's own
- * favorites. It subscribes on its own, so a memoized row does not render again
- * when favorites change, and through zustand, not `useStoreSubscribe`, which
- * answers a read keyed by a prop one notification late.
- */
 export const FavoriteToggle = ({ itemId }: { itemId: number }) => {
 	const { sim } = useSimHost();
 	const favorite = useStore(sim.store, state => state.sim.filters.favoriteItems.includes(itemId));

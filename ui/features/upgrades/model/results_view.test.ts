@@ -38,8 +38,6 @@ describe('effectiveSlot', () => {
 	});
 });
 
-// A held-in-off-hand item the engine placed in the off hand (Fathomstone, a P3 caster off hand). Every weapon row
-// carries its `slotChoice`; a row without one would fall back to "mainhand".
 const offHandRow: RankedItem = { ...fixtureRow(1), itemId: 30049, name: 'Fathomstone', slotChoice: 'offhand' };
 
 describe('a weapon row placed in the off hand', () => {
@@ -93,8 +91,6 @@ describe('paneRows', () => {
 	});
 });
 
-// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff; Midnight
-// Chestguard, moved to -4, misses it by more. Both put on a BiS list.
 const bisHelm: RankedItem = { ...helm, bisTags: ['BiS'] };
 const altChest: RankedItem = { ...fixtureRow(6), deltaDps: -4, belowCutoff: true, bisTags: ['Alt'] };
 const WITH_BIS_BELOW: Ranking = {
@@ -138,9 +134,6 @@ describe('BiS-list rows below the cutoff', () => {
 		expect([...bisPane.notUpgradeKeys]).toEqual(['32373:head', '30905:chest']);
 		expect(slotTabs(bisOnly).find(tab => tab.id === 'head')).toEqual({ id: 'head', count: 1 });
 
-		// A made-up Lightbringer Battlegear chest in place of Midnight Chestguard, which is in no set. Given Lightbringer
-		// Faceguard's set context with a measured 2-piece bonus, the -4 chest meets the cutoff on effective DPS: an
-		// upgrade, so not marked. The id is not a real item's.
 		const credited: RankedItem = {
 			...altChest,
 			itemId: 900001,
@@ -183,7 +176,6 @@ describe('stoppedView', () => {
 	});
 });
 
-// Lightbringer Faceguard (4.42) with a measured 2-piece bonus, so Set potential credits it past Dragonspine Trophy (5.2).
 const faceguard: RankedItem = {
 	...fixtureRow(10),
 	setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
@@ -192,7 +184,6 @@ const WITH_POTENTIAL: Ranking = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.ite
 const done = (result: Ranking) => ({ status: 'done' as const, runId: 1, result });
 const SET_POTENTIAL = { ...NO_VIEW_TOGGLES, withSetPotential: true };
 const ONLY_BIS = { ...NO_VIEW_TOGGLES, onlyBis: true };
-/** A settled run's view with "Filter by source" applied, composed as `useResultsView` composes it. */
 const bySource = (run: RunState, toggles: ViewToggleState, hidden: readonly string[]) => sourcesView(resultsViewFor(run, toggles)!, hidden);
 
 describe('resultsViewFor', () => {
@@ -217,7 +208,6 @@ describe('resultsViewFor', () => {
 		expect(view.belowCutoffCount).toBe(0);
 	});
 
-	// A display filter changes which rows a pane shows, never which panes exist.
 	it('with BiS only, keeps every slot tab and counts only the BiS-list rows above the cutoff', () => {
 		const view = resultsViewFor(done(RANKING_FIXTURE), ONLY_BIS)!;
 		expect(slotTabs(view)).toEqual([
@@ -235,25 +225,19 @@ describe('resultsViewFor', () => {
 		});
 	});
 
-	// The run may have left the slot's BiS-list item out (pre-run Sources), so a slot pane
-	// with no BiS-list row gets the generic text, never one saying the slot has no BiS-list item.
 	it('under BiS only, gives a slot pane with no BiS-list row the no-upgrades reason', () => {
 		expect(paneRows(applyView(RANKING_FIXTURE), 'chest').emptyReason).toBe('no-upgrades');
 		expect(paneRows(resultsViewFor(done(RANKING_FIXTURE), ONLY_BIS)!, 'chest').emptyReason).toBe('no-upgrades');
 		expect(paneRows(resultsViewFor(done(RANKING_FIXTURE), ONLY_BIS)!, ALL_SLOTS_PANE).emptyReason).toBe('no-upgrades');
 	});
 
-	// A pane whose BiS-list rows are all worn gets the no-upgrades reason, not a reason of its own.
 	it('under BiS only, gives a pane whose BiS-list rows are all worn the no-upgrades text', () => {
 		const view = resultsViewFor(done({ ...RANKING_FIXTURE, items: [{ ...bisHelm, owned: true }] }), ONLY_BIS)!;
 		expect(paneRows(view, 'head')).toMatchObject({ main: [], emptyReason: 'no-upgrades' });
 		expect(paneRows(view, ALL_SLOTS_PANE)).toMatchObject({ main: [], emptyReason: 'no-upgrades' });
 	});
 
-	// When more than one reason holds, the order in paneRows decides what the pane says.
 	it('says no shown source before no upgrades', () => {
-		// A worn BiS-list helm from Zul'Aman stays; Cursed Vision of Sargeras, the unworn BiS-list helm above the cutoff,
-		// drops in Black Temple. The pane meets both the no-source case and the all-worn case that says no upgrades.
 		const wornZulAmanHelm: RankedItem = { ...bisHelm, owned: true, source: { kind: 'raid', zone: "Zul'Aman", boss: "Zul'jin" } };
 		const view = bySource(done(replacing(wornZulAmanHelm)), ONLY_BIS, ['Black Temple']);
 		expect(ids(view.rows.filter(row => effectiveSlot(row) === 'head'))).toEqual([wornZulAmanHelm.itemId]);
@@ -261,9 +245,6 @@ describe('resultsViewFor', () => {
 	});
 });
 
-// Made-up source lists on recorded rows, for the cases the fixture lacks. Cataclysm's Edge as an item that drops in two
-// raids, Hyjal Summit first, as Choker of Serrated Blades (32591) does in a recorded ret P3 run; Vengeful Gladiator's Greatsword
-// as a badge-vendor item, and once more as one sold for badges that also drops in Black Temple.
 const twoRaidEdge: RankedItem = {
 	...fixtureRow(1),
 	sources: [
@@ -293,7 +274,6 @@ describe('sourcesView over resultsViewFor', () => {
 		expect(hidingBlackTemple.sourcesHidden).toBe(true);
 	});
 
-	// A display filter changes which rows a pane shows, never which panes exist.
 	it('keeps every slot tab of the unfiltered view, at 0 where the filter emptied it', () => {
 		expect(slotTabs(hidingBlackTemple)).toEqual([
 			{ id: 'head', count: 1 },
@@ -311,7 +291,6 @@ describe('sourcesView over resultsViewFor', () => {
 		expect(ids(bySource(done(ranking), NO_VIEW_TOGGLES, ['Hyjal Summit', 'Black Temple']).rows)).not.toContain(30902);
 	});
 
-	// No row has Zul'Aman first, so only this row's second zone puts it in the dialog.
 	const hyjalOrZulAman: RankedItem = {
 		...twoRaidEdge,
 		sources: [twoRaidEdge.sources![0]!, { kind: 'raid', zone: "Zul'Aman", boss: "Zul'jin" }],
@@ -375,9 +354,7 @@ describe('sourcesView over resultsViewFor', () => {
 		expect(slotTabs(allHidden).map(tab => tab.id)).toEqual(['head', 'chest', 'legs', 'trinket1', 'mainhand']);
 	});
 
-	// A pane whose upgrades all come from hidden sources says so, not that every candidate simmed at or below the worn gear.
 	it('says a pane whose upgrades the filter hid has no row from the shown sources, and keeps its below-cutoff rows', () => {
-		// Helm of the Illidari Shatterer, below the cutoff, made a Zul'Aman drop so it is the one row a shown source keeps.
 		const zulAmanHelm: RankedItem = { ...helm, source: { kind: 'raid', zone: "Zul'Aman", boss: "Zul'jin" } };
 		const everyOtherSource = ['Black Temple', 'Hyjal Summit', "Gruul's Lair", 'Tempest Keep', 'PvP vendor'];
 		const view = bySource(done(replacing(zulAmanHelm)), NO_VIEW_TOGGLES, everyOtherSource);
@@ -387,18 +364,14 @@ describe('sourcesView over resultsViewFor', () => {
 		}
 	});
 
-	// The filter did not empty a main table that was already empty, so the pane keeps the no-upgrades reason.
 	it('does not blame the shown sources for a pane whose rows were all below the cutoff before the source filter', () => {
-		// Helm of the Illidari Shatterer (Black Temple) misses the cutoff; the Hyjal Summit weapon is the row the source filter hides.
 		const view = bySource(done(withRows([helm, fixtureRow(1)])), NO_VIEW_TOGGLES, ['Hyjal Summit']);
 		expect(view.sourcesHidden).toBe(true);
 		expect(paneRows(view, 'head')).toMatchObject({ main: [], emptyReason: 'no-upgrades' });
 		expect(ids(paneRows(view, 'head').belowCutoff)).toEqual([helm.itemId]);
 	});
 
-	// With no row in any main table before the source filter, only the Upgrades pane arm of `hadRowBeforeSourceFilter` says the filter emptied it.
 	it('says the Upgrades pane has no row from the shown sources when the filter hid every row, all of them below the cutoff', () => {
-		// Helm of the Illidari Shatterer (Black Temple) and a Midnight Chestguard (Hyjal Summit) moved below the cutoff; neither is on a BiS list.
 		const lowChest: RankedItem = { ...fixtureRow(6), deltaDps: -4, belowCutoff: true };
 		const view = bySource(done(withRows([helm, lowChest])), NO_VIEW_TOGGLES, ['Black Temple', 'Hyjal Summit']);
 		expect(view.rows).toEqual([]);
@@ -406,12 +379,9 @@ describe('sourcesView over resultsViewFor', () => {
 		expect(paneRows(view, ALL_SLOTS_PANE).emptyReason).toBe('no-source-row');
 	});
 
-	// The filter must not take the blame for a pane BiS only emptied.
 	it('under BiS only, says no row comes from the shown sources only for a slot that had a BiS-list row before the source filter', () => {
 		const view = bySource(done(RANKING_FIXTURE), ONLY_BIS, ['Black Temple']);
-		// Chest has no BiS-list row at all.
 		expect(paneRows(view, 'chest')).toMatchObject({ main: [], belowCutoff: [], emptyReason: 'no-upgrades' });
-		// Head's one BiS-list row, Cursed Vision of Sargeras, drops in Black Temple.
 		expect(paneRows(view, 'head')).toMatchObject({ main: [], emptyReason: 'no-source-row' });
 		expect(paneRows(view, 'trinket1')).toMatchObject({ emptyReason: 'no-upgrades' });
 	});

@@ -1,75 +1,37 @@
-/**
- * What the progress dialog shows while a run is in flight. The engine does not say
- * what the run is doing, so the activity is read from the order of `Progress` events
- * (`rank.ts`, `rank-candidates.ts`, `rank-replication.ts`): setup stages, a `simming`
- * event for the baseline and each candidate, a set-bonus stage that sends nothing and
- * is not in `total`, `ranking`, then the replication sims.
- * Only the candidate count, which `doneAtLastCandidateFor` solves from the first
- * `total`, tells the last candidate from the set-bonus stage.
- */
-
 import type { Progress } from './engine/rank';
 import { DEFAULT_SEED_COUNT, isReplicable, PAIRED_REPLICATE_TOP_N } from './engine/se';
 
-/** The tab passes no `seeds`, so the run uses the engine's default count. */
 export const TAB_REPLICATE_SEED_COUNT = DEFAULT_SEED_COUNT;
 
 export type RunActivity = 'preparing' | 'candidates' | 'set-bonuses' | 'replication' | 'ranking';
 
-/**
- * Solved from `totalSims` in `rank-candidates.ts`:
- * `total = 1 + candidates + (seedCount - 1) * (1 + min(topN, candidates))`.
- * `null` when no whole candidate count fits.
- */
 export function doneAtLastCandidateFor(total: number, seedCount: number, topN: number): number | null {
 	if (seedCount <= 1) return total;
 	const extra = seedCount - 1;
-	// At most topN candidates: total = seedCount * (1 + candidates).
-	const small = (total - seedCount) / seedCount;
-	if (Number.isInteger(small) && small >= 0 && small <= topN) return 1 + small;
-	// More than topN: total = 1 + candidates + extra * (1 + topN).
-	const large = total - 1 - extra * (1 + topN);
-	if (Number.isInteger(large) && large > topN) return 1 + large;
+	const candidatesIfAtMostTopN = (total - seedCount) / seedCount;
+	if (Number.isInteger(candidatesIfAtMostTopN) && candidatesIfAtMostTopN >= 0 && candidatesIfAtMostTopN <= topN) return 1 + candidatesIfAtMostTopN;
+	const candidatesIfMoreThanTopN = total - 1 - extra * (1 + topN);
+	if (Number.isInteger(candidatesIfMoreThanTopN) && candidatesIfMoreThanTopN > topN) return 1 + candidatesIfMoreThanTopN;
 	return null;
 }
 
-/** Everything a run has said so far, with times in ms since Run. */
 export type RunTimeline = {
 	readonly sims: ReadonlyArray<{ readonly t: number; readonly done: number; readonly afterRanking: boolean }>;
 	readonly rankingAt: number | undefined;
 	readonly total: number;
-	/** null when unknown or contradicted. */
 	readonly doneAtLastCandidate: number | null;
 	readonly concurrency: number;
 	readonly now: number;
-	/** Rows received before `ranking` that replication can re-sim. */
 	readonly replicableRowCount: number;
-	/** Seeds per re-simmed row (`TAB_REPLICATE_SEED_COUNT`). */
 	readonly seedCount: number;
-	/** The most rows replication re-sims (`PAIRED_REPLICATE_TOP_N`). */
 	readonly topN: number;
-	/** The exact total from the first `simming` event after `ranking`; undefined before it. */
 	readonly finalTotal?: number;
-	/** The share of each counted sim under way that is done, summed; 0 when none is. */
 	readonly inFlight?: number;
-	/** The sims the candidates run, from the engine's latest candidates event; undefined before it. */
 	readonly candidateSims?: number;
-	/** The candidates' sims that ended, each once; 0 when none has. */
 	readonly candidateSimsEnded?: number;
-	/**
-	 * When the stage under way sent its first progress report: a sim's iterations or a
-	 * counted step. Undefined before the candidates' first report, and from `ranking`
-	 * until the re-sims' first one.
-	 */
 	readonly stageStartedAt?: number;
 };
 
-/**
- * The `done` the run ends on. The first `total` is only an upper bound, so until
- * `finalTotal` arrives this projects replication from the rows that cleared the
- * cutoff so far, scaled up to the whole pool. Falls back to `total` when the
- * projection is unknown or a later event passes it.
- */
 export function expectedFinalDone(run: RunTimeline): number {
 	if (run.finalTotal !== undefined) return run.finalTotal;
 	const doneAtLastCandidate = run.doneAtLastCandidate;
@@ -87,43 +49,21 @@ export function expectedFinalDone(run: RunTimeline): number {
 	return lastAfter && lastAfter.done > expected ? run.total : expected;
 }
 
-/**
- * The time left of the stage under way, in ms, by wowsims' Bulk rule: the time
- * since the stage started per step done, times the steps left in it
- * (`features/bulk/model/progress.ts:34`, `:51`, `:67`), with the clock restarted
- * at each stage's first progress report (`features/bulk/model/core_sim.ts:48-51`),
- * so the time spent sending the stage's sims out is not priced. The candidates'
- * steps are their sims, as in Bulk's sim stage (`progress.ts:60-66`). Later stages
- * are not priced, so near a stage's end the figure is close to 0 while the stage
- * name says what runs next; undefined until a step of the stage is done or under way.
- */
 export function estimateRemainingMs(run: RunTimeline): number | undefined {
 	const stage = stageUnderWay(run);
 	if (!stage || run.stageStartedAt === undefined) return undefined;
 	const elapsed = run.now - run.stageStartedAt;
-	// At the first report no time has passed: Bulk's figure reads 0 there, which would say the stage is done.
 	if (elapsed <= 0) return undefined;
-	// The sims under way count by their iterations done, as the Bulk sim counts its own
-	// (`features/bulk/model/progress.ts:60-65`), so the figure moves between landings.
 	const done = stage.done + (run.inFlight ?? 0);
 	if (done <= 0) return undefined;
 	return Math.max(0, (elapsed / done) * (stage.size - done));
 }
 
-/**
- * The stage that counts sims and is under way, in the steps it is priced by: the
- * candidates' sims from the first `simming` event, which carries their number, or
- * the re-sims from `ranking`, once the engine has restated the total.
- */
 function stageUnderWay(run: RunTimeline): { size: number; done: number } | undefined {
 	const last = run.sims[run.sims.length - 1];
 	if (!last) return undefined;
 	if (run.rankingAt === undefined) {
-		// At the last candidate the set-bonus stage begins, and it sends no count.
 		if (run.doneAtLastCandidate === null || last.done >= run.doneAtLastCandidate) return undefined;
-		// A ring, trinket or dual-wield weapon is one candidate of two sims run one after
-		// the other. Counted in candidates, its first sim's credit would drop out when it
-		// ends until the second one ends, which doubled the figure early in a run.
 		if (run.candidateSims === undefined) return undefined;
 		return { size: run.candidateSims, done: run.candidateSimsEnded ?? 0 };
 	}
@@ -135,7 +75,6 @@ function stageUnderWay(run: RunTimeline): { size: number; done: number } | undef
 
 export type RunProgressView = {
 	activity: RunActivity;
-	/** The label shown while preparing reads it. */
 	stage: Exclude<Progress, { kind: 'row' }>['stage'];
 	done?: number;
 	total?: number;
@@ -150,11 +89,6 @@ type TrackerOptions = {
 	topN?: number;
 };
 
-/**
- * The estimate is recomputed at `simming` and `ranking` events and at each
- * counted sim's iteration progress, as the Bulk tab's is at its sims' progress
- * (`features/bulk/model/core_sim.ts:42-59`), and held in between.
- */
 export class RunProgressTracker {
 	private readonly options: Required<TrackerOptions>;
 	private activity: RunActivity = 'preparing';
@@ -169,11 +103,9 @@ export class RunProgressTracker {
 	private stopped = false;
 	private estimate: number | undefined;
 	private readonly inFlight = new Map<string, number>();
-	/** Sims that ended: the runner may say so twice, and a sim ends once. */
 	private readonly endedSims = new Set<string>();
 	private candidateSims: number | undefined;
 	private candidateSimsEnded = 0;
-	/** `RunTimeline.stageStartedAt`: set by a stage's first report, cleared at `ranking`. */
 	private stageStartedAt: number | undefined;
 
 	constructor(options: TrackerOptions = {}) {
@@ -184,7 +116,6 @@ export class RunProgressTracker {
 		this.concurrency = n;
 	}
 
-	/** From a Stop on, the estimate is hidden and the final activity is `ranking`. */
 	noteStop(): void {
 		this.stopped = true;
 	}
@@ -218,14 +149,6 @@ export class RunProgressTracker {
 		this.recompute(nowMs);
 	}
 
-	/**
-	 * One sim's iterations done, from the runner. Only the stages that count sims
-	 * count them. A candidate's sim that ends counts as one done, as Bulk's sim stage
-	 * counts a finished sim (`features/bulk/model/progress.ts:60-66`); a re-sim is a
-	 * step of its own, which the `simming` event after it counts. A sim that ends
-	 * leaves the count without a recompute, so the figure holds until the next report
-	 * or event; a recompute at a stage's last sim would read "0s" for a moment.
-	 */
 	observeIterations(simId: string, completed: number, total: number, nowMs: number): void {
 		if ((this.activity !== 'candidates' && this.activity !== 'replication') || total <= 0) return;
 		if (this.endedSims.has(simId)) return;
@@ -260,7 +183,6 @@ export class RunProgressTracker {
 	private observeSimming(done: number, total: number, candidateSims: number | undefined, nowMs: number): void {
 		const afterRanking = this.rankingAt !== undefined;
 		if (!afterRanking && candidateSims !== undefined) this.candidateSims = candidateSims;
-		// The first event names the candidates and the first after `ranking` restates the total: neither is a step.
 		const namesStage = this.total === undefined || (afterRanking && this.finalTotal === undefined);
 		if (!namesStage) this.stageStartedAt ??= nowMs;
 		if (this.total === undefined) {
@@ -273,7 +195,6 @@ export class RunProgressTracker {
 			this.activity = this.stopped || done >= expectedFinalDone(this.timeline(nowMs)!) ? 'ranking' : 'replication';
 			return;
 		}
-		// The seed count does not match this run, so the set-bonus stage cannot be told apart.
 		if (this.doneAtLastCandidate !== null && done > this.doneAtLastCandidate) this.doneAtLastCandidate = null;
 		this.activity = this.doneAtLastCandidate !== null && done === this.doneAtLastCandidate ? 'set-bonuses' : 'candidates';
 	}

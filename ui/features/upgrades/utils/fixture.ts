@@ -1,11 +1,3 @@
-/**
- * Recorded fixtures, for development and layout checks only: a finished `Ranking`
- * from a real run plus the phase and gear it used, rendered with no WASM run. The
- * fixtures, their recorder and the dev-server plugin that serves them are not part
- * of this repo. Every caller sits behind `FIXTURES_ENABLED` (`dev_flags.ts`), so a
- * production build drops them. A fixture replaces a run's result, never its input.
- */
-
 import type { Spec } from '@generated/proto/common';
 import { EquipmentSpec } from '@generated/proto/common';
 import type { JsonObject } from '@protobuf-ts/runtime';
@@ -25,7 +17,6 @@ export type TabFixture = {
 	phase: number;
 	preset?: string;
 	gearUrl?: string;
-	/** protojson `EquipmentSpec`, as `EquipmentSpec.toJson` writes it. */
 	gear: JsonObject;
 	recordedAt: string;
 	iterations: number;
@@ -36,7 +27,6 @@ export type FixtureLoadResult = { ok: true; rows: number } | { ok: false; reason
 
 export const FIXTURE_NOT_JSON = 'not_json';
 
-/** What `window.__upgradesRecording` hands the recorder: the ranking plus what it was measured against. */
 export type FixtureRecording = { ranking: Ranking; spec: SpecId | undefined; phase: number; gear: unknown };
 
 declare global {
@@ -46,7 +36,6 @@ declare global {
 	}
 }
 
-/** The first thing a payload lacks, or undefined when it is a fixture. Checks the fields the tab reads. */
 function fixtureProblem(payload: unknown): string | undefined {
 	if (!isRecord(payload)) return 'not an object';
 	if (payload.schemaVersion !== FIXTURE_SCHEMA_VERSION) return `schemaVersion ${String(payload.schemaVersion)} is not ${FIXTURE_SCHEMA_VERSION}`;
@@ -67,12 +56,8 @@ export function validateFixture(payload: unknown): { ok: true; fixture: TabFixtu
 	return { ok: false, reason: fixtureProblem(payload) ?? 'not a fixture' };
 }
 
-/**
- * Loads a fixture into the page: phase, then gear, then the result. The out-of-date
- * check (`useRunStale`) listens to phase and gear changes, so the result goes in
- * last, after one macrotask has let those listeners run; otherwise it would show as
- * out of date.
- */
+const letPhaseAndGearListenersRun = () => new Promise(resolve => setTimeout(resolve, 0));
+
 export async function loadFixture(host: IndividualSimHost<Spec>, payload: unknown, show: (ranking: Ranking) => void): Promise<FixtureLoadResult> {
 	const checked = validateFixture(payload);
 	if (!checked.ok) {
@@ -87,12 +72,11 @@ export async function loadFixture(host: IndividualSimHost<Spec>, payload: unknow
 	await host.sim.waitForInit();
 	host.sim.setPhase(fixture.phase);
 	host.player.setGear(host.sim.db.lookupEquipmentSpec(EquipmentSpec.fromJson(fixture.gear, { ignoreUnknownFields: true })));
-	await new Promise(resolve => setTimeout(resolve, 0));
+	await letPhaseAndGearListenersRun();
 	show(fixture.ranking);
 	return { ok: true, rows: fixture.ranking.items.length };
 }
 
-/** The dev server's route for one fixture's JSON, served by the fixture plugin. */
 export const fixtureUrl = (name: string): string => `/tbc/tab-fixtures/${encodeURIComponent(name)}.json`;
 
 export async function fetchFixture(name: string): Promise<TabFixture> {
@@ -109,7 +93,6 @@ export const recordingOf = (host: IndividualSimHost<Spec>, ranking: Ranking | un
 				ranking,
 				spec: specIdFor(host.player.getSpec()),
 				phase: host.sim.getPhase(),
-				// Saved beside the ranking: the gear its figures were measured against.
 				gear: EquipmentSpec.toJson(host.player.getGear().asSpec()),
 			}
 		: null;

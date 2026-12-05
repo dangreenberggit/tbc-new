@@ -7,12 +7,6 @@ import { Button } from '@ui-kit/Button';
 import { Icon } from '@ui-kit/Icon';
 import clsx from 'clsx';
 
-/**
- * The gear picker's batch button for one result row: it adds the plain item, with the
- * random suffix its row was simmed with, to the Batch Sim list, or takes it out. The read and the removal both match the exact
- * spec, so a gemmed copy batched elsewhere, which a click could not remove, does
- * not read as this row's.
- */
 export const BatchToggle = ({ itemId, randomSuffix }: { itemId: number; randomSuffix?: number }) => {
 	const { player } = useSimHost();
 	const spec = ItemSpec.create({ id: itemId, ...(randomSuffix ? { randomSuffix } : {}) });

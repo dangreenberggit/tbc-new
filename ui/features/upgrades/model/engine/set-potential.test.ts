@@ -13,18 +13,13 @@ import {
 	setPotentialTerms,
 } from './set-potential';
 
-// ownSwapBreaks reads items through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 type Ctx = NonNullable<RankedItem['setContext']>;
 
-// These cases build only the set-context fields the credit reads, so they cast past the
-// fields a real ranking always fills.
 const asCtx = (ctx: object): Ctx => ctx as unknown as Ctx;
 const asRow = (ctx: object): Pick<RankedItem, 'setContext'> => ({ setContext: asCtx(ctx) });
 
-// An outcome term is a whole-gear gain, not a part of the credit; none of these contexts
-// uses bonus gear, so one appearing makes the sums below fail.
 const termDps = (t: SetPotentialTerm): number => (t.kind === 'outcome' ? Number.NaN : t.dps);
 
 describe('rankableSetPotential', () => {
@@ -35,10 +30,8 @@ describe('rankableSetPotential', () => {
 				{ threshold: 4, piecesNeeded: 4, dps: 80 },
 			],
 		});
-		// 50 + 80 = 130.
 		expect(rankableSetPotential(ctx, FLOOR)).toBe(130);
 
-		// A break on the future's own path subtracts.
 		const withBreak = asRow({
 			futureBonuses: [
 				{
@@ -50,21 +43,17 @@ describe('rankableSetPotential', () => {
 			],
 		});
 		expect(rankableSetPotential(withBreak, FLOOR)).toBe(40);
-		// A measured break on the top package alone is disclosure, not charged:
-		// the row's own path may not need it.
 		const topPackageOnly = asRow({
 			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80 }],
 			commitBreaks: [{ setId: 640, threshold: 2, dps: 40 }],
 		});
 		expect(rankableSetPotential(topPackageOnly, FLOOR)).toBe(80);
 
-		// Fallback: any future bonus lacking dps -> whole credit 0.
 		const unmeasured = asRow({
 			futureBonuses: [{ threshold: 4, piecesNeeded: 4 }],
 		});
 		expect(rankableSetPotential(unmeasured, FLOOR)).toBe(0);
 
-		// Below-floor component is dropped.
 		const tiny = asRow({
 			futureBonuses: [{ threshold: 2, piecesNeeded: 2, dps: 4 }],
 		});
@@ -112,8 +101,6 @@ describe('rankableSetPotential', () => {
 		expect(rankableSetPotential({ setContext: twoFloored }, FLOOR)).toBeCloseTo(105, 9);
 		expect(setPotentialTerms(twoFloored, FLOOR).creditedThreshold).toBe(4);
 
-		// A later eligible increment that lowers the total is not credited: the
-		// credit stops at the bonus where the total is highest.
 		const discriminator = asCtx({
 			futureBonuses: [
 				{
@@ -165,7 +152,6 @@ describe('setCreditUnmeasured', () => {
 				}),
 			),
 		).toBe(true);
-		// No futures: nothing is credited, so nothing is "not counted".
 		expect(setCreditUnmeasured(asCtx({ commitBreaks: [{ setId: 640, threshold: 2 }] }))).toBe(false);
 		expect(rankableSetPotential(asRow(first), FLOOR)).toBe(0);
 	});
@@ -296,8 +282,6 @@ describe('setPotentialTerms', () => {
 
 describe("the popover's split break lines", () => {
 	it('the view splits an increment only when the bonus-off sim names exactly its lost bonuses', () => {
-		// Scenario kind: the view's rule on a hand-built bonus-gear ranking row.
-		// Example: the Gauntlets row's figures from the split-lines ranking case.
 		type BonusOffFields = { bonusOffDps?: number; bonusOff?: Array<{ setId: number; threshold: number }> };
 		const ctxWith = (two: BonusOffFields = {}, four: BonusOffFields = {}) =>
 			asCtx({
@@ -339,17 +323,14 @@ describe("the popover's split break lines", () => {
 				],
 			});
 		const fourOf = (ctx: Ctx) => setPotentialIncrements(ctx, FLOOR)![1]!;
-		// (a) The bonus-off sim names the lost Malorne 2pc: split.
 		const a = fourOf(ctxWith({}, { bonusOffDps: -46, bonusOff: [{ setId: 640, threshold: 2 }] }));
 		expect(a.breaksLineDps).toBeCloseTo(-90, 9);
 		expect(a.piecesLineDps).toBeCloseTo(100, 9);
 		expect(a.dps).toBeCloseTo(10, 9);
-		// (b) It names another bonus: not split.
 		const b = fourOf(ctxWith({}, { bonusOffDps: -46, bonusOff: [{ setId: 640, threshold: 4 }] }));
 		expect('breaksLineDps' in b).toBe(false);
 		expect('piecesLineDps' in b).toBe(false);
 		expect(b.dps).toBeCloseTo(10, 9);
-		// (c) A ranking saved before the split lines existed: today's increments, no line fields.
 		const c = setPotentialIncrements(ctxWith(), FLOOR)!;
 		expect(c).toEqual([
 			{
@@ -385,7 +366,6 @@ describe("the popover's split break lines", () => {
 			expect('breaksLineDps' in s).toBe(false);
 			expect('piecesLineDps' in s).toBe(false);
 		}
-		// (d) A bonus-off value on an increment that loses nothing: not split.
 		const d = setPotentialIncrements(ctxWith({ bonusOffDps: -12, bonusOff: [] }), FLOOR)![0]!;
 		expect('breaksLineDps' in d).toBe(false);
 		expect('piecesLineDps' in d).toBe(false);
@@ -396,7 +376,6 @@ describe("the popover's split break lines", () => {
 describe('own-swap breaks on rows without a setContext', () => {
 	type SwapRow = Parameters<typeof ownSwapBreaks>[0];
 	type BrokenValues = Parameters<typeof ownSwapBreaks>[1];
-	// These rows fill only the fields ownSwapBreaks reads.
 	const swapRow = (row: object): SwapRow => row as unknown as SwapRow;
 	const MALORNE_4 = idsOf({
 		shoulder: MALORNE.shoulder,
@@ -611,9 +590,6 @@ describe('own-swap breaks on rows without a setContext', () => {
 
 describe("a bonus-gear ranking's credit", () => {
 	it("a bonus-gear ranking's credit and disclosure do not read the top package's breaks", () => {
-		// The top package breaks a worn bonus that the row's own credited gear keeps, and that
-		// bonus's value is unmeasured. Before the bonus-gear rule it zeroed the row; a bonus-gear
-		// ranking never reads `commitBreaks`.
 		const ctx = {
 			usesBonusGear: true,
 			setName: 'Thunderheart Harness',

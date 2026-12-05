@@ -26,10 +26,6 @@ const host = fakeHost({
 
 type Options = { onLoaded: (ranking: Ranking) => void; currentRanking: () => Ranking | undefined };
 
-/**
- * `FIXTURES_ENABLED` is read once at module load, so each switch value needs a
- * fresh module graph, and the provider must come from the same graph as the hook.
- */
 const importHook = async (enabled: boolean) => {
 	vi.resetModules();
 	vi.stubEnv('DEV', enabled);

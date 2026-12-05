@@ -7,26 +7,19 @@ import { progressOf, subscribeProgress } from '../../model/progress_channel';
 import { progressBarOf, progressStageOf } from '../../utils/format';
 import { RunProgressMessage } from './RunProgressMessage';
 
-/** One element, so the dialog's own state changes only when the stage does, as the Bulk tab's `BulkProgressDialog` keeps it. */
 const MESSAGE = <RunProgressMessage />;
 
 export interface RunProgressDialogProps {
 	onStop: () => void;
-	/** Stop was pressed; the dialog stays up until the step in flight finishes, so it says so. */
 	stopping: boolean;
 }
 
-/**
- * Mounted only while a run is in flight, as the Bulk dialog is. Progress updates go
- * to the bar through its ref handle, so only a change of stage renders the dialog.
- */
 export const RunProgressDialog = ({ onStop, stopping }: RunProgressDialogProps) => {
 	const player = usePlayer();
 	const [stage, setStage] = useState(() => progressStageOf(progressOf(player)));
 	const barRef = useRef<ProgressTrackerHandle>(null);
 
 	useEffect(() => {
-		// Updates sent between this render and the effect are not lost: both start from the latest one.
 		const latest = progressOf(player);
 		if (latest) {
 			setStage(progressStageOf(latest));

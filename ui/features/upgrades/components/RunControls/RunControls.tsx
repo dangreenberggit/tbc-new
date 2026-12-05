@@ -15,7 +15,6 @@ export interface RunControlsProps {
 	onStart: () => void;
 }
 
-/** The iterations field and Run. Stop is the progress dialog's cancel, as on the Bulk tab. */
 export const RunControls = ({ ready, running, store, onIterationsChange, onStart }: RunControlsProps) => (
 	<div className="grid gap-6" data-testid="upgrades-run-controls">
 		<NumberPicker

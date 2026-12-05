@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
@@ -26,13 +25,11 @@ const HEAD = (
 	</thead>
 );
 
-// A page per test, so each test starts from its own tab store.
 let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
 });
 
-/** The group over `rows` with its own table, as `ResultsPane` builds it, and its open state, as `ResultsPanes` keeps it. */
 const Group = ({ rows, context }: { rows: readonly RankedItem[]; context: typeof CONTEXT }) => {
 	const table = useResultsTable(rows, context);
 	const [open, setOpen] = useState(false);
@@ -44,7 +41,6 @@ const group = (rows: readonly RankedItem[] = ROWS, context: typeof CONTEXT = CON
 			<Group rows={rows} context={context} />
 		</SimHostProvider>,
 	);
-/** A context whose ranking names a cutoff, so the title reads it. */
 const withCutoff = (absDps: number) => ({ ...CONTEXT, rankingContext: { ranking: { cutoff: { absDps } } } }) as unknown as typeof CONTEXT;
 
 describe('BelowCutoffGroup', () => {

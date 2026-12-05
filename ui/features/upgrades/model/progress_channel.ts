@@ -1,9 +1,3 @@
-/**
- * The run's progress ticks, per player, outside React state, so a tick renders only
- * the progress bar that subscribes to it, as with the Bulk run's
- * `subscribeBulkProgress` (`features/bulk/model/run.ts`).
- */
-
 import type { Player } from '@sim/player/player';
 
 import type { RunProgressView } from './run_progress';
@@ -15,8 +9,6 @@ type Channel = {
 	listeners: Set<ProgressListener>;
 };
 
-// `Player<SpecType extends Spec>` has no default type argument, and the
-// channel serves every spec.
 const channels = new WeakMap<Player<any>, Channel>();
 
 const channelOf = (player: Player<any>): Channel => {
@@ -44,7 +36,6 @@ export const emitProgress = (player: Player<any>, view: RunProgressView): void =
 	for (const listener of channel.listeners) listener(view);
 };
 
-/** Called as a run starts, so the dialog never opens on the last run's final tick. */
 export const clearProgress = (player: Player<any>): void => {
 	channelOf(player).lastView = null;
 };

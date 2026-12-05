@@ -1,7 +1,3 @@
-/**
- * Detect an item's own swap breaking a 2-piece or 4-piece set bonus.
- */
-
 import { setCounts, setNameOf } from './set-value';
 import type { SimItemSpec } from './slots';
 

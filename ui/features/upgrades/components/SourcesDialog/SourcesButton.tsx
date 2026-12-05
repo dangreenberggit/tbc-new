@@ -12,7 +12,6 @@ export interface SourcesButtonProps {
 	onToggle: (key: string) => void;
 }
 
-/** The Sources button, a one-line count of what is excluded, and the dialog it opens. */
 export const SourcesButton = ({ sources, excluded, onToggle }: SourcesButtonProps) => {
 	const [open, setOpen] = useState(false);
 	const titleId = useId();

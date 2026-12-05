@@ -56,7 +56,6 @@ describe('itemSourcesFromDb over db.json and tier-exchange.json', () => {
 describe('the Source cell text from wowsims facts', () => {
 	loadEnglishBundles();
 
-	// The text these rows had in a ranking recorded before the run-time pool.
 	it('equals the bundled universes’ text for a db raid row and a token row', () => {
 		const row = (id: number) => {
 			const sources = sourcesOfId(id);
