@@ -1,13 +1,6 @@
-/**
- * Sorts, filters and groups an existing `Ranking` for display. It runs no sims,
- * and nothing here changes `contentHash`.
- *
- * With `withSetPotential` on, rows sort and fall below the cutoff by their
- * DPS plus `rankableSetPotential` (set-potential.ts).
- */
 import { type Cutoff, meetsCutoff } from './cutoff';
 import { type ItemSource, sourceMatchesBoss } from './pool';
-import type { RankedItem, Ranking } from './rank-types';
+import { byBisTagCountThenItemId, type RankedItem, type Ranking } from './rank-types';
 import { rankableSetPotential } from './set-potential';
 
 export type ViewOptions = {
@@ -43,7 +36,6 @@ function matchesBoss(item: RankedItem, zone: string | undefined, boss: string) {
 	return sourcesOf(item).some(s => sourceMatchesBoss(s, boss, zone));
 }
 
-/** i18n keys for sources with no zone; format.ts translates them. */
 export const ZONELESS_SOURCE_KEYS: Record<string, string> = {
 	badge: 'Badge vendor',
 	crafted: 'Crafted',
@@ -116,9 +108,7 @@ function compareRows(a: ViewRow, b: ViewRow, pinBis: boolean, sortKey: (r: ViewR
 	const ak = sortKey(a);
 	const bk = sortKey(b);
 	if (ak !== bk) return bk - ak;
-	const richness = b.bisTags.length - a.bisTags.length;
-	if (richness !== 0) return richness;
-	return a.itemId - b.itemId;
+	return byBisTagCountThenItemId(a, b);
 }
 
 export function applyView(r: Ranking, v: ViewOptions = {}): ViewResult {

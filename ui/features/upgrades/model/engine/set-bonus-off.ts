@@ -1,10 +1,3 @@
-/**
- * `setBonusOffSims`: for each bonus the set-bonus popover shows that loses worn bonuses, the
- * gear before it with the lost sets' replaced pieces sent as set-less copies, simmed so the
- * popover can put those losses on their own line. `measureBonusGear` calls it with the
- * gears its partner choice built.
- */
-
 import type { RunNote } from './disclosure';
 import { repairErrorOr } from './hit-budget';
 import { getItem } from './items';
@@ -19,22 +12,16 @@ import { type PlacedItem, setNameOf, type SetThreshold } from './set-value';
 import { readCachedSim, type SimCounter, simEachOnce } from './sim-calls';
 import type { SimItemSpec } from './slots';
 
-/** A worn bonus a shown bonus loses. */
 type BrokenBonus = { setId: number; threshold: SetThreshold };
 
-/** What partner choice hands the bonus-off sims: each row's own swap, each bonus's partners, and the gear builders. */
 export type ChosenPartners = {
 	builders: BonusGearBuilders;
 	rowSwapOf: ReadonlyMap<RankedItem, PlacedItem>;
 	partnersOf: ReadonlyMap<FutureBonus, PlacedItem[]>;
 };
 
-/**
- * One bonus-off request per distinct gear, with the gear-before request it
- * pairs with, and each shown bonus waiting on one.
- */
 type BonusOffQueue = {
-	requests: Map<string, { request: RaidSimRequest; plain: RaidSimRequest }>;
+	requests: Map<string, { request: RaidSimRequest; beforeRequest: RaidSimRequest }>;
 	pending: Array<{
 		future: FutureBonus;
 		key: string;
@@ -42,25 +29,14 @@ type BonusOffQueue = {
 	}>;
 };
 
-/**
- * The bonus-off sims of `measureBonusGear`: queues a request for each shown
- * bonus that loses worn bonuses (one per distinct gear), sims those whose
- * gear before is in the store, and writes each bonus's `bonusOffDps`.
- */
 export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartners): Promise<SetBonusOffSims> {
-	// The bonus-off sims run for exactly the bonuses the popover shows, so this
-	// uses the popover's own list of them (`setPotentialIncrements`).
 	const offCounter: SimCounter = { simmed: 0, fromStore: 0 };
 	const queue: BonusOffQueue = { requests: new Map(), pending: [] };
 	let skippedIncrements = await queueShownBonuses(args, chosen, queue);
 
-	// The popover's loss line is the bonus-off sim minus the sim of the gear
-	// before without copies (the previous bonus's gear, or the row's own swap).
-	// Only a gear-before sim this run already holds makes that a paired
-	// difference, so a request whose gear-before sim is missing is not simmed.
 	const paired = new Map<string, RaidSimRequest>();
-	for (const [key, { request, plain }] of queue.requests) {
-		if (await readCachedSim(args.deps, plain, args.simVersion, args.runOpts)) {
+	for (const [key, { request, beforeRequest }] of queue.requests) {
+		if (await readCachedSim(args.deps, beforeRequest, args.simVersion, args.runOpts)) {
 			paired.set(key, request);
 		}
 	}
@@ -96,11 +72,6 @@ export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartner
 	};
 }
 
-/**
- * Walks each row's shown bonuses in order and queues a bonus-off request for
- * each one that loses worn bonuses. Gives the number of those it could not
- * queue.
- */
 async function queueShownBonuses(args: BonusGearArgs, chosen: ChosenPartners, queue: BonusOffQueue): Promise<number> {
 	let skippedIncrements = 0;
 	for (const item of args.ranked) {
@@ -134,7 +105,6 @@ async function queueShownBonuses(args: BonusGearArgs, chosen: ChosenPartners, qu
 	return skippedIncrements;
 }
 
-/** Queues one shown bonus's bonus-off request; false when none can be built. */
 async function queueBonusOff(
 	args: BonusGearArgs,
 	builders: BonusGearBuilders,
@@ -161,22 +131,8 @@ async function queueBonusOff(
 		})
 		.sort((a, b) => a - b);
 	if (replaced.length === 0) return false;
-	// Copying the replaced pieces must leave each lost set at its count after
-	// this bonus's swaps; otherwise (a two-hander's off-hand, a repair) the
-	// bonus-off gear is not the gear before minus exactly these bonuses.
-	for (const setId of brokenSets) {
-		const copied = replaced.filter(slot => setIdAt(before, slot) === setId).length;
-		if (countOf(before, setId) - copied !== countOf(after, setId)) {
-			return false;
-		}
-	}
-	// `plain` must be the request simmed for the gear before and the bonus-off
-	// request its pair, so both come from one call. For later bonuses entry 0
-	// is the previous bonus's own request (the gear build is deterministic and
-	// its read is cached).
+	if (!copiesLeaveEachLostSetAtCountAfter(before, after, replaced, brokenSets)) return false;
 	const beforeAndOffEntries = repairErrorOr(await args.requestsPerLayout(builders.rebuild(prevSwaps), beforeBuild, [{}, { setLess: replaced }]));
-	// As when the gear before or after fails its repair above: the split is
-	// skipped, with no line, since no call failed.
 	if (beforeAndOffEntries instanceof MetaRepairError) {
 		console.warn(
 			'[upgrades] increment not split into breaks and pieces: the gem repair of the gear before or the bonus-off gear failed',
@@ -184,29 +140,38 @@ async function queueBonusOff(
 		);
 		return false;
 	}
-	const [plainEntry, offEntry] = beforeAndOffEntries;
-	if (!plainEntry || !offEntry || isBuildFailure(plainEntry) || isBuildFailure(offEntry)) {
-		const error = [plainEntry, offEntry].find(isBuildFailure)?.buildError;
+	const [beforeEntry, offEntry] = beforeAndOffEntries;
+	if (!beforeEntry || !offEntry || isBuildFailure(beforeEntry) || isBuildFailure(offEntry)) {
+		const error = [beforeEntry, offEntry].find(isBuildFailure)?.buildError;
 		console.warn('[upgrades] increment not split into breaks and pieces: its request could not be built', error);
 		if (error !== undefined) {
 			pushBreakSplitNotes(args.bonusNotes, args.equipment, broken, { error, notBuilt: true });
 		}
 		return false;
 	}
-	const plain = plainEntry.request;
+	const beforeRequest = beforeEntry.request;
 	const request = offEntry.request;
-	// For the first bonus the gear before is the row's own swap, built here on
-	// the run's hit budget. If entry 0 was repaired again for set-bonus hit
-	// that budget misses, it differs from that build, so the split is skipped
-	// rather than paired with gear gemmed another way. The candidate loop repairs
-	// on the row's own stats read, so it may have simmed entry 0; this check
-	// does not look for that sim.
-	if (firstIncrement && stableStringify(plain) !== stableStringify(args.composeFor(before))) {
+	if (firstIncrement && stableStringify(beforeRequest) !== stableStringify(args.composeFor(before))) {
 		return false;
 	}
 	const key = simCacheKey(request, args.simVersion, args.runOpts);
-	if (!queue.requests.has(key)) queue.requests.set(key, { request, plain });
+	if (!queue.requests.has(key)) queue.requests.set(key, { request, beforeRequest });
 	queue.pending.push({ future, key, broken });
+	return true;
+}
+
+function copiesLeaveEachLostSetAtCountAfter(
+	before: readonly SimItemSpec[],
+	after: readonly SimItemSpec[],
+	replaced: readonly number[],
+	brokenSets: ReadonlySet<number>,
+): boolean {
+	for (const setId of brokenSets) {
+		const copied = replaced.filter(slot => setIdAt(before, slot) === setId).length;
+		if (countOf(before, setId) - copied !== countOf(after, setId)) {
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -219,7 +184,6 @@ function countOf(gear: readonly SimItemSpec[], setId: number): number {
 	return gear.filter((_, slot) => setIdAt(gear, slot) === setId).length;
 }
 
-/** A `breakSplitSkipNote` for each lost worn bonus whose split did not happen. */
 function pushBreakSplitNotes(
 	notes: RunNote[],
 	equipment: readonly SimItemSpec[],

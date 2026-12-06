@@ -39,7 +39,6 @@ describe('the settings changes', () => {
 		expect(withGearSetToggled(once, 'preset:3:P3').selectedSetKeys).toEqual([]);
 	});
 
-	// The store writes nothing for a change that returns the state it was given, so the page saves nothing either.
 	it('returns the state it was given when prune or the iterations already hold the value', () => {
 		const state = fresh();
 		expect(withPrune(state, false)).toBe(state);

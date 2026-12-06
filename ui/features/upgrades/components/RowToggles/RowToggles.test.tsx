@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BatchToggle, FavoriteToggle } from '.';
 
-// Every item fits one ring slot, so the batch has one picker group to file it in.
 vi.mock('@sim/proto/items', async () => ({
 	...(await vi.importActual<typeof import('@sim/proto/items')>('@sim/proto/items')),
 	getEligibleItemSlots: () => [ItemSlot.ItemSlotFinger1],
@@ -33,7 +32,6 @@ const fakeEquippedItem = (id: number) => {
 	return { ...item, asSpec: () => ItemSpec.create({ id }), withDynamicStats: () => item };
 };
 
-/** A page with a real store: the sim's filters and the player's Bulk list live in it, as on the site. */
 const mount = (ui: ReactNode) => {
 	const store = createSimStore();
 	const sim = {
@@ -51,21 +49,22 @@ const mount = (ui: ReactNode) => {
 	return host;
 };
 
-const pressed = (testId: string) => screen.getByTestId(testId).getAttribute('aria-pressed');
+const toggle = (name: string) => screen.getByRole('button', { name });
+const pressed = (name: string) => toggle(name).getAttribute('aria-pressed');
 
 describe('FavoriteToggle', () => {
 	it('adds the item to the sim’s favorites and reads pressed, and a second click takes it out', () => {
 		const host = mount(<FavoriteToggle itemId={ITEM_ID} />);
-		expect(pressed('upgrades-favorite-toggle')).toBe('false');
+		expect(pressed('Favorite')).toBe('false');
 
-		fireEvent.click(screen.getByTestId('upgrades-favorite-toggle'));
+		fireEvent.click(toggle('Favorite'));
 		expect(host.sim.getFilters().favoriteItems).toEqual([ITEM_ID]);
-		expect(pressed('upgrades-favorite-toggle')).toBe('true');
-		expect(screen.getByTestId('upgrades-favorite-toggle').title).toBe('Remove from favorites');
+		expect(pressed('Favorite')).toBe('true');
+		expect(toggle('Favorite').title).toBe('Remove from favorites');
 
-		fireEvent.click(screen.getByTestId('upgrades-favorite-toggle'));
+		fireEvent.click(toggle('Favorite'));
 		expect(host.sim.getFilters().favoriteItems).toEqual([]);
-		expect(pressed('upgrades-favorite-toggle')).toBe('false');
+		expect(pressed('Favorite')).toBe('false');
 	});
 
 	it('follows a favorite set elsewhere on the page', () => {
@@ -73,7 +72,7 @@ describe('FavoriteToggle', () => {
 		const next = host.sim.getFilters();
 		next.favoriteItems = [ITEM_ID];
 		act(() => host.sim.setFilters(next));
-		expect(pressed('upgrades-favorite-toggle')).toBe('true');
+		expect(pressed('Favorite')).toBe('true');
 	});
 });
 
@@ -81,30 +80,30 @@ describe('BatchToggle', () => {
 	it('adds the plain item to the Bulk list and reads pressed, and a second click removes it', () => {
 		const host = mount(<BatchToggle itemId={ITEM_ID} />);
 		const spec = ItemSpec.create({ id: ITEM_ID });
-		expect(pressed('upgrades-batch-toggle')).toBe('false');
+		expect(pressed('Batch sim')).toBe('false');
 
-		fireEvent.click(screen.getByTestId('upgrades-batch-toggle'));
+		fireEvent.click(toggle('Batch sim'));
 		expect(hasBulkItem(host.player, spec)).toBe(true);
-		expect(pressed('upgrades-batch-toggle')).toBe('true');
-		expect(screen.getByTestId('upgrades-batch-toggle').title).toBe('Remove from Batch Sim');
+		expect(pressed('Batch sim')).toBe('true');
+		expect(toggle('Batch sim').title).toBe('Remove from Batch Sim');
 
-		fireEvent.click(screen.getByTestId('upgrades-batch-toggle'));
+		fireEvent.click(toggle('Batch sim'));
 		expect(hasBulkItem(host.player, spec)).toBe(false);
-		expect(pressed('upgrades-batch-toggle')).toBe('false');
+		expect(pressed('Batch sim')).toBe('false');
 	});
 
 	it('adds a random-suffix row with the suffix its row names, so Batch Sim sims the same item', () => {
 		const OF_THE_TIGER = -14;
 		const host = mount(<BatchToggle itemId={ITEM_ID} randomSuffix={OF_THE_TIGER} />);
-		fireEvent.click(screen.getByTestId('upgrades-batch-toggle'));
+		fireEvent.click(toggle('Batch sim'));
 		expect(hasBulkItem(host.player, ItemSpec.create({ id: ITEM_ID, randomSuffix: OF_THE_TIGER }))).toBe(true);
 		expect(hasBulkItem(host.player, ItemSpec.create({ id: ITEM_ID }))).toBe(false);
-		expect(pressed('upgrades-batch-toggle')).toBe('true');
+		expect(pressed('Batch sim')).toBe('true');
 	});
 
 	it('does not read a gemmed copy of the item in the Bulk list as this row’s, because a click could not remove it', () => {
 		const host = mount(<BatchToggle itemId={ITEM_ID} />);
 		addBulkItems(host.player, [ItemSpec.create({ id: ITEM_ID, gems: [24027] })], true);
-		expect(pressed('upgrades-batch-toggle')).toBe('false');
+		expect(pressed('Batch sim')).toBe('false');
 	});
 });

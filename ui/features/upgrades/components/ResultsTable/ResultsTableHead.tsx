@@ -12,18 +12,10 @@ type SortDir = 'asc' | 'desc';
 
 type Column = 'rank' | SortColumnId | 'favorite' | 'batch';
 
-/** Every column in head order: `HeadRow`'s Rank, the sortable columns, then its two toggle columns. */
 const COLUMNS: readonly Column[] = ['rank', ...SORT_COLUMNS, 'favorite', 'batch'];
 
-/** How many cells a row spans, for a cell that stands in for a whole row. */
 export const RESULTS_COLUMN_COUNT = COLUMNS.length;
 
-/**
- * One width per column, shared by every results table (fixed layout) so the below-cutoff group's
- * columns sit under the main table's head. Each width is a little over the widest cell seen at
- * 1280 px (rank 50, slot 90, ΔDPS 76, toggles 30); item, slot and source text wraps. The item
- * column takes the rest of the table, down to the floor `ResultsTable` sets.
- */
 const COLUMN_WIDTH: Record<Column, string | undefined> = {
 	rank: 'w-15',
 	item: undefined,
@@ -34,7 +26,6 @@ const COLUMN_WIDTH: Record<Column, string | undefined> = {
 	batch: 'w-9',
 };
 
-/** Static, so built once. */
 export const RESULTS_COLGROUP = (
 	<colgroup>
 		{COLUMNS.map(column => (
@@ -47,7 +38,6 @@ const columnName = (column: Column) => i18n.t(`upgrades_tab.results.${column}`, 
 
 const columnClass = (column: SortColumnId) => clsx('py-1 pr-3', column === 'delta_dps' && 'text-right');
 
-/** How the table sorts on `key`: its direction, or false when another column (or none) sorts it. */
 const sortDirOf = (table: ResultsTableModel, column: SortColumnId): SortDir | false => table.getColumn(column)?.getIsSorted() ?? false;
 
 const ariaSort = (dir: SortDir | false) => {
@@ -64,10 +54,6 @@ const SortIndicator = ({ dir }: { dir: SortDir }) => (
 	</>
 );
 
-/**
- * The columns every head shares around the four data columns: Rank first, and the
- * two toggle columns last, named for screen readers only because they hold icons.
- */
 const HeadRow = ({ children }: { children: ReactNode }) => (
 	<thead>
 		<tr className="border-b border-b-border text-left">
@@ -83,7 +69,6 @@ const HeadRow = ({ children }: { children: ReactNode }) => (
 	</thead>
 );
 
-/** The head of a table in flight: nothing to click, because its rows are not the ranking yet. */
 export const UnsortableResultsHead = () => (
 	<HeadRow>
 		{SORT_COLUMNS.map(column => (
@@ -96,12 +81,6 @@ export const UnsortableResultsHead = () => (
 
 const isSortColumn = (column: Column): column is SortColumnId => (SORT_COLUMNS as readonly Column[]).includes(column);
 
-/**
- * A head only screen readers get, for a table under another table's visible head
- * (the rows below the cutoff, under the main table). The cells are unpadded, since
- * the default padding would leave a 2 px row, so the row takes no height and the
- * shared widths still place each column under the visible head.
- */
 export const ScreenReaderResultsHead = ({ table }: { table: ResultsTableModel }) => (
 	<thead>
 		<tr>
@@ -118,7 +97,6 @@ export interface SortableResultsHeadProps {
 	table: ResultsTableModel;
 }
 
-/** The head of a settled table: each data column sorts on a click, and says how it is sorted. */
 export const SortableResultsHead = ({ table }: SortableResultsHeadProps) => (
 	<HeadRow>
 		{SORT_COLUMNS.map(column => {
@@ -128,7 +106,6 @@ export const SortableResultsHead = ({ table }: SortableResultsHeadProps) => (
 					<Button
 						variant="unstyled"
 						className="text-inherit [font:inherit] focus-visible:focus-ring"
-						data-testid={`upgrades-sort-${column}`}
 						onClick={() => table.getColumn(column)?.toggleSorting()}>
 						{columnName(column)}
 						{dir && <SortIndicator dir={dir} />}

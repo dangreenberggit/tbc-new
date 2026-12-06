@@ -18,15 +18,8 @@ import { SET_KEPT_ID_OFFSET, SET_LESS_ID_OFFSET } from './engine/set-less-copies
 import { SIM_ORDER, type SimOrderName } from './engine/slots';
 import { itemEpFor } from './item_ep';
 
-/**
- * At `rankUpgrades`, a store read or write that fails stops the run with an `internal`
- * `RankError`, wherever in the run it happens. The database is the real
- * `assets/database/db.json`; the sim is a synthetic one.
- */
-
 vi.mock('@sim/proto/database', async importOriginal => {
 	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	// Read here, not through `testing/db_pool`: that module imports this one, and the mock would wait on itself.
 	const { UIDatabase } = await import('@generated/proto/ui');
 	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/database/db.json');
 	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
@@ -34,8 +27,6 @@ vi.mock('@sim/proto/database', async importOriginal => {
 	return { ...actual, Database: { getSync: () => db } };
 });
 
-// Malorne Harness (set 640) is worn in hands and legs; Thunderheart Harness (set 676)
-// pieces and two non-set items are the candidates, so the set-bonus sims run.
 const MALORNE = { hands: 29097, legs: 29099 } as const;
 const THUNDERHEART = { head: 31039, shoulder: 31048, chest: 31042, hands: 31034, legs: 31044 } as const;
 const NEUTRAL = { hands: 10140, legs: 8289 } as const;
@@ -78,7 +69,6 @@ function equippedIds(req: RaidSimRequest): number[] {
 	return (player?.equipment?.items ?? []).map(item => item?.id ?? 0);
 }
 
-/** A DPS from the equipped ids and the set bonuses their set ids reach; calls `onRun` with the call count. */
 class SyntheticSimRunner implements SimRunner {
 	private calls = 0;
 	constructor(private readonly onRun: (calls: number) => void = () => {}) {}
@@ -91,7 +81,6 @@ class SyntheticSimRunner implements SimRunner {
 		const setCounts = new Map<number, number>();
 		for (const sentId of equippedIds(req)) {
 			if (!sentId) continue;
-			// A copy keeps its item's stats; a set-less copy drops its set (set-less-copies.ts).
 			const setLess = sentId >= SET_LESS_ID_OFFSET && sentId < SET_KEPT_ID_OFFSET;
 			const id = sentId >= SET_KEPT_ID_OFFSET ? sentId - SET_KEPT_ID_OFFSET : setLess ? sentId - SET_LESS_ID_OFFSET : sentId;
 			dps += ITEM_DPS.get(id) ?? 0;
@@ -115,7 +104,6 @@ type StoreCall = {
 	key?: string;
 };
 
-/** A `MemoryStore` that logs each call and fails the one numbered `faultAt` (from 1). */
 class FaultingStore implements Store {
 	readonly calls: StoreCall[] = [];
 	private readonly inner = new MemoryStore();
@@ -136,12 +124,6 @@ class FaultingStore implements Store {
 	}
 }
 
-/**
- * One cold run as the tab calls it (`model/run.ts`: set-bonus sims and the set screen
- * on), one sim at a time so the store calls come in a fixed order, with the store
- * failing call `faultAt`. With `stopAtSim`, Stop is pressed during that sim. With
- * `store`, the run uses that store, so a second run can read what the first saved.
- */
 async function runWithFault(faultAt?: number, stopAtSim?: number, store = new FaultingStore(faultAt)) {
 	const controller = new AbortController();
 	const weights = epWeightsFileFor('feral');
@@ -182,17 +164,14 @@ async function runWithFault(faultAt?: number, stopAtSim?: number, store = new Fa
 	return { calls: store.calls, outcome };
 }
 
-/** The store calls of a run with no fault, numbered from 1. */
 async function cleanRunCalls(): Promise<Array<StoreCall & { n: number }>> {
 	const { calls, outcome } = await runWithFault();
 	if (!('ranking' in outcome)) throw new Error('the run with no fault failed');
-	// The set-bonus sims ran: the run has the values they measure.
 	expect(outcome.ranking.setBonuses?.length).toBeGreaterThan(0);
 	expect(outcome.ranking.wornSetLadder?.length).toBeGreaterThan(0);
 	return calls.map((call, i) => ({ ...call, n: i + 1 }));
 }
 
-/** For each call number: how the run with that call failing ended. */
 async function outcomesWithFaultAt(ns: readonly number[]): Promise<Array<{ n: number; ended: string }>> {
 	const out: Array<{ n: number; ended: string }> = [];
 	for (const n of ns) {
@@ -222,7 +201,6 @@ describe('rankUpgrades: a store read or write that fails', () => {
 
 describe('rankUpgrades: a run Stop cut short', () => {
 	it('writes no saved ranking', async () => {
-		// Stop during the third sim: the run returns the rows so far and saves no ranking.
 		const stopped = await runWithFault(undefined, 3);
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);

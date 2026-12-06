@@ -52,8 +52,7 @@ describe('GearSetChips', () => {
 
 	it('keeps other-phase sets behind a closed disclosure that says how many it holds, and opens it on a click', () => {
 		mount();
-		const disclosure = screen.getByTestId('upgrades-sets-other');
-		expect(disclosure.textContent).toBe('Other phases (1)');
+		const disclosure = screen.getByRole('button', { name: 'Other phases (1)' });
 		expect(disclosure.getAttribute('aria-expanded')).toBe('false');
 		expect(disclosed(disclosure)?.hidden).toBe(true);
 
@@ -65,7 +64,7 @@ describe('GearSetChips', () => {
 
 	it('has no disclosure when every set is shown', () => {
 		mount({ chips: { thisPhase: [P3], otherPhases: [] } });
-		expect(screen.queryByTestId('upgrades-sets-other')).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Other phases/ })).toBeNull();
 	});
 
 	it('offers the prune only while a set is selected', () => {

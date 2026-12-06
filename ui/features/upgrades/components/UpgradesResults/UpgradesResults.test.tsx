@@ -11,23 +11,18 @@ import type { RunState } from '../../model/run_state';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
-// Every row, so the assertions are about the table's order rather than what it windowed; `useVirtualRows.test.tsx` covers the windowing.
 vi.mock('../../hooks/useVirtualRows', () => ({
 	useVirtualRows: (keys: readonly string[]) => ({ indexes: keys.map((_key, index) => index), paddingTop: 0, paddingBottom: 0, measureRow: () => {} }),
 }));
-// The engine reads set membership from the sim database, which a unit test does not load.
 vi.mock('../../model/engine/items', async importOriginal => ({
 	...(await importOriginal<typeof import('../../model/engine/items')>()),
 	getItem: (itemId: number) =>
 		itemId === 31034 || itemId === 31044 ? { setId: 676, setName: 'Thunderheart Harness' } : itemId === 0 ? undefined : { setId: null, setName: null },
 }));
 
-// The pool and the BiS tags are built from the page's item database, which a unit test does not load: Phase 1 here has no
-// candidates, every other phase one; the newest BiS set is Phase 3's.
 vi.mock('../../model/data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('../../model/data/data')>()),
 	poolFor: (_host: unknown, _presets: unknown, phase: number) =>
@@ -49,7 +44,6 @@ const host = fakeTabHost({
 		},
 	},
 });
-// Every test here shares the page's store, so each starts from its initial state (zustand's reset guide).
 beforeEach(() => {
 	const store = upgradesStoreFor(host);
 	store.setState(store.getInitialState(), true);
@@ -74,12 +68,12 @@ const namesIn = (root: HTMLElement) =>
 describe('UpgradesResults', () => {
 	it('shows a running run’s rows best first, in a table with nothing to sort', () => {
 		const landed = [fixtureRow(3), fixtureRow(0), fixtureRow(2)];
-		const { getByTestId, queryByTestId } = show({ status: 'running', runId: 1, startedAt: 0, landedRows: landed, stopping: false });
+		const { getByTestId, queryByRole, queryByTestId } = show({ status: 'running', runId: 1, startedAt: 0, landedRows: landed, stopping: false });
 
 		const table = getByTestId('upgrades-results-table');
 		expect(table.dataset.provisional).toBe('true');
 		expect(namesIn(table)).toEqual(['Torch of the Damned', 'Cursed Vision of Sargeras', "Vengeful Gladiator's Greatsword"]);
-		expect(queryByTestId('upgrades-sort-item')).toBeNull();
+		expect(queryByRole('button', { name: /^Item/ })).toBeNull();
 		expect(queryByTestId('upgrades-results-subtabs')).toBeNull();
 	});
 

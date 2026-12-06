@@ -1,9 +1,3 @@
-/**
- * GearSource over the page's current gear and talents. `Gear.getEquippedItems()`
- * is `Object.values` over integer `ItemSlot` keys, which iterate in `SIM_ORDER`'s
- * order, so index `i` is `SIM_ORDER[i]`.
- */
-
 import type { Spec } from '@generated/proto/common';
 import type { IndividualSimHost } from '@sim/sim_host';
 
@@ -11,7 +5,6 @@ import type { FightSummary, GearSource, LoggedGear, LoggedItem } from '../engine
 import { SIM_ORDER } from '../engine/slots';
 import type { CharacterRef, FightRef, SpecId } from '../engine/types';
 
-/** The page has no logged fights, only its current gear, so this one stands for it. */
 export const CURRENT_PAGE_FIGHT: FightRef = {
 	reportCode: 'current-page',
 	fightId: 0,
@@ -31,10 +24,6 @@ export function equippedItemIds(player: IndividualSimHost<Spec>['player']): numb
 }
 
 export class PlayerGearSource implements GearSource {
-	/**
-	 * The ids the last `readGear` gave the engine. The ranking holds no gear, so the
-	 * tab keeps these to work out which set bonuses a row's swap breaks.
-	 */
 	lastItemIds: readonly number[] | undefined;
 
 	constructor(private readonly simUI: IndividualSimHost<Spec>) {}
@@ -73,10 +62,6 @@ export class PlayerGearSource implements GearSource {
 	}
 }
 
-/**
- * `getTalentTreePoints()` returns one entry per `-`-separated part of the talents
- * string; TBC specs have 3 trees, so another length is reported as malformed.
- */
 function talentPointsByTree(points: number[]): [number, number, number] {
 	if (points.length !== 3) {
 		throw new Error(`expected 3 talent trees, got ${points.length} from the page's talents string`);

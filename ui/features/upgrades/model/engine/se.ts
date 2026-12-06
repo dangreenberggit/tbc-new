@@ -1,23 +1,11 @@
-/**
- * Standard error by paired replication (`'paired-replicate'`): rerun a delta on distinct
- * seeds and report `sd(deltas) / sqrt(n)`. It orders the top of the list more finely; it
- * does not correct any number.
- */
-
-/** The most rows paired replication re-sims. */
 export const PAIRED_REPLICATE_TOP_N = 8;
 
-/** Seeds each replicated row is re-simmed on. */
 export const DEFAULT_SEED_COUNT = 5;
 
 export function isReplicable(row: { readonly belowCutoff: boolean; readonly simmed?: false }): boolean {
 	return !row.belowCutoff && row.simmed !== false;
 }
 
-/**
- * Seeds that cannot produce a spread. Its own class so `rank-setup.ts` maps it to `RankError`
- * kind `internal` (bad caller input) without matching strings.
- */
 export class DegenerateSeedsError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -25,15 +13,10 @@ export class DegenerateSeedsError extends Error {
 	}
 }
 
-/** More than one seed in `RankInput.seeds` turns replication on; no second flag. */
 export function usesPairedReplication(seeds: readonly number[]): boolean {
 	return seeds.length > 1;
 }
 
-/**
- * A repeated seed reruns bit-identical and drives the SE toward a false zero that reads as
- * precision, so it throws instead.
- */
 export function assertDistinctSeeds(seeds: readonly number[]): void {
 	if (!usesPairedReplication(seeds)) return;
 	const seen = new Set<number>();
@@ -52,11 +35,6 @@ export function assertDistinctSeeds(seeds: readonly number[]): void {
 	}
 }
 
-/**
- * Seeds must be distinct and at least `iterations` apart to be independent. `iterations`
- * is required so the spacing check cannot be skipped by leaving it out; a caller that
- * wants only distinct seeds calls `assertDistinctSeeds` by name.
- */
 export function assertUsableSeeds(seeds: readonly number[], iterations: number): void {
 	assertDistinctSeeds(seeds);
 	if (!usesPairedReplication(seeds)) return;
@@ -76,19 +54,10 @@ export function assertUsableSeeds(seeds: readonly number[], iterations: number):
 	}
 }
 
-/**
- * `count` seeds from `base`, spaced by `iterations` so no two runs share a per-iteration
- * RNG stream: iteration i reseeds to `RandomSeed + i` (`reseedRands`, sim/core/sim.go).
- * sim/core/sim_concurrent.go spaces its splits the same way.
- */
 export function replicateSeeds(base: number, count: number, iterations: number): number[] {
 	return Array.from({ length: count }, (_, k) => base + k * iterations);
 }
 
-/**
- * `SE = sd(deltas) / sqrt(n)`, with the sample (`n - 1`) sd: the seeds sample the seed
- * space, and the population form would understate the spread.
- */
 export function pairedReplicateSe(deltas: readonly number[]): number {
 	if (deltas.length < 2) {
 		throw new Error(`paired-replicate SE needs at least two deltas, got ${deltas.length}`);

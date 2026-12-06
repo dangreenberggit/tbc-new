@@ -164,7 +164,6 @@ describe('measuredOnOf', () => {
 
 describe('staleness of a result measured while the page changed', () => {
 	const SETTINGS = { iterations: 3000 };
-	// The page as a run reads it. Only the phase differs between calls, so "an input changed" here is the phase selector moving.
 	const signatureAtPhase = (phase: number) =>
 		inputsSignature({
 			liveKey: pageInputsSignature({
@@ -176,7 +175,6 @@ describe('staleness of a result measured while the page changed', () => {
 		});
 
 	it('does not carry a change during one run into the next run', () => {
-		// Run 1 starts at phase 3, the phase moves, and run 2 replaces run 1 at phase 4. Run 1's late result must not show as settled on run 2's inputs.
 		const store = createUpgradesStore(SETTINGS);
 		store.getState().startRun(1, 0, { inputsSignature: signatureAtPhase(3) });
 		store.getState().startRun(2, 0, { inputsSignature: signatureAtPhase(4) });

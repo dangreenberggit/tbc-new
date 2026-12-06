@@ -1,22 +1,9 @@
-/**
- * The results' JSON export for a loot-priority tool such as ThatsMyBis. The caller
- * passes the rows that meet the cutoff (`view.shortlist`) in the on-screen sort, so
- * the payload keeps the ranked order across slots. BiS-list rows below the cutoff
- * are not upgrades, so they stay out.
- */
-
 import type { RankedItem } from './engine/rank';
 
-/** `token`: the tier token that drops for a tier piece; `gear`: the gear item id for every row. */
 export type ExportFlavor = 'token' | 'gear';
 
 export type ExportPayload = { items: Array<{ id: number }> };
 
-/**
- * Reads every source, not only the primary: a tier row can carry a drop
- * source ahead of its token source. A Sunmote token has no single tradeable
- * id and falls through to the gear id.
- */
 export function exportIdForRow(row: Pick<RankedItem, 'itemId' | 'source' | 'sources'>, flavor: ExportFlavor): number {
 	if (flavor === 'gear') return row.itemId;
 	for (const source of row.sources ?? [row.source]) {
@@ -25,10 +12,6 @@ export function exportIdForRow(row: Pick<RankedItem, 'itemId' | 'source' | 'sour
 	return row.itemId;
 }
 
-/**
- * Worn rows are left out: the player has the item. Rows are deduplicated on
- * the id they emit, so two rows that resolve to one token are one line.
- */
 export function exportPayload(rows: readonly RankedItem[], flavor: ExportFlavor): ExportPayload {
 	const seen = new Set<number>();
 	const items: Array<{ id: number }> = [];

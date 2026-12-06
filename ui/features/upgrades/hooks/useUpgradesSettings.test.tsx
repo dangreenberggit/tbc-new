@@ -19,7 +19,6 @@ const entry = (itemId: number, zone: string, phase: number, bis = false): PoolEn
 	...(bis ? { bisTags: ['BiS'] } : {}),
 });
 
-/** A small pool per phase whose BiS tags speak for that phase, so each phase has one default preset. */
 const POOLS: Record<number, PoolEntry[]> = {
 	3: [entry(1, 'Black Temple', 3, true), entry(2, 'Hyjal Summit', 3), entry(3, 'Black Temple', 3)],
 	4: [entry(1, 'Black Temple', 3), entry(4, 'Zul’Aman', 4, true), entry(5, 'Zul’Aman', 4)],
@@ -30,7 +29,6 @@ vi.mock('../model/data/data', async importOriginal => ({
 	presetsWithPhase: (_host: unknown, presets: unknown) => presets,
 	bisTagPhaseFor: (_host: unknown, _presets: unknown, phase: number) => ({ tagsFromPhase: phase, requestedPhase: phase }),
 }));
-// The pool waits for the sim's item database; these pools stand in for it.
 vi.mock('@sim/hooks/useSimReady', () => ({ useSimReady: () => true }));
 
 const { useUpgradesSettings } = await import('./useUpgradesSettings');
@@ -43,7 +41,6 @@ const PRESETS = [
 	{ name: 'P4', phase: 4, gear: gear(4) },
 ];
 
-/** A fresh page per case, so each case gets its own tab store (the store is keyed by the page's `Sim`). */
 const mount = (spec = Spec.SpecRetributionPaladin, presets: readonly unknown[] = PRESETS) => {
 	const store = createSimStore();
 	patchSlice(store, 'sim', { phase: 3 });
@@ -59,7 +56,6 @@ const mount = (spec = Spec.SpecRetributionPaladin, presets: readonly unknown[] =
 		view: render(),
 		render,
 		tabStore: upgradesStoreFor(host),
-		/** A phase change the user makes once the page has started up, which is when the tab starts following the phase. */
 		setPhase: async (phase: number) => {
 			await flushPromises();
 			act(() => patchSlice(store, 'sim', { phase }));
@@ -99,7 +95,6 @@ describe('useUpgradesSettings', () => {
 		act(() => view.result.current.setIterations(2000));
 		expect(tabStore.getState().settings).toMatchObject({ iterations: 2000 });
 		expect(view.result.current.runSettings).toMatchObject({ iterations: 2000 });
-		// The iterations field reads `store`, so the number typed must be there.
 		expect(view.result.current.store.getState().settings).toMatchObject({ iterations: 2000 });
 	});
 
@@ -132,7 +127,6 @@ describe('useUpgradesSettings', () => {
 		expect(other.result.current.runSettings).toEqual(view.result.current.runSettings);
 	});
 
-	// Each phase change applies that phase's defaults, so the result must not depend on an unrelated edit in between.
 	it.each([
 		{ path: 'with no edit at phase 4', editAtPhase4: () => {} },
 		{ path: 'with an iterations edit at phase 4', editAtPhase4: (settings: UpgradesSettings) => settings.setIterations(2000) },
@@ -151,7 +145,6 @@ describe('useUpgradesSettings', () => {
 		await setPhase(4);
 		act(() => editAtPhase4(view.result.current));
 		expect(selectedKeys(view.result.current)).toEqual(['preset:4:P4']);
-		// Phase 4's pool offers Black Temple but not Hyjal Summit.
 		expect(view.result.current.excludedSources).toEqual(['Black Temple']);
 		expectAgreement();
 
@@ -161,8 +154,6 @@ describe('useUpgradesSettings', () => {
 		expectAgreement();
 	});
 
-	// A new selection array on every settings change re-rendered all 467 rows of ret-p3-p2: 300 ms per prune toggle in
-	// dev, 1.5 s with the below-cutoff group open.
 	it('keeps the selected sets’ identity while only other settings change, so the row badges do not render again', () => {
 		const { view } = mount();
 		const before = view.result.current.selectedGearSets;
@@ -183,7 +174,6 @@ describe('useUpgradesSettings', () => {
 		expect(selectedKeys(view.result.current)).toEqual([]);
 	});
 
-	// A row's BiS tag comes from the ranking on screen, and the page's phase can move on under it.
 	it('names the BiS headings of the phase the ranking on screen ran at, after the page’s phase changed', async () => {
 		const headed = [
 			{ name: 'BIS', phase: 3, group: 'Fury', gear: gear(1) },

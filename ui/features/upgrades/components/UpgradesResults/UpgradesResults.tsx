@@ -14,18 +14,10 @@ import { ViewToggles } from '../ViewToggles';
 
 export interface UpgradesResultsProps {
 	run: RunState;
-	/** The headings a row's "BiS" badge names when the row is in no selected set. */
 	bisHeadingsOf: (itemId: number) => readonly string[];
-	/** The spec the run ranked for; with the run's phase it tells a phase with no candidate list from a list with no upgrades. */
 	specId?: SpecId;
 }
 
-/**
- * The results area: the rows landed so far while a run is in flight, the view
- * toggles, sub-tabs and dropped candidates once it settles, or what to say in
- * their place. `memo`, because the tab body renders again on every settings edit
- * with the same props, and the panes and export would re-sort the results.
- */
 export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesResultsProps) => {
 	const { toggles, offered, setToggle, sourceOptions, hiddenSources, toggleHiddenSource, setHiddenSources, rowContext, view } = useResultsView(
 		run,
@@ -48,7 +40,6 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 				<EmptyState body={i18n.t('upgrades_tab.results.rows_pending', { ns: 'upgrades' })} />
 			);
 		case 'error':
-			// The status line's alert region says what failed.
 			return null;
 		case 'done':
 		case 'stopped': {
@@ -65,7 +56,6 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 					sources={{ options: sourceOptions, hidden: hiddenSources, onToggle: toggleHiddenSource, onSetHidden: setHiddenSources }}
 				/>
 			);
-			// Checked before any other empty state: with no candidate list at this phase, "No items to show" would not say why.
 			const poolMissing =
 				run.status === 'done' &&
 				!hasRows &&
@@ -83,10 +73,7 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 					</>
 				);
 			}
-			// A table "Filter by source" emptied keeps its panes, so every slot keeps its tab and each pane
-			// can say why it is empty (`paneRows`).
 			const filteredEmpty = !hasRows && view?.sourcesHidden === true;
-			// A stopped run with no finished row shows no empty state: the status line already says so.
 			const noUpgrades = !hasRows && !filteredEmpty && run.status === 'done';
 			return (
 				<>

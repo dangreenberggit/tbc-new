@@ -1,10 +1,3 @@
-/**
- * A candidate's sources from its db.json `sources`, named through `sim.db` and the
- * name tables, plus `isPVPItem` and `model/data/tier-exchange.json`, since db.json
- * states no token or Sunmote exchange. `ItemSource` builds its text inside JSX and
- * exports no helper, so the tab names the facts itself.
- */
-
 import { DungeonDifficulty, type UIItem } from '@generated/proto/ui';
 import { isPVPItem } from '@sim/proto/items';
 import { professionNames, REP_FACTION_NAMES, REP_LEVEL_NAMES } from '@sim/proto/names';
@@ -12,14 +5,12 @@ import { professionNames, REP_FACTION_NAMES, REP_LEVEL_NAMES } from '@sim/proto/
 import type { ItemSource } from '../model/engine/pool';
 import { nameBeforeOverrunKey } from './gear_selector_source';
 
-/** The parts of the page's database (`sim.db`) that `itemSourcesFromDb` reads. */
 export type SourceDb = {
 	getZone(zoneId: number): { name: string } | null;
 	getNpc(npcId: number): { name: string } | null;
 	getItemById(id: number): UIItem | undefined;
 };
 
-/** The exchange file's rows, as `model/data/tier-exchange.json` holds them. */
 export type TierExchange = {
 	tokens: readonly { pieceId: number; tokenId: number; tokenName: string; zone: string; boss: string }[];
 	sunmote: readonly { baseId: number; upgradeId: number }[];
@@ -35,14 +26,11 @@ export const indexExchange = (exchange: TierExchange): ExchangeIndex => ({
 	baseByUpgrade: new Map(exchange.sunmote.map(row => [row.upgradeId, row.baseId])),
 });
 
-/** Magisters' Terrace drops of either difficulty are grouped under the zone's own row, which is on by default, so its heroic epics stay in a default run. */
 export const MAGISTERS_TERRACE_ZONE_ID = 4131;
 
-/** A heroic five-man drop: heroic, and not Magisters' Terrace. The pool's heroic filter and the "Heroic dungeon" source group both use it. */
 export const isHeroicFiveManDrop = (drop: { zoneId: number; difficulty: DungeonDifficulty }): boolean =>
 	drop.difficulty === DungeonDifficulty.DifficultyHeroic && drop.zoneId !== MAGISTERS_TERRACE_ZONE_ID;
 
-/** A drop's boss: the npc's name, cut where the database generator overran its AtlasLoot key. */
 const bossOf = (db: SourceDb, npcId: number): string | undefined => {
 	const name = db.getNpc(npcId)?.name;
 	return name === undefined ? undefined : (nameBeforeOverrunKey(name) ?? name);
@@ -50,7 +38,6 @@ const bossOf = (db: SourceDb, npcId: number): string | undefined => {
 
 const withBoss = <S extends object>(source: S, boss: string | undefined): S & { boss?: string } => (boss === undefined ? source : { ...source, boss });
 
-/** One db.json source entry as the tab's source, or undefined when wowsims gives it no fact the tab names. */
 function sourceFromDbEntry(entry: UIItem['sources'][number], db: SourceDb): ItemSource | undefined {
 	const { source } = entry;
 	switch (source.oneofKind) {
@@ -59,7 +46,6 @@ function sourceFromDbEntry(entry: UIItem['sources'][number], db: SourceDb): Item
 			const zone = db.getZone(zoneId)?.name;
 			if (zone === undefined) return undefined;
 			if (isHeroicFiveManDrop(source.drop)) return { kind: 'heroic', dungeon: zone };
-			// Only a Magisters' Terrace drop is heroic here: it keeps its zone row and is marked heroic.
 			const heroic = difficulty === DungeonDifficulty.DifficultyHeroic;
 			return withBoss({ kind: 'raid' as const, zone, ...(heroic ? { heroic: true } : {}) }, bossOf(db, npcId));
 		}
@@ -74,7 +60,6 @@ function sourceFromDbEntry(entry: UIItem['sources'][number], db: SourceDb): Item
 	}
 }
 
-/** A Sunmote upgrade's source: the base item's first normal drop, with the base item as the token. */
 function sunmoteSource(baseId: number, db: SourceDb): ItemSource | undefined {
 	const base = db.getItemById(baseId);
 	if (!base) return undefined;
@@ -83,11 +68,6 @@ function sunmoteSource(baseId: number, db: SourceDb): ItemSource | undefined {
 	return withBoss({ kind: 'token' as const, zone: drop.zone, token: `Sunmote + ${base.name}` }, drop.boss);
 }
 
-/**
- * Every source of `item`: its db.json drops, crafts and reputation vendors in db.json's order, then its tier token or
- * Sunmote exchange, then PvP for an arena piece; `[{kind: 'unknown'}]` when wowsims states none. A heroic drop outside
- * Magisters' Terrace is a `heroic` source, grouped under "Heroic dungeon" with no zone named.
- */
 export function itemSourcesFromDb(item: UIItem, db: SourceDb, exchange: ExchangeIndex): ItemSource[] {
 	const found: ItemSource[] = [];
 	for (const entry of item.sources) {

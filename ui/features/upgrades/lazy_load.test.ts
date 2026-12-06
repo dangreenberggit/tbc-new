@@ -11,7 +11,6 @@ const ROOT = path.dirname(UI);
 const FEATURE = path.join(UI, 'features', 'upgrades');
 const TAB_BODY = path.join(UI, 'app', 'tabs', 'UpgradesTabBody.tsx');
 
-/** Every module specifier a file imports statically. `import type` is erased at build and `import()` is the lazy path. */
 const staticImports = (source: string): string[] => {
 	const specifiers: string[] = [];
 	const fromClause = /^\s*(?:import|export)\s+(?!type\s)[^;]*?\sfrom\s*['"]([^'"]+)['"]/gms;
@@ -23,17 +22,12 @@ const staticImports = (source: string): string[] => {
 
 const dynamicImports = (source: string): string[] => [...source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(match => match[1]);
 
-/**
- * The path aliases of the repo's `tsconfig.json`, as prefix and directory. Read from the file, so a new alias is
- * followed: a copied list would miss it, and the walk would stop at its imports without an error.
- */
 const TSCONFIG_PATHS: Record<string, string[]> = JSON.parse(readFileSync(path.join(ROOT, 'tsconfig.json'), 'utf8')).compilerOptions.paths;
 const ALIASES: Record<string, string> = Object.fromEntries(
 	Object.entries(TSCONFIG_PATHS).map(([alias, [target]]) => [alias.replace(/\*$/, ''), path.resolve(ROOT, target!.replace(/\*$/, ''))]),
 );
 const SOURCE_SUFFIXES = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
 
-/** The source file a specifier names, or undefined for a package, an asset or a JSON file. */
 const resolveSource = (file: string, specifier: string): string | undefined => {
 	const alias = Object.keys(ALIASES).find(prefix => specifier.startsWith(prefix));
 	let base: string | undefined;
@@ -44,7 +38,6 @@ const resolveSource = (file: string, specifier: string): string | undefined => {
 	return SOURCE_SUFFIXES.map(suffix => base + suffix).find(candidate => existsSync(candidate));
 };
 
-/** Every source file the bundler puts in the same download as `entry`: its static imports, followed to the end. */
 const staticallyReached = (entry: string): Set<string> => {
 	const reached = new Set<string>();
 	const pending = [entry];
@@ -68,9 +61,6 @@ const resolvesIntoFeature = (file: string, specifier: string): boolean => {
 	return target === FEATURE || target.startsWith(FEATURE + path.sep);
 };
 
-/**
- * The feature files the eager tab body may import statically, to save phase changes from page start. Each imports nothing from the feature but another of them, so they bring in neither the tab's code nor its data.
- */
 const EAGER_FILES = ['model/phase_changes.ts', 'model/saved_entry.ts', 'utils/is_record.ts'];
 const EAGER_SPECIFIERS = new Set(EAGER_FILES.map(file => `@features/upgrades/${file.replace(/\.ts$/, '')}`));
 
@@ -81,11 +71,6 @@ const sourceFiles = (dir: string): string[] =>
 		return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : [];
 	});
 
-/**
- * The tab's code and its bundled item data must stay out of every spec page's first download: the only way in from
- * outside the feature is the `import()` in `ui/app/tabs/UpgradesTabBody.tsx`. A static import anywhere else would pass
- * every render test and put the whole chunk back on each page.
- */
 describe('the Upgrades feature loads lazily', () => {
 	it('is imported statically by no production file outside its folder', () => {
 		const offenders = sourceFiles(UI).flatMap(file =>
@@ -102,7 +87,6 @@ describe('the Upgrades feature loads lazily', () => {
 		const eager = new Set(EAGER_FILES.map(name => path.join(FEATURE, name)));
 		const imported = staticImports(source).filter(specifier => resolvesIntoFeature(full, specifier));
 		expect(imported.filter(specifier => !eager.has(resolveSource(full, specifier) ?? specifier))).toEqual([]);
-		// An `import()` here would run on the page's start-up path, not only when the tab opens.
 		expect(dynamicImports(source)).toEqual([]);
 	});
 
@@ -112,7 +96,6 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(Object.values(ALIASES).filter(dir => !existsSync(dir))).toEqual([]);
 	});
 
-	// A phase change made while the tab is closed must not download the tab's data.
 	it('is downloaded by the tab body only when the tab opens', () => {
 		expect(dynamicImports(readFileSync(TAB_BODY, 'utf8'))).toEqual(['@features/upgrades/components/UpgradesTab']);
 	});
@@ -126,7 +109,6 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(reachedInFeature).not.toContain('model/data/data.ts');
 	});
 
-	// Without this the check above would pass for a walk that stops too early.
 	it('follows static imports far enough to find the data: the tab’s store reaches it', () => {
 		expect(staticallyReached(path.join(FEATURE, 'hooks', 'useUpgradesStore.ts'))).toContain(path.join(FEATURE, 'model', 'data', 'data.ts'));
 	});

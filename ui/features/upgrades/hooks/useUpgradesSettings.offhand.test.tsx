@@ -9,16 +9,17 @@ import type { PoolEntry } from '../model/engine/pool';
 import { testItem } from '../testing/db_pool';
 import { fakeTabHost } from '../testing/fake_tab_host';
 
-// The engine reads hand types through the page's database; the test database stands in for it.
 vi.mock('@sim/proto/database', () => ({ Database: { getSync: () => ({ getItemById: (id: number) => testItem(id) }) } }));
 
 const weapon = (itemId: number): PoolEntry => ({ itemId, name: `item ${itemId}`, slot: 'weapon', phase: 3, source: { kind: 'raid', zone: 'Black Temple' } });
 
-const OFF_HAND_ONLY = [32361, 28734, 30911]; // Blind-Seers Icon, Jewel of Infinite Possibilities, Scepter of Purification: off hand only
-const ONE_HANDER = 28524; // Emerald Ripper
-const TWO_HANDER = 29988; // The Nexus Key
-const POOL = [...OFF_HAND_ONLY, ONE_HANDER, TWO_HANDER].map(weapon);
-/** What a worn two-hander holds out: the off-hand-only items and the one-hander. */
+const BLIND_SEERS_ICON = 32361;
+const JEWEL_OF_INFINITE_POSSIBILITIES = 28734;
+const SCEPTER_OF_PURIFICATION = 30911;
+const OFF_HAND_ONLY = [BLIND_SEERS_ICON, JEWEL_OF_INFINITE_POSSIBILITIES, SCEPTER_OF_PURIFICATION];
+const EMERALD_RIPPER_ONE_HANDER = 28524;
+const NEXUS_KEY_TWO_HANDER = 29988;
+const POOL = [...OFF_HAND_ONLY, EMERALD_RIPPER_ONE_HANDER, NEXUS_KEY_TWO_HANDER].map(weapon);
 const LEFT_OUT_BY_TWO_HANDER = OFF_HAND_ONLY.length + 1;
 
 vi.mock('../model/data/data', async importOriginal => ({
@@ -27,13 +28,11 @@ vi.mock('../model/data/data', async importOriginal => ({
 	presetsWithPhase: (_host: unknown, presets: unknown) => presets,
 	bisTagPhaseFor: () => undefined,
 }));
-// The pool waits for the sim's item database; the pool above stands in for it.
 vi.mock('@sim/hooks/useSimReady', () => ({ useSimReady: () => true }));
 
 const { useUpgradesSettings } = await import('./useUpgradesSettings');
 
 const STORE_KEY = 1;
-/** The part of the player's `Gear` the settings read: the worn main hand. */
 const wearing = (mainHandId: number) => ({
 	getEquippedItem: (slot: ItemSlot) => (slot === ItemSlot.ItemSlotMainHand ? { id: mainHandId } : null),
 });
@@ -50,20 +49,19 @@ const mount = (mainHandId: number) => {
 	const wrapper = ({ children }: { children: ReactNode }) => <SimHostProvider host={host}>{children}</SimHostProvider>;
 	return {
 		view: renderHook(() => useUpgradesSettings(), { wrapper }),
-		/** A weapon swap on the gear tab, which writes the player's gear to the sim store. */
 		wear: (id: number) => act(() => patchKeyed(store, 'players', STORE_KEY, { gear: wearing(id) } as never, ['gear'])),
 	};
 };
 
 describe('useUpgradesSettings and the worn main hand', () => {
 	it('counts the off-hand-only items and one-handers again when a two-hander is swapped for a one-hander', () => {
-		const { view, wear } = mount(TWO_HANDER);
+		const { view, wear } = mount(NEXUS_KEY_TWO_HANDER);
 		expect(view.result.current.eligibleCount).toBe(POOL.length - LEFT_OUT_BY_TWO_HANDER);
 
-		wear(ONE_HANDER);
+		wear(EMERALD_RIPPER_ONE_HANDER);
 		expect(view.result.current.eligibleCount).toBe(POOL.length);
 
-		wear(TWO_HANDER);
+		wear(NEXUS_KEY_TWO_HANDER);
 		expect(view.result.current.eligibleCount).toBe(POOL.length - LEFT_OUT_BY_TWO_HANDER);
 	});
 });

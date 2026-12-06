@@ -1,9 +1,3 @@
-/**
- * Set-phase requests that cannot be built: each gives a ranking line that ends in the error
- * that was caught and does not say a sim failed, on the model sim of
- * `testing/set_bonus_scenario.ts`.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -24,7 +18,6 @@ import {
 	wornGear,
 } from '../testing/set_bonus_scenario';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const NO_ROW_ERROR = String.raw`the request database has no row for item \d+`;
@@ -77,9 +70,6 @@ describe('more set requests that cannot be built', () => {
 	const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
 
 	it('a package whose own request cannot be built names the error, not a failed sim', async () => {
-		// Without the broken-set flag the package's plain request is composed
-		// only inside the set phase's versions, so a compose of any gear with
-		// two or more Thunderheart pieces fails there.
 		const thIds: readonly number[] = Object.values(THUNDERHEART);
 		const warn = quiet();
 		try {
@@ -100,8 +90,6 @@ describe('more set requests that cannot be built', () => {
 	});
 
 	it('a bonus gear whose request cannot be built gives a line on some rows', async () => {
-		// Four Thunderheart pieces and nothing worn, with the compose of each
-		// Pauldrons 2pc bonus gear failing in place of its sim.
 		const thSlots = [SHOULDER_SLOT, CHEST_SLOT, HANDS_SLOT, LEGS_SLOT];
 		const warn = quiet();
 		try {
@@ -122,8 +110,6 @@ describe('more set requests that cannot be built', () => {
 	});
 
 	it('a bonus-off request that cannot be built gives the break-split line with the error', async () => {
-		// MALORNE_SHOULDER_CHEST_SCENARIO's bonus-off request, the Malorne shoulder's set-less copy with
-		// the Gauntlets and the Leggings, with no row to copy the shoulder from.
 		const warn = quiet();
 		try {
 			const { ranking } = await runScenario({
@@ -142,8 +128,6 @@ describe('more set requests that cannot be built', () => {
 	});
 
 	it('a worn-1 pair whose request cannot be built names the error, not a failed sim', async () => {
-		// Worn Thunderheart hands: the pair is the one gear with exactly three real
-		// Thunderheart pieces.
 		const thIds: readonly number[] = Object.values(THUNDERHEART);
 		const warn = quiet();
 		try {

@@ -20,19 +20,12 @@ const { useRunStale } = await import('./useRunStale');
 const { useUpgradesRun } = await import('./useUpgradesRun');
 const { selectRunStatus, useUpgradesStore } = await import('./useUpgradesStore');
 
-/** The page the key reads: one player's raid proto, which a test edits. */
 let raidName = 'worn gear A';
 const SETTINGS: RunSettings = { iterations: 500, excludedSources: [], selectedGearSetKeys: [], selectedGearSetItemIds: [], prune: false };
 const PLAYER_KEY = 1;
 
-/**
- * A fresh page per case, so each case gets its own tab store (the store is keyed by the page's `Sim`).
- * The page's sim store and its subscriptions are real, so an edit notifies the hook only if the
- * `subscribeSimChange` selector sees it; the protos the key reads are stand-ins.
- */
 const makePage = () => {
 	const store = createSimStore();
-	// The selector watches a raid member's version counters, not the slice's values.
 	seedKeyed(store, 'players', PLAYER_KEY, { v: zeroVersions(PLAYER_FIELDS) } as PlayerSlice);
 	patchSlice(store, 'raid', { composition: [[PLAYER_KEY]] });
 	const sim = {
@@ -47,17 +40,14 @@ const makePage = () => {
 	});
 	const wrapper = ({ children }: { children: ReactNode }) => <SimHostProvider host={host}>{children}</SimHostProvider>;
 	const signatureNow = (settings: RunSettings) => inputsSignature({ liveKey: pageInputsSignature(sim), settings });
-	/** A gear edit, written to the store the way a gear setter writes it. */
 	const changeGear = () => {
 		raidName = 'worn gear B';
 		patchKeyed(store, 'players', PLAYER_KEY, {}, ['gear']);
 	};
-	/** A page edit the run does not read. */
 	const changeSeed = () => patchSlice(store, 'sim', { fixedRngSeed: 7 });
 	return { wrapper, signatureNow, changeGear, changeSeed };
 };
 
-/** The tab's run and its staleness, with a run the test settles by hand. */
 const mountRun = () => {
 	const { wrapper, ...page } = makePage();
 	let settle: (outcome: RunOutcome) => void = () => {};
@@ -66,7 +56,6 @@ const mountRun = () => {
 		wrapper,
 		initialProps: { settings: SETTINGS },
 	});
-	/** A run started on the page as it is now, and finished. */
 	const finishRun = async () => {
 		act(() => view.result.current.start(SETTINGS, page.signatureNow(SETTINGS), []));
 		await act(async () => settle({ ...RANKING_FIXTURE, durationMs: 10 }));
@@ -108,13 +97,11 @@ describe('useRunStale', () => {
 		const { view, changeSeed, finishRun } = mountRun();
 		await finishRun();
 
-		// A fixed seed notifies, but leaves raid, encounter and phase alone.
 		act(changeSeed);
 		view.rerender({ settings: { ...SETTINGS } });
 		expect(view.result.current.stale).toBe(false);
 	});
 
-	// Every render counts: a page key cached from before the result would show the warning for one paint.
 	it('never renders a fresh result as stale, though the gear changed after the tab mounted', async () => {
 		const { wrapper, signatureNow, changeGear } = makePage();
 		const seen: boolean[] = [];

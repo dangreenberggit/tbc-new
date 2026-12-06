@@ -7,7 +7,6 @@ export interface StatusLineProps {
 	run: RunState;
 }
 
-/** Where the run is: what the tab does before a run, the rows landed so far, or the baseline it measured. */
 const RunStatusText = ({ run }: StatusLineProps) => {
 	switch (run.status) {
 		case 'idle':
@@ -33,7 +32,6 @@ const RunStatusText = ({ run }: StatusLineProps) => {
 				</span>
 			);
 		case 'stopped': {
-			// No time on a stopped run: it would read as the cost of a full ranking.
 			const dps = formatDps(run.result.baseline.dps);
 			return (
 				<span className="text-warning" data-testid="upgrades-baseline-summary">
@@ -48,11 +46,6 @@ const RunStatusText = ({ run }: StatusLineProps) => {
 	}
 };
 
-/**
- * The run's status in two live regions, both always in the page so a screen reader
- * hears each change: the polite one carries every state but a failure, the alert
- * region only the failure.
- */
 export const StatusLine = ({ run }: StatusLineProps) => (
 	<div data-testid="upgrades-status">
 		<p className="mb-0" role="status" aria-live="polite" aria-atomic="true" data-testid="upgrades-status-polite">
@@ -64,7 +57,6 @@ export const StatusLine = ({ run }: StatusLineProps) => (
 	</div>
 );
 
-/** Says that the result on screen was measured on other inputs than the page and the settings hold now. */
 export const StaleNotice = () => (
 	<p className="mb-0 text-warning" data-testid="upgrades-stale">
 		<strong>{i18n.t('upgrades_tab.status.stale', { ns: 'upgrades' })}</strong> {i18n.t('upgrades_tab.status.stale_hint', { ns: 'upgrades' })}

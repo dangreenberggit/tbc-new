@@ -1,3 +1,4 @@
+import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -5,7 +6,8 @@ import { createUpgradesStore } from '../../model/upgrades_store';
 import { fixtureRow } from '../../testing/ranking_fixture';
 import { RunControls } from './RunControls';
 
-/** The settings hook's contract in small: the change writes the tab store, which the picker reads back. */
+loadEnglishBundles();
+
 const mount = ({ ready = true, running = false }: { ready?: boolean; running?: boolean } = {}) => {
 	const store = createUpgradesStore({ iterations: 500 });
 	const onStart = vi.fn();
@@ -20,8 +22,8 @@ const mount = ({ ready = true, running = false }: { ready?: boolean; running?: b
 			/>,
 		).container,
 	);
-	const runButton = view.getByTestId('upgrades-run-button') as HTMLButtonElement;
-	const field = within(view.getByTestId('upgrades-iterations-picker')).getByRole('textbox') as HTMLInputElement;
+	const runButton = view.getByRole('button', { name: 'Simulate' }) as HTMLButtonElement;
+	const field = view.getByRole('textbox', { name: 'Iterations' }) as HTMLInputElement;
 	return { store, onStart, runButton, field };
 };
 
@@ -49,7 +51,6 @@ describe('RunControls', () => {
 		expect(field.value).toBe('900');
 	});
 
-	// A notification rewrites the field from the store, which would wipe text the user has typed but not committed.
 	it('is not notified by a run writing the store', () => {
 		const { store, field } = mount();
 		field.value = '12';

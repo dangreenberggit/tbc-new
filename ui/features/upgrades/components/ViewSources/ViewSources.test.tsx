@@ -19,7 +19,6 @@ const OPTIONS: ViewSourceOptions = {
 	],
 };
 
-/** A stand-in for the tab store: it keeps the hidden sources, so the dialog shows what a click changed. */
 const Harness = ({ initial = [] }: { initial?: readonly string[] }) => {
 	const [hidden, setHidden] = useState<readonly string[]>(initial);
 	const onToggle = (key: string) => setHidden(keys => (keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key]));
@@ -27,26 +26,26 @@ const Harness = ({ initial = [] }: { initial?: readonly string[] }) => {
 };
 
 const summary = () => screen.getByTestId('upgrades-view-sources-summary').textContent;
-const open = () => fireEvent.click(screen.getByTestId('upgrades-view-sources-button'));
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Filter by source' }));
 const box = (key: string) => {
 	const found = screen.getAllByTestId('upgrades-view-source-row').find(element => element.dataset.source === key);
 	if (!found) throw new Error(`no source row ${key}`);
 	return within(found).getByRole('checkbox');
 };
 const ticked = () =>
-	within(screen.getByTestId('upgrades-view-sources-dialog'))
+	within(screen.getByRole('dialog', { name: 'Filter by source' }))
 		.getAllByRole('checkbox')
 		.map(checkbox => checkbox.getAttribute('aria-checked'));
 
 describe('ViewSourcesButton', () => {
 	it('opens a dialog titled for what it does, with raids and other sources in two groups, every source ticked', () => {
 		render(<Harness />);
-		expect(screen.getByTestId('upgrades-view-sources-button').textContent).toBe('Filter by source');
+		expect(screen.getByRole('button', { name: 'Filter by source' })).toBeTruthy();
 		expect(summary()).toBe('Showing all sources');
 		open();
 
-		const dialog = screen.getByTestId('upgrades-view-sources-dialog');
-		expect(within(dialog).getByTestId('sim-dialog-title').textContent).toBe('Filter by source');
+		const dialog = screen.getByRole('dialog', { name: 'Filter by source' });
+		expect(within(dialog).getByRole('heading', { name: 'Filter by source' })).toBeTruthy();
 		expect([...dialog.querySelectorAll('legend')].map(legend => legend.textContent)).toEqual(['Raids and dungeons', 'Other sources']);
 		expect(screen.getAllByTestId('upgrades-view-source-row').map(element => element.dataset.source)).toEqual([
 			'Black Temple',
@@ -71,9 +70,9 @@ describe('ViewSourcesButton', () => {
 		const onSetHidden = vi.fn();
 		render(<ViewSourcesButton options={OPTIONS} hidden={['Karazhan']} onToggle={vi.fn()} onSetHidden={onSetHidden} />);
 		open();
-		fireEvent.click(screen.getByTestId('upgrades-view-sources-hide-all'));
+		fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
 		expect(onSetHidden).toHaveBeenLastCalledWith(['Karazhan', 'Black Temple', 'Hyjal Summit', 'Badge vendor', 'Crafted']);
-		fireEvent.click(screen.getByTestId('upgrades-view-sources-show-all'));
+		fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
 		expect(onSetHidden).toHaveBeenLastCalledWith([]);
 	});
 

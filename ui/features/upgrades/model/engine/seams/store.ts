@@ -1,8 +1,3 @@
-/**
- * Store: values keyed by the inputs that made them (a ranking, a sim result, a gear read).
- * `MemoryStore` keeps them for the page session only.
- */
-
 export interface Store {
 	get<T>(key: string): Promise<T | undefined>;
 	put<T>(key: string, value: T): Promise<void>;

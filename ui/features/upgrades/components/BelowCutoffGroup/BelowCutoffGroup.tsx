@@ -6,27 +6,18 @@ import type { ResultsTableModel } from '../../hooks/useResultsTable';
 import { ResultRows, ResultsTable, type RowContext } from '../ResultsTable';
 
 export interface BelowCutoffGroupProps {
-	/** The table's head: the caller knows whether another head above already names the columns on screen. */
 	head: ReactNode;
-	/** The group's table (`useResultsTable` over the rows below the cutoff); the caller builds it, because the head reads it too. */
 	table: ResultsTableModel;
 	rowContext: RowContext;
-	/** Whether the group is open. The caller keeps it, because its pane is unmounted while another pane is shown. */
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
 const GROUP = 'below-cutoff';
 
-/**
- * The rows the cutoff left out, behind one button that expands them; the table is not mounted until
- * opened. The shared sort orders it too, so the order carries on past the fold. Its title reads the
- * cutoff from the rows' own ranking, so it names the cutoff its rows were judged by.
- */
 export const BelowCutoffGroup = ({ head, table, rowContext, open, onOpenChange }: BelowCutoffGroupProps) => {
 	const count = table.options.data.length;
 	const cutoff = rowContext.rankingContext.ranking?.cutoff;
-	// A key per count picked here, not i18next plurals, as the Bulk tab does (CombinationsCount.tsx).
 	const title =
 		cutoff === undefined
 			? count === 1

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { UpgradesSettings } from '../../hooks/useUpgradesSettings';
 import { createUpgradesStore } from '../../model/upgrades_store';
 
-// The phase picker reads the page's sim; `PhaseSelector.test.tsx` covers it.
 vi.mock('../PhaseSelector', () => ({ PhaseSelector: () => null }));
 
 const { RunSettingsPanel } = await import('./RunSettingsPanel');
@@ -41,18 +40,18 @@ const classes = (element: HTMLElement) => element.className.split(' ');
 describe('RunSettingsPanel', () => {
 	it('keeps the settings behind a summary button below xl, with the count and Run outside it', () => {
 		mount();
-		const summary = screen.getByTestId('upgrades-run-settings-summary');
+		const summary = screen.getByRole('button', { name: 'Run settings' });
 		const body = screen.getByTestId('upgrades-run-settings-body');
 		expect(summary.getAttribute('aria-expanded')).toBe('false');
 		expect(summary.getAttribute('aria-controls')).toBe(body.id);
+		expect(body.dataset.open).toBeUndefined();
 		expect(classes(summary)).toContain('xl:hidden');
-		expect(classes(body)).toEqual(expect.arrayContaining(['hidden', 'xl:grid']));
+		expect(classes(body)).toEqual(expect.arrayContaining(['hidden', 'data-open:grid', 'xl:grid']));
 		expect(body.contains(screen.getByTestId('upgrades-eligible-count'))).toBe(false);
-		expect(body.contains(screen.getByTestId('upgrades-run-button'))).toBe(false);
+		expect(body.contains(screen.getByRole('button', { name: 'Simulate' }))).toBe(false);
 
 		fireEvent.click(summary);
 		expect(summary.getAttribute('aria-expanded')).toBe('true');
-		expect(classes(body)).toContain('grid');
-		expect(classes(body)).not.toContain('hidden');
+		expect(body.dataset.open).toBe('');
 	});
 });

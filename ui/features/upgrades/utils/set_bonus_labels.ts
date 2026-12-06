@@ -2,19 +2,15 @@ import i18n from '@i18n/config';
 
 import type { BonusRef, PopoverEntry, PopoverLabel, ScreenedReason, SetBonusPopoverContent } from '../model/set_bonus_popover';
 
-/**
- * One printed popover row. `id` names what the row is about, for a list key; `total`
- * marks the last line of a `receipt` popover; `muted` marks a line the figure does not count.
- */
 export type PopoverTextRow =
 	| { type: 'heading'; id: string; text: string }
 	| { type: 'line'; id: string; label: string; value: string; marker?: string; total: boolean; muted?: boolean };
 
-/** Joins names as "A", "A and B", or "A, B and C", in literal English: the `set_bonus` keys carry no list pattern. */
 const joinNames = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-/** "{set} {count}pc", with the no-break space the `popover_*` keys use, so a count never wraps away from its set. */
-const brokenNames = (broken: readonly BonusRef[]): string => joinNames(broken.map(b => `${b.setName} ${b.threshold}pc`));
+const NO_BREAK_SPACE = '\u00a0';
+
+const brokenNames = (broken: readonly BonusRef[]): string => joinNames(broken.map(b => `${b.setName}${NO_BREAK_SPACE}${b.threshold}pc`));
 
 export const setBonusSubLineText = (subLine: SetBonusPopoverContent['subLine']): string =>
 	subLine === 'not_counted'
@@ -69,7 +65,6 @@ export function popoverLabelText(label: PopoverLabel): string {
 				? i18n.t('upgrades_tab.set_bonus.popover_item_alone', { ns: 'upgrades', name: label.name })
 				: i18n.t('upgrades_tab.set_bonus.popover_item_alone_breaks', { ns: 'upgrades', name: label.name, broken: brokenNames(label.broken) });
 		case 'reachable': {
-			// A `usesBonusGear` run leaves `pieces` empty when it measured no choice of the set's other pieces.
 			if (label.pieces.length === 0)
 				return i18n.t('upgrades_tab.set_bonus.popover_reachable_bonus', { ns: 'upgrades', set: label.set, threshold: label.threshold });
 			const args = { set: label.set, threshold: label.threshold, pieces: joinNames(label.pieces) };
@@ -86,7 +81,6 @@ export function popoverLabelText(label: PopoverLabel): string {
 	}
 }
 
-/** What `setScreen` found for the set, shown in place of a figure. */
 const screenedValueText = (reason: ScreenedReason): string => {
 	switch (reason) {
 		case 'outside-band':
@@ -98,12 +92,6 @@ const screenedValueText = (reason: ScreenedReason): string => {
 	}
 };
 
-/**
- * A `receipt` line that is not an outcome is signed, with no unit (the column says DPS),
- * as is an `againstCreditedGear` line, which shows the piece's own amount even when negative.
- * Any other outcome is "N DPS more" or "N DPS less" with no sign, since outcomes are
- * not added up.
- */
 const valueText = (kind: SetBonusPopoverContent['kind'], entry: Extract<PopoverEntry, { type: 'line' }>): string => {
 	const { dps } = entry;
 	if (entry.label.kind === 'screened') return screenedValueText(entry.label.reason);
@@ -119,7 +107,6 @@ const valueText = (kind: SetBonusPopoverContent['kind'], entry: Extract<PopoverE
 
 const bonusesKey = (bonuses: readonly BonusRef[]): string => bonuses.map(b => `${b.setName}:${b.threshold}`).join('+');
 
-/** What a popover line is about, from its data rather than its printed text. */
 export function popoverLabelId(label: PopoverLabel): string {
 	switch (label.kind) {
 		case 'item_stats':
@@ -152,7 +139,6 @@ const HEADING_KEYS = {
 } as const satisfies Record<Extract<PopoverEntry, { type: 'heading' }>['heading'], string>;
 
 export const setBonusPopoverText = (popover: SetBonusPopoverContent): PopoverTextRow[] => {
-	// Nothing in the model forbids two lines about the same thing, so a repeat gets its occurrence number.
 	const seen = new Map<string, number>();
 	const unique = (id: string) => {
 		const count = (seen.get(id) ?? 0) + 1;
@@ -181,7 +167,6 @@ export const setBonusPopoverText = (popover: SetBonusPopoverContent): PopoverTex
 
 export type PopoverLineRow = Extract<PopoverTextRow, { type: 'line' }>;
 
-/** The popover's lines grouped under their headings; lines before the first heading form an untitled section, id `lines`. */
 export type PopoverSection = { id: string; heading?: string; lines: PopoverLineRow[] };
 
 export function popoverSections(rows: readonly PopoverTextRow[]): PopoverSection[] {

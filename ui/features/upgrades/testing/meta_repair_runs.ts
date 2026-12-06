@@ -1,9 +1,3 @@
-/**
- * `rankUpgrades` runs for the meta repair tests: ret's worn P3 gear on a fake sim
- * whose DPS and stats reads the test scripts. Each test module that imports this
- * also mocks `@sim/proto/database` with `database_mock.ts`.
- */
-
 import { expect } from 'vitest';
 
 import { epWeightsFor } from '../model/data/data';
@@ -30,8 +24,9 @@ import {
 	CHEST,
 	HANDS,
 	HEAD,
+	HEARTSHATTER_BREASTPLATE,
+	MAIL_OF_FEVERED_PURSUIT,
 	metaOf,
-	NIGHTSEYE,
 	pairsOf,
 	pseudoStatsWithHit,
 	RAGESTEEL_BREASTPLATE,
@@ -41,20 +36,18 @@ import {
 	SCHOOL,
 	SHOULDER,
 	socketedOf,
+	SOVEREIGN_NIGHTSEYE,
 } from './meta_repair_inputs';
 import { characterFightKey, fightGearKey, RecordedGearSource } from './recorded_gear_source';
 import retP2Skeleton from './ret_p2.skeleton.json';
 
-/** A fresh copy of the ret P2 raid sim skeleton. */
 export const retSkeleton = (): RaidSimRequest => structuredClone(retP2Skeleton) as RaidSimRequest;
 
-/** The ret P2 skeleton with every target's level set to `level`. */
 export function skeletonAtLevel(level: number, skeleton: RaidSimRequest = retSkeleton()): RaidSimRequest {
 	for (const t of (skeleton as { encounter: { targets: Array<{ level: number }> } }).encounter.targets) t.level = level;
 	return skeleton;
 }
 
-/** The ret P2 skeleton with the player's talents replaced. */
 export function skeletonWithTalents(talentsString: string): RaidSimRequest {
 	const skeleton = retSkeleton() as { raid: { parties: Array<{ players: Array<{ talentsString: string }> }> } };
 	skeleton.raid.parties[0]!.players[0]!.talentsString = talentsString;
@@ -72,7 +65,6 @@ const RET_FIGHT = {
 };
 const SIM_VERSION = 'v0.0.535';
 
-/** The first player's equipment items of a composed request. */
 export function requestItems(req: RaidSimRequest): SimItemSpec[] {
 	const raid = req.raid as {
 		parties?: Array<{ players?: Array<{ equipment?: { items?: unknown[] } }> }>;
@@ -87,32 +79,22 @@ export function requestItems(req: RaidSimRequest): SimItemSpec[] {
 	});
 }
 
-/** A stats request's item ids, enchants and gems in every slot. */
 export const gearKey = (req: RaidSimRequest) => JSON.stringify(requestItems(req).map(s => [s.id ?? 0, s.enchant ?? 0, s.gems]));
 
 export type SpecRun = {
-	/** The worn gear; defaults to ret's worn P3 gear. */
 	worn?: SimItemSpec[];
 	pool: ReadonlyArray<{ itemId: number; slot: ItemSlot }>;
-	/** Left out, the runner has no `computeStats`, which breaks `SimRunner`. */
 	computeStats?: (req: RaidSimRequest) => Promise<PlayerStatsObservation>;
-	/** The DPS of a request; defaults to a flat 2000. */
 	dps?: (req: RaidSimRequest) => number;
 	store?: MemoryStore;
 	measureSetBonuses?: boolean;
 	setScreenMode?: SetScreenMode;
 	controller?: AbortController;
-	/** The raid sim skeleton; defaults to ret P2's. */
 	skeleton?: RaidSimRequest;
-	/** Called with each request `run` receives, before it answers. */
 	onRun?: (req: RaidSimRequest) => void;
-	/** The spec the run ranks for; defaults to ret. */
 	spec?: SpecId;
-	/** Every sim's `spellDamageBySchool`; defaults to all damage in Shadow. `null` leaves the field out. */
 	castDamage?: SpellDamageBySchool | null;
-	/** The EP weights; defaults to ret's. */
 	epWeights?: Readonly<Record<string, number>>;
-	/** The run's `simDatabaseFor`, which `composeFor` calls for every request. */
 	simDatabaseFor?: (equipment: readonly SimItemSpec[]) => Readonly<Record<string, unknown>> | undefined;
 };
 
@@ -122,7 +104,6 @@ export async function runSpec(o: SpecRun) {
 	const fightRef = { reportCode: RET_FIGHT.reportCode, fightId: RET_FIGHT.fightId };
 	const loggedGear = {
 		items: worn.map((item, i) => ({
-			// An empty slot logs id 0, which `equipmentFromLoggedGear` reads as bare.
 			id: item.id ?? 0,
 			slot: SIM_ORDER[i]!,
 			...(item.enchant ? { enchant: item.enchant } : {}),
@@ -206,27 +187,13 @@ export const SET_KEPT_OFFSET = 2_000_000;
 const RATING_PER_HIT_PERCENT = 15.769233;
 export const SPELL_HIT_RATING_PER_PERCENT = 12.615385;
 
-/** The real item id behind a set-less or set-kept copy id. */
 export const realId = (id: number) => id % SET_LESS_OFFSET;
 
-/**
- * A scripted `computeStats`: the request's gear hit by `gearHitRating`, with
- * copies mapped back to their items, plus `bonusHit[setId]` for each set
- * that counts at least two pieces (a real piece or a set-kept copy; a
- * set-less copy counts toward no set). The baseline reads
- * `baselineHitPercent`, so the hit percent moves with the gear from there.
- * `hit` names the rating, the pseudo-stat slot and the rating per percent;
- * the default is melee hit in slot 12.
- */
 export function scriptedStats(o: {
 	baselineGearHit: number;
 	baselineHitPercent: number;
 	bonusHit: Readonly<Record<number, number>>;
 	hit?: { stat: Stat; slot: number; ratingPerPercent: number };
-	/**
-	 * For a slot-13 read, each school slot's extra hit over slot 13; the
-	 * school slots 6-11 read slot 13 plus it, as `FillPlayerStats` writes them.
-	 */
 	schoolBonus?: Readonly<Record<number, number>>;
 }) {
 	const hit = o.hit ?? { stat: Stat.StatMeleeHitRating, slot: 12, ratingPerPercent: RATING_PER_HIT_PERCENT };
@@ -256,7 +223,6 @@ export function scriptedStats(o: {
 	};
 }
 
-/** A `computeStats` that reads the baseline's hit once and fails a second call. */
 export function baselineReadOnce(): (req: RaidSimRequest) => Promise<PlayerStatsObservation> {
 	let calls = 0;
 	return () => {
@@ -268,21 +234,11 @@ export function baselineReadOnce(): (req: RaidSimRequest) => Promise<PlayerStats
 	};
 }
 
-/**
- * A `computeStats` that reads hit from the request's gear, with no set
- * bonus: the baseline reads `BASELINE_HIT_PERCENT`, and each candidate's own
- * read moves from there with its gear hit.
- */
 export function gearHitReads(): (req: RaidSimRequest) => Promise<PlayerStatsObservation> {
 	const stats = scriptedStats({ baselineGearHit: 52, baselineHitPercent: BASELINE_HIT_PERCENT, bonusHit: {} });
 	return req => Promise.resolve(stats(req));
 }
 
-/**
- * A caster's stats read: `shared` spell hit in slot 13 and in each school
- * slot 6-11, plus each school's talent bonus, as `FillPlayerStats` writes
- * them (`sim/core/character_sheet.go:110-116`).
- */
 export function casterRead(shared: number, schoolBonus: Readonly<Record<number, number>> = {}): () => Promise<PlayerStatsObservation> {
 	const pseudoStats = pseudoStatsWithHit(shared, 13);
 	for (let slot = 6; slot <= 11; slot++) {
@@ -291,7 +247,6 @@ export function casterRead(shared: number, schoolBonus: Readonly<Record<number, 
 	return () => Promise.resolve({ stats: [], pseudoStats: [...pseudoStats] });
 }
 
-/** The (from, to) pairs of every request whose chest is `chestId`. */
 export function chestRequestChanges(requests: readonly RaidSimRequest[], baseline: readonly SimItemSpec[], chestId: number): string[][] {
 	return requests
 		.map(requestItems)
@@ -300,25 +255,18 @@ export function chestRequestChanges(requests: readonly RaidSimRequest[], baselin
 }
 
 export const S_POOL = [
-	{ itemId: 32365, slot: 'chest' }, // Heartshatter Breastplate, over the cap
-	{ itemId: 30907, slot: 'chest' }, // Mail of Fevered Pursuit, under it
+	{ itemId: HEARTSHATTER_BREASTPLATE, slot: 'chest' },
+	{ itemId: MAIL_OF_FEVERED_PURSUIT, slot: 'chest' },
 ] as const;
 
-/** The notes that say repair could not use the hit cap. */
 export const isHitCapNote = (s: { field: string }) => s.field === 'Meta gem swaps and the hit cap';
 
-/** How a run fails when a stats read fails: as a failed sim, with the sim's own message. */
 export const SIM_FAILED_WORKER_DIED = {
 	name: 'RankError',
 	kind: 'sim-failed',
 	message: 'worker died',
 };
 
-/**
- * ret's worn P3 gear with the chest's Enscribed Fire Opal (30584) swapped for
- * Bold, so the meta is off by one yellow and the worn-gear repair runs. With
- * no hit cap it puts Rigid in; with the baseline's budget, Inscribed.
- */
 export function wornWithMetaOff(): SimItemSpec[] {
 	const worn = retP3Worn();
 	const chest = worn[CHEST]!;
@@ -330,8 +278,6 @@ export function wornWithMetaOff(): SimItemSpec[] {
 
 export const BURNING_RAGE = 566;
 
-// Justicar Battlegear 626 (ret plate), Burning Rage 566's worn pieces, and
-// Crystalforge Greaves (629) holding a yellow the meta needs.
 export const JUSTICAR = {
 	shoulder: 29075,
 	chest: 29071,
@@ -339,19 +285,12 @@ export const JUSTICAR = {
 	legs: 29074,
 } as const;
 const CRYSTALFORGE_GREAVES = 30132;
-const ENSCRIBED_FIRE_OPAL = 30584; // orange, counts yellow
-const INSCRIBED_ORNATE_TOPAZ = 28363; // orange, counts yellow
+const ENSCRIBED_FIRE_OPAL = 30584;
+const INSCRIBED_ORNATE_TOPAZ = 28363;
 const JUSTICAR_SET = 626;
 
-/** Justicar 2pc's scripted hit, large enough that a rebuild changes a gem. */
 export const V_BONUS_HIT = 40;
 
-/**
- * The set phase's DPS: 2000, each piece's own value (a copy counts as its
- * item), and each set's bonus by counted pieces (a real piece or a set-kept
- * copy): Justicar 2pc 50 and 4pc 80, Burning Rage 2pc 90. The pieces' own
- * values: Pauldrons 8, Chestguard 12, Gauntlets 6, Leggings −12.
- */
 function incrementScenarioDps() {
 	const value = new Map<number, number>([
 		[JUSTICAR.shoulder, 8],
@@ -382,14 +321,6 @@ function incrementScenarioDps() {
 	};
 }
 
-/**
- * ret's worn P3 gear with Burning Rage 2pc worn (Ragesteel Shoulders holding
- * the Fire Opal, the Breastplate) and Crystalforge Greaves holding the Ornate
- * Topaz, so the meta's two yellows sit in the shoulder and legs. 'gauntlets-in-pool'
- * ranks all four Justicar pieces; 'gauntlets-worn' wears the Justicar Gauntlets, so the Greaves
- * row completes Justicar 2pc. The baseline reads 31.5 rating under the cap,
- * so a default repair places Rigid where the Justicar 2pc rebuild does not.
- */
 export async function incrementScenario(kind: 'gauntlets-in-pool' | 'gauntlets-worn') {
 	const worn = retP3Worn();
 	worn[SHOULDER] = { id: RAGESTEEL_SHOULDERS, gems: [ENSCRIBED_FIRE_OPAL, BOLD] };
@@ -432,37 +363,23 @@ export async function incrementScenario(kind: 'gauntlets-in-pool' | 'gauntlets-w
 }
 
 export const MANA_ETCHED = { set: 658, crown: 28193, gloves: 27465 } as const;
-/** Mana-Etched Regalia 2pc: +35 spell hit rating (`sim/common/tbc/items_sets.go:83-88`). */
 export const MANA_ETCHED_HIT = 35;
-/** ret's worn hands, 29947: no sockets, no set. */
 const RET_HANDS = 29947;
-export const GREAT_DAWNSTONE = 31861; // 8 spell hit, yellow
-const RUNED = 24030; // Runed Living Ruby, spell damage, red
+export const GREAT_DAWNSTONE = 31861;
+const RUNED = 24030;
 
-/**
- * ret's worn P3 gear with Mana-Etched Crown (holding the ret meta) and the
- * Gloves, whose Nightseye is the meta's second blue: a warlock wearing the
- * 2pc. The ret hands as a candidate break the set and turn the meta off, and
- * with warlock weights the repair puts Great Dawnstone in the boots when 8
- * spell hit rating fits the budget and a no-hit yellow when it does not.
- */
 export async function warlockRun(o: {
 	bonusHit: number;
-	/** The candidate's budget on the run's baseline budget moved by gear hit. */
 	localBudget: number;
-	/** The caster ranked; defaults to warlock. */
 	spec?: SpecId;
-	/** See `scriptedStats`. */
 	schoolBonus?: Readonly<Record<number, number>>;
-	/** See `SpecRun.castDamage`. */
 	castDamage?: SpellDamageBySchool;
-	/** Whose EP weights repair uses; defaults to the spec's. */
 	weightsOf?: SpecId;
 }) {
 	const spec = o.spec ?? 'warlock';
 	const worn = retP3Worn();
 	worn[HEAD] = { id: MANA_ETCHED.crown, gems: [RUNED, 32409] };
-	worn[HANDS] = { id: MANA_ETCHED.gloves, gems: [RUNED, NIGHTSEYE] };
+	worn[HANDS] = { id: MANA_ETCHED.gloves, gems: [RUNED, SOVEREIGN_NIGHTSEYE] };
 	expect(metaOf(socketedOf(worn)).status.kind).toBe('active');
 	const weights = epWeightsFor(o.weightsOf ?? spec);
 	const gems = gemContext(gemsForPhase(3), weights, spec);
@@ -470,10 +387,8 @@ export async function warlockRun(o: {
 	expect(metaOf(pre.socketed).status.kind).toBe('inactive');
 	const wornGearHit = gearHitRating(worn, Stat.StatSpellHitRating);
 	const gearChange = gearHitRating(pre.swapped, Stat.StatSpellHitRating) - wornGearHit;
-	// (16 − baseline %) × rating per % − gear change = localBudget.
 	const baselineHitPercent = 16 - (o.localBudget + gearChange) / SPELL_HIT_RATING_PER_PERCENT;
 	const stats = scriptedStats({
-		// The baseline wears the 2pc, so its read holds the bonus.
 		baselineGearHit: wornGearHit + o.bonusHit,
 		baselineHitPercent,
 		bonusHit: { [MANA_ETCHED.set]: o.bonusHit },

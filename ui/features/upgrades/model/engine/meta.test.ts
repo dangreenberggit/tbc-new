@@ -6,7 +6,6 @@ import { metaDeficit, socketBonusActive } from './meta';
 vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe('socket bonus follows the sim', () => {
-	// Gladiator's Plate Helm's sockets.
 	const META_YELLOW = [GemColor.GemColorMeta, GemColor.GemColorYellow];
 
 	it('socketBonusActive withholds the bonus for an empty meta socket beside a matched yellow socket', () => {
@@ -16,7 +15,6 @@ describe('socket bonus follows the sim', () => {
 });
 
 describe('meta deficit', () => {
-	// Mystical Skyfire Diamond: more blue gems than yellow.
 	const MYSTICAL_SKYFIRE = 25893;
 
 	it('a more-blue-than-yellow meta is short by the gap plus one', () => {

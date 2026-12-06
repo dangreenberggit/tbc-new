@@ -1,10 +1,3 @@
-/**
- * Meta repair: the gem recolors that switch an inactive meta gem back on. An exact search
- * over the minimal sets of recolors, counting socket bonuses gained and lost and, with a
- * hit budget, valuing hit only up to the cap. Past a work limit it falls back to a greedy
- * search that values layouts the same way.
- */
-
 import { GemColor } from '@generated/proto/common';
 
 import type { HitCapBudget } from './cap-profile';
@@ -48,26 +41,14 @@ export class MetaRecolorLimitExceededError extends MetaRepairError {
 	}
 }
 
-/**
- * The most work (`work`) the exact search may do before repair falls back to greedy; the
- * engine runs on the page's main thread, so the search needs a bound. The limit decides
- * which repair a gear gets, so it is part of the `metaRepair` cache key in `rank-setup.ts`.
- */
 export const REPAIR_SEARCH_WORK_LIMIT = 5_000_000;
 
-/**
- * How a repair values a layout. Without a hit budget, hit is priced at full weight with
- * the other stats. With one, gems and bonuses are priced without hit, and a hit change
- * `dH` is priced at weight `w` only up to the hit still needed (`r`):
- * `w × (min(dH, r) − min(0, r))`. The `− min(0, r)` keeps the term at 0 when hit does not
- * change, even on gear already over the cap.
- */
 type ValueModel = {
 	gem: (gemId: number) => number;
 	gemHit: (gemId: number) => number;
 	bonus: (itemId: number) => number;
 	bonusHit: (itemId: number) => number;
-	hitTerm: (dH: number) => number;
+	hitChangeValue: (dH: number) => number;
 };
 
 function weightOf(weights: EpWeights, stat: Stat): number {
@@ -97,20 +78,21 @@ function valueModel(weights: EpWeights, hitBudget?: HitCapBudget): ValueModel {
 	};
 	const bonus = (itemId: number) => socketBonusEp(itemId, priced);
 	if (!hitBudget) {
-		return { gem, gemHit: () => 0, bonus, bonusHit: () => 0, hitTerm: () => 0 };
+		return { gem, gemHit: () => 0, bonus, bonusHit: () => 0, hitChangeValue: () => 0 };
 	}
-	const { stat, remaining: r } = hitBudget;
-	const w = weightOf(weights, stat);
+	const { stat, remaining: hitToCap } = hitBudget;
+	const hitWeight = weightOf(weights, stat);
 	const groups = hitBudget.groups ?? [{ offset: 0, share: 1 }];
 	return {
 		gem,
 		gemHit: gemId => (gemId ? (getGem(gemId)?.stats[stat] ?? 0) : 0),
 		bonus,
 		bonusHit: itemId => getItem(itemId)?.socketBonus[stat] ?? 0,
-		hitTerm: dH =>
+		hitChangeValue: dH =>
 			groups.reduce((sum, { offset, share }) => {
-				const left = r - offset;
-				return sum + w * share * (Math.min(dH, left) - Math.min(0, left));
+				const groupHitToCap = hitToCap - offset;
+				const usableHit = (hit: number) => Math.min(hit, groupHitToCap);
+				return sum + hitWeight * share * (usableHit(dH) - usableHit(0));
 			}, 0),
 	};
 }
@@ -143,8 +125,6 @@ export function greedyRepairMeta(opts: {
 	const model = valueModel(opts.epWeights, opts.hitBudget);
 	const recolors: GemRecolor[] = [];
 	const maxRecolors = 32;
-	// The hit change from the gear before repair, so each move's hit is priced
-	// against the budget the earlier moves left.
 	let dH = 0;
 
 	for (let i = 0; i < maxRecolors; i++) {
@@ -178,11 +158,6 @@ export function greedyRepairMeta(opts: {
 	throw new MetaRecolorLimitExceededError('meta repair exceeded its recolor limit');
 }
 
-/**
- * The head's meta status when its meta gem is off, else undefined: the test
- * `repairMetaGems` makes first, which the ranking uses to skip a stats read when
- * repair would recolor nothing.
- */
 export function inactiveMeta(items: readonly SocketedItem[]): Extract<MetaStatus, { kind: 'inactive' }> | undefined {
 	const head = items[0];
 	const headItem = head ? getItem(head.itemId) : undefined;
@@ -244,11 +219,6 @@ export function dropUnneededRecolors(opts: {
 	};
 }
 
-/**
- * Switches an inactive meta back on with the best minimal recolor set of at most `d + 1`
- * changes, `d` being its color deficit. Past the work limit it warns once and runs
- * greedy with the same value, which always finishes.
- */
 export function repairMetaGems(opts: {
 	items: readonly SocketedItem[];
 	epWeights: EpWeights;
@@ -292,12 +262,10 @@ export function repairMetaGems(opts: {
 export type MinimalRepair = {
 	items: SocketedItem[];
 	recolors: GemRecolor[];
-	/** The layout's value relative to `items`. */
 	value: number;
 	work: number;
 };
 
-/** One partial layout of the search, over the items merged so far. */
 type SearchState = {
 	value: number;
 	dRed: number;
@@ -307,7 +275,6 @@ type SearchState = {
 	dH: number;
 	uniques: number[];
 	uniquesKey: string;
-	/** The change kinds as sorted letters, a multiset in the state key. */
 	kinds: string;
 	list: ChangeList | null;
 };
@@ -316,19 +283,29 @@ type Change = { itemIndex: number; socketIndex: number; from: number; to: number
 
 const colorChangeKind = (dRed: number, dYellow: number, dBlue: number): number => (dRed + 1) * 9 + (dYellow + 1) * 3 + (dBlue + 1);
 const NO_COLOR_CHANGE = colorChangeKind(0, 0, 0);
+const colorChangeKindLetter = (kind: number): string => String.fromCharCode(65 + kind);
 
-/**
- * The best minimal set of recolors that switches the meta on: undoing any one leaves it
- * off. Undefined when there is none. Each change places a non-meta allowed gem of another
- * color, no unique gem repeats or duplicates a worn one, and there are at most
- * `maxChanges`. The value is the gems' EP change, plus bonuses switched on, minus
- * bonuses switched off, plus the hit term of `valueModel`. Ties go to the first layout
- * in SIM_ORDER, socket and allowed-gems order.
- *
- * A dynamic program over the items that keeps the best value per state (which color
- * changes, hit change, unique gems placed). This is exact because the value is a sum
- * over items plus a term of the hit change. Past `workLimit` it returns `overLimit`.
- */
+function colorChangeOfKindLetter(letter: string): GemColorCounts {
+	const kind = letter.charCodeAt(0) - 65;
+	return { red: Math.floor(kind / 9) - 1, yellow: Math.floor((kind % 9) / 3) - 1, blue: (kind % 3) - 1 };
+}
+
+function metaTurnsOffWhenAnyChangeKindIsUndone(metaId: number, counts: GemColorCounts, kinds: string): boolean {
+	for (const letter of new Set(kinds)) {
+		const { red, yellow, blue } = colorChangeOfKindLetter(letter);
+		if (
+			isMetaConditionMet(metaId, {
+				red: counts.red - red,
+				yellow: counts.yellow - yellow,
+				blue: counts.blue - blue,
+			})
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
 export function bestMinimalRepair(opts: {
 	items: readonly SocketedItem[];
 	weights: EpWeights;
@@ -395,7 +372,6 @@ export function bestMinimalRepair(opts: {
 		const matchedBefore = socketBonusActive(item.sockets, slot.gems);
 		const trial = [...before];
 
-		// Every way to recolor this item's sockets, best per state.
 		const options = new Map<string, SearchState>();
 		const visit = (j: number, changes: number) => {
 			if (changes > maxChanges) return;
@@ -421,7 +397,7 @@ export function bestMinimalRepair(opts: {
 					dRed += b.red - a.red;
 					dYellow += b.yellow - a.yellow;
 					dBlue += b.blue - a.blue;
-					kinds.push(String.fromCharCode(65 + kind));
+					kinds.push(colorChangeKindLetter(kind));
 					if (poolUnique.has(to)) {
 						if (placed.includes(to)) return;
 						placed.push(to);
@@ -501,27 +477,8 @@ export function bestMinimalRepair(opts: {
 			blue: base.blue + s.dBlue,
 		};
 		if (!isMetaConditionMet(metaId, counts)) continue;
-		// Minimal: undoing one change of any kind present leaves the meta off.
-		// The meta reads color counts only, so one change per kind is enough.
-		let minimal = true;
-		for (const letter of new Set(s.kinds)) {
-			const kind = letter.charCodeAt(0) - 65;
-			const red = Math.floor(kind / 9) - 1;
-			const yellow = Math.floor((kind % 9) / 3) - 1;
-			const blue = (kind % 3) - 1;
-			if (
-				isMetaConditionMet(metaId, {
-					red: counts.red - red,
-					yellow: counts.yellow - yellow,
-					blue: counts.blue - blue,
-				})
-			) {
-				minimal = false;
-				break;
-			}
-		}
-		if (!minimal) continue;
-		const value = s.value + model.hitTerm(s.dH);
+		if (!metaTurnsOffWhenAnyChangeKindIsUndone(metaId, counts, s.kinds)) continue;
+		const value = s.value + model.hitChangeValue(s.dH);
 		if (!best || value > best.value) best = { value, list: s.list };
 	}
 	if (!best) return undefined;
@@ -547,12 +504,6 @@ export function bestMinimalRepair(opts: {
 	return { items, recolors, value: best.value, work };
 }
 
-/**
- * Per (color, hit amount), the non-unique allowed gem with the
- * highest value (the first on a tie), plus each unique gem that beats it. No other gem can
- * be in the best layout, as the meta and bonuses read color alone and the hit term reads
- * total hit.
- */
 function repairGemPool(allowedGems: readonly GemEntry[], model: ValueModel): GemEntry[] {
 	const groups = new Map<string, { best?: GemEntry; uniques: GemEntry[] }>();
 	for (const g of allowedGems) {
@@ -580,7 +531,6 @@ function repairGemPool(allowedGems: readonly GemEntry[], model: ValueModel): Gem
 	return pool;
 }
 
-/** Hit from every gem plus every active socket bonus. */
 export function layoutHitRating(items: readonly SocketedItem[], stat: Stat): number {
 	let hit = 0;
 	for (const it of items) {
@@ -622,11 +572,6 @@ type Move = {
 	dHAfter: number;
 };
 
-/**
- * The cheapest recolor that lowers the deficit. Its cost is the drop in value it causes:
- * the gem's value change, plus the bonus it switches off, minus the bonus it switches on,
- * plus the hit change priced against the budget the earlier moves left.
- */
 function bestRepairMove(
 	items: SocketedItem[],
 	metaId: number,
@@ -675,7 +620,7 @@ function bestRepairMove(
 					model.gemHit(candidate.id) -
 					model.gemHit(from) +
 					((matchedAfter ? 1 : 0) - (matchedBefore ? 1 : 0)) * model.bonusHit(slot.itemId);
-				cost += model.hitTerm(dHBefore) - model.hitTerm(dHAfter);
+				cost += model.hitChangeValue(dHBefore) - model.hitChangeValue(dHAfter);
 
 				const move: Move = {
 					itemIndex,

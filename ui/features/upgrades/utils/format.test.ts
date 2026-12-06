@@ -89,7 +89,6 @@ describe('the Source cell under Filter by source', () => {
 		expect(rowNamesHiddenSource(twoRaids, ['Black Temple'])).toBe(true);
 	});
 
-	// The filter files such a row under its zone only, but the cell must not name a bucket the user hid either.
 	it('keys a zoneless source inside a row with a zone by its own bucket', () => {
 		expect(rowNamesHiddenSource(badgeOrRaid, ['Badge vendor'])).toBe(true);
 		expect(rowNamesHiddenSource(badgeOrRaid, ['Hyjal Summit'])).toBe(false);
@@ -108,7 +107,6 @@ describe('sourceDetail', () => {
 		expect(sourceDetail({ kind: 'token', zone: 'Black Temple', token: 'Leggings of the Forgotten Protector' })).toBe('Black Temple (N)');
 	});
 
-	// Five-man drops mix Normal and Heroic in db.json, so a raid-kind row prints no difficulty.
 	it('names a drop’s zone and boss, and the zone alone when no boss is recorded', () => {
 		expect(sourceDetail({ kind: 'raid', zone: 'The Mechanar', boss: 'Pathaleon the Calculator' })).toBe('The Mechanar · Pathaleon the Calculator');
 		expect(sourceDetail({ kind: 'raid', zone: 'Hyjal Summit' })).toBe('Hyjal Summit');
@@ -144,7 +142,6 @@ describe('sourceDetail', () => {
 	});
 });
 
-// A narrow Source cell must not wrap "Tempest Keep (N)" as "Tempest Keep" / "(N)".
 describe('keepMarkWithZone', () => {
 	it('joins each difficulty mark to the word before it with a no-break space', () => {
 		expect(keepMarkWithZone('Black Temple (N) · The Illidari Council')).toBe('Black Temple\u00a0(N) · The Illidari Council');
@@ -175,8 +172,6 @@ describe('rowSourceDetail', () => {
 		expect(rowSourceDetail({ source: { kind: 'pvp', via: 'arena' } })).toBe('PvP vendor · Arena');
 	});
 
-	// The detail is the shown source's only, so a kept row's cell never names a hidden zone. Each case is a row
-	// "Filter by source" keeps (`sourcesView`): a row with no shown key is not on screen, so its cell proves nothing.
 	it('names the first source the filter does not hide, on a row the filter keeps', () => {
 		const badge = { kind: 'badge', cost: 75 } as const;
 		const badgeOrToken = { source: badge, sources: [badge, token] };
@@ -189,7 +184,6 @@ describe('rowSourceDetail', () => {
 		expect(detailOfKeptRow(badgeOrToken, ['Badge vendor'])).toBe('Black Temple (N) · The Illidari Council');
 	});
 
-	// `sortLabelsFor` passes any row it is given, so a row whose every source is hidden still needs a label.
 	it('names the first source when every source of the row is hidden', () => {
 		const pvpOnly = { source: { kind: 'pvp', via: 'arena' } } as const;
 		expect(rowSourceDetail(tokenOrHyjal, sourceKeysMatching(tokenOrHyjal))).toBe('Black Temple (N) · The Illidari Council');
@@ -215,7 +209,6 @@ describe('sortLabelsFor', () => {
 	});
 });
 
-/** Swaps one translation for the length of `check`, to show a label is read from the locale file. */
 const withTranslation = (key: string, value: string, check: () => void) => {
 	const original = i18n.t(key, { ns: 'upgrades' });
 	i18n.addResource('en', 'upgrades', key, value);
@@ -241,7 +234,6 @@ describe('sourceKeyLabel', () => {
 		withTranslation('upgrades_tab.sources.badge', 'Marken', () => expect(sourceKeyLabel('Badge vendor')).toBe('Marken'));
 	});
 
-	// Some of these rings may be quest rewards, so the bucket claims no vendor; the saved key keeps its text.
 	it('names the reputation bucket "Reputation" while its key stays "Reputation vendor"', () => {
 		expect(sourceKeyLabel('Reputation vendor')).toBe('Reputation');
 	});
@@ -252,7 +244,6 @@ describe('describeRunError', () => {
 		expect(describeRunError(new RankError('not-implemented', 'no data'))).toBe('This spec has no ranking data yet.');
 	});
 
-	// The error's own message goes to a toast, as wowsims' bulk sim shows it, so the status line names no error.
 	it('says only that the ranking failed, for any other failure', () => {
 		const panic = 'sim error (ErrorOutcome): runtime error: index out of range\nStack Trace:\ngoroutine 7 [running]:';
 		expect(describeRunError(new Error('worker died'))).toBe('Ranking failed.');

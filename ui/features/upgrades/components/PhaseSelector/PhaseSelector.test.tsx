@@ -2,14 +2,13 @@ import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { SimHostProvider } from '@sim/context/SimHostContext';
 import { createSimStore, patchSlice } from '@sim/state/sim_store';
 import { fakeHost } from '@sim/testing';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { PhaseSelector } from './PhaseSelector';
 
 loadEnglishBundles();
 
-/** The page's phase, in a real sim store. */
 const mount = () => {
 	const store = createSimStore();
 	patchSlice(store, 'sim', { phase: 3 });
@@ -19,7 +18,7 @@ const mount = () => {
 			<PhaseSelector />
 		</SimHostProvider>,
 	);
-	return { store, select: within(screen.getByTestId('phase-selector')).getByRole('combobox') as HTMLSelectElement };
+	return { store, select: screen.getByRole('combobox', { name: 'Phase' }) as HTMLSelectElement };
 };
 
 describe('PhaseSelector', () => {

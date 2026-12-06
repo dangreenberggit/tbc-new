@@ -1,8 +1,3 @@
-/**
- * Meta gem activation. The color table and the per-gem `MetaGemCondition`
- * table come from ui/sim/proto/gems.ts rather than being re-encoded here.
- */
-
 import { GemColor } from '@generated/proto/common';
 import { gemColorMatchesSocket as simGemColorMatchesSocket, getMetaGemCondition } from '@sim/proto/gems';
 
@@ -25,11 +20,6 @@ export function gemColorMatchesSocket(gemColor: GemColor, socketColor: GemColor)
 	return simGemColorMatchesSocket(gemColor, socketColor);
 }
 
-/**
- * The sim's own rule (`ItemEquipmentGemAndEnchantStats`, sim/core/database.go):
- * every socket, meta included, must hold a gem whose color matches it, so an
- * empty meta socket withholds the bonus.
- */
 export function socketBonusActive(sockets: readonly number[], gemIds: readonly number[]): boolean {
 	if (sockets.length === 0) return true;
 	if (gemIds.length < sockets.length) return false;
@@ -57,17 +47,10 @@ export function gemColorCounts(gemIds: readonly number[]): GemColorCounts {
 }
 
 export function isMetaConditionMet(metaId: number, counts: GemColorCounts): boolean {
-	// getMetaGemCondition throws its own "Missing meta gem condition" error, so
-	// there is no need to re-wrap it.
 	const cond = getMetaGemCondition(metaId);
 	return cond.isMet(counts.red, counts.yellow, counts.blue);
 }
 
-/**
- * How many gems short of activation the meta is: for a compare-color
- * condition, the greater color's shortfall; otherwise the sum of each
- * color's shortfall against its minimum.
- */
 export function metaDeficit(metaId: number, counts: GemColorCounts): number {
 	const cond = getMetaGemCondition(metaId);
 	if (!cond) {

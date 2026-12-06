@@ -1,8 +1,3 @@
-/**
- * Fills a template RaidSimRequest (`skeleton`) with the player's name, race and
- * equipment, in protojson form (see seams/sim-runner.ts).
- */
-
 import type { RaidSimRequest } from './seams/sim-runner';
 import type { SimItemSpec } from './slots';
 import type { Race } from './types';
@@ -11,10 +6,6 @@ export type ComposePlayer = {
 	name: string;
 	race: Race;
 	equipment: readonly SimItemSpec[];
-	/**
-	 * Per-request item rows (an opaque protojson SimDatabase) for the WASM sim, which is
-	 * built without `with_db` and starts empty. CLI callers, built with_db, omit it.
-	 */
 	database?: Readonly<Record<string, unknown>>;
 };
 

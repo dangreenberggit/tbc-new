@@ -32,7 +32,6 @@ const SETTINGS = { iterations: 500 };
 const SIGNATURE = 'page and settings';
 const ENV = { runner: {} as RunnerEnv, describeError: (error: unknown) => `failed: ${error instanceof Error ? error.message : String(error)}` };
 
-/** A run the test drives by hand: it keeps each call's deps and settles when told to. */
 const controllableRun = () => {
 	const calls: Array<{ deps: RunDeps; settle: (result: RunOutcome) => void; fail: (error: unknown) => void }> = [];
 	const runFn: RunFn = (_host, _settings, deps) =>
@@ -50,7 +49,6 @@ const controllableRun = () => {
 const partialOf = (rows = [rowA]): RunResult =>
 	({ ...RANKING_FIXTURE, items: rows, complete: false, durationMs: 9 }) satisfies PartialRanking & { durationMs: number };
 
-/** The page's gear, which a test changes between a click and a settle. */
 let equipped: Array<{ id: number } | null> = [];
 
 const setup = (store = createUpgradesStore({ iterations: 3000 })) => {
@@ -139,7 +137,6 @@ describe('createRunSession', () => {
 		await vi.waitFor(() => expect(run()).toMatchObject({ status: 'error', message: 'failed: worker died' }));
 	});
 
-	// As wowsims' bulk sim shows a failed run (`runBulkBatch`, `ui/features/bulk/model/run.ts`).
 	it("sends a failed run's whole error to the console and its own message to one error toast", async () => {
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const toast = vi.spyOn(toastManager, 'add');
@@ -169,8 +166,6 @@ describe('createRunSession', () => {
 		expect(toast).not.toHaveBeenCalled();
 	});
 
-	// On a spec with no Upgrades data the status line already says so in the tab's words, and the error is the tab's
-	// own, not a sim's, so the bulk sim's toast does not apply.
 	it('shows no toast for a run on a spec with no Upgrades data', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const toast = vi.spyOn(toastManager, 'add');
@@ -181,8 +176,6 @@ describe('createRunSession', () => {
 		expect(toast).not.toHaveBeenCalled();
 	});
 
-	// The run goes on past a failed sim, and its end shows one toast, not one per failure, with the first failure's own
-	// message as wowsims' bulk sim shows its one failure.
 	describe('a run that ends with failed sims', () => {
 		const setBonus = { setName: 'Justicar Battlegear', threshold: 4 as const };
 		const failures = [
@@ -251,7 +244,6 @@ describe('createRunSession', () => {
 	});
 
 	describe('the EP-weights preset', () => {
-		// A Fury page: were the session to read the talents itself, its line would name Fury's set, not the run's.
 		const furyPage = () => {
 			const getTalentTreePoints = vi.fn(() => [21, 40, 0]);
 			const host = fakeHost({

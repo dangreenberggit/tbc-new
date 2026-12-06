@@ -1,20 +1,3 @@
-/**
- * A worn item's random suffix ("of the Beast" and the like) reaches the tab's
- * sim requests, on the real adapters.
- *
- * The page sends `ItemSpec.random_suffix` (`proto/common.proto`) with each worn
- * item that has one, and its database carries that suffix's
- * `randomSuffixes` row (`Gear.toDatabase`, `ui/sim/proto/gear.ts`). Without
- * both, the sim gives the item only its base stats (armor, for the Karazhan
- * trash epics), so the baseline and every row's change would be wrong for a
- * player wearing one.
- *
- * The seams are the page gear adapter (`PlayerGearSource`) and the module
- * interface `rankUpgrades` with the real per-request database resolver. Real
- * ids from db.json are used as values: Ravager's Bracers (30687) "of the
- * Beast" (-41: strength, agility, stamina).
- */
-
 import { ItemSpec } from '@generated/proto/common';
 import type { Player } from '@sim/player/player';
 import { Database } from '@sim/proto/database';
@@ -33,15 +16,12 @@ import type { RaidSimRequest, SimRunner } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
 import { SIM_ORDER } from './engine/slots';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const RAVAGERS_BRACERS = 30687;
+const BLADESPIRE_WARBANDS = 28795;
+const CRYSTALFORGE_WAR_HELM = 30131;
 const OF_THE_BEAST = -41;
-// The bracers' best suffix for ret's P2 weights: strength and crit outweigh
-// "of the Beast"'s strength, agility and stamina (computed by hand from
-// db.json and `data/ret-p2.ep-weights.json`: 11665.5 against 9203.25,
-// before the item's random property points scale both alike).
 const OF_THE_TIGER = -14;
 const WRIST = SIM_ORDER.indexOf('wrist');
 const SIM_VERSION = 'v0.0.101';
@@ -64,7 +44,6 @@ const stubPlayer = () => ({ itemSwapSettings: { getGear: () => new ItemSwapGear(
 
 const skeleton = (): RaidSimRequest => structuredClone(retSkeleton) as RaidSimRequest;
 
-/** The page's equipped item for a spec, as `Database.lookupItemSpec` builds it. */
 function equipped(spec: ItemSpecJson): unknown {
 	const item = Database.getSync().lookupItemSpec(ItemSpec.create(spec));
 	expect(item).not.toBeNull();
@@ -99,8 +78,6 @@ describe('a worn random suffix reaches the sim', () => {
 			randomSuffix: OF_THE_BEAST,
 			enchant: 2647,
 		});
-		// No suffix, no field: logged gear without suffixes keeps its old shape,
-		// so the requests built from it stay byte for byte the same.
 		expect(logged.items[0]).toEqual({
 			id: 29073,
 			slot: 'head',
@@ -111,12 +88,11 @@ describe('a worn random suffix reaches the sim', () => {
 
 	it("every request that keeps the worn suffix item sends its suffix and the suffix's database row; a candidate in that slot sends none", async () => {
 		const presetWrist = equipmentOf(skeleton())[WRIST]!;
-		expect(presetWrist.id).toBe(28795); // Bladespire Warbands, the candidate
+		expect(presetWrist.id).toBe(BLADESPIRE_WARBANDS);
 		const { requests, ranking } = await runRanking(presetWrist.id!);
 
 		const keeps = requests.filter(req => equipmentOf(req)[WRIST]?.id === RAVAGERS_BRACERS);
 		const swaps = requests.filter(req => equipmentOf(req)[WRIST]?.id === presetWrist.id);
-		// The baseline and the head candidate keep the bracers.
 		expect(keeps.length).toBeGreaterThanOrEqual(2);
 		expect(swaps.length).toBeGreaterThanOrEqual(1);
 
@@ -134,19 +110,14 @@ describe('a worn random suffix reaches the sim', () => {
 			const db = (playerOf(req).database ?? {}) as DbJson;
 			expect(db.randomSuffixes ?? []).toEqual([]);
 		}
-		// The bracers' own row puts the same item back in its own slot: with the
-		// suffix kept, that is the baseline request, so the store answers it and
-		// the change is exactly 0.
 		const wornRow = ranking.items.find(row => row.itemId === RAVAGERS_BRACERS);
 		expect(wornRow?.deltaDps).toBe(0);
-		// The worn row is the player's own copy, named with the suffix they wear,
-		// not the spec's best one ("of the Tiger").
 		expect(wornRow?.name).toBe("Ravager's Bracers of the Beast");
 		expect(wornRow?.randomSuffix).toBe(OF_THE_BEAST);
 	});
 
 	it('a random-suffix candidate the player does not wear is simmed with its best suffix for the spec, and its row names that suffix', async () => {
-		const { requests, ranking } = await runRanking(28795, {
+		const { requests, ranking } = await runRanking(BLADESPIRE_WARBANDS, {
 			wornSuffix: 'none',
 		});
 
@@ -157,26 +128,22 @@ describe('a worn random suffix reaches the sim', () => {
 			const db = (playerOf(req).database ?? {}) as DbJson;
 			expect((db.randomSuffixes ?? []).map(row => row.id)).toEqual([OF_THE_TIGER]);
 		}
-		// Requests without the bracers carry no suffix row.
 		for (const req of requests.filter(r => !swaps.includes(r))) {
 			const db = (playerOf(req).database ?? {}) as DbJson;
 			expect(db.randomSuffixes ?? []).toEqual([]);
 		}
 		const row = ranking.items.find(r => r.itemId === RAVAGERS_BRACERS);
-		// wowsims' own name for a suffixed item: the item's name, a space, the
-		// suffix's name (`ItemDetailCell`, ui/features/gear/components/ItemCell).
 		expect(row?.name).toBe("Ravager's Bracers of the Tiger");
 		expect(row?.randomSuffix).toBe(OF_THE_TIGER);
-		// A candidate with no suffix options keeps its plain name and no field.
-		const helm = ranking.items.find(r => r.itemId === 30131);
+		const helm = ranking.items.find(r => r.itemId === CRYSTALFORGE_WAR_HELM);
 		expect(helm?.name).toBe('item 30131');
 		expect(helm).not.toHaveProperty('randomSuffix');
 	});
 
 	it("a run after the worn suffix changes is simmed again, not answered from the previous run's saved ranking", async () => {
 		const store = new MemoryStore();
-		await runRanking(28795, { store });
-		const second = await runRanking(28795, {
+		await runRanking(BLADESPIRE_WARBANDS, { store });
+		const second = await runRanking(BLADESPIRE_WARBANDS, {
 			store,
 			wornSuffix: OF_THE_TIGER,
 		});
@@ -189,8 +156,8 @@ describe('a worn random suffix reaches the sim', () => {
 
 	it('the same holds when the pool leaves the worn suffix item out (an excluded source, Prune, a later phase)', async () => {
 		const store = new MemoryStore();
-		await runRanking(28795, { store, wornInPool: false });
-		const second = await runRanking(28795, {
+		await runRanking(BLADESPIRE_WARBANDS, { store, wornInPool: false });
+		const second = await runRanking(BLADESPIRE_WARBANDS, {
 			store,
 			wornSuffix: OF_THE_TIGER,
 			wornInPool: false,
@@ -201,11 +168,6 @@ describe('a worn random suffix reaches the sim', () => {
 	});
 });
 
-/**
- * Ranks ret P2 gear and returns every request. The wrist holds Ravager's
- * Bracers with `wornSuffix` (default "of the Beast"), or with `"none"` the
- * preset's own wrist item.
- */
 async function runRanking(
 	wristCandidate: number,
 	{ wornSuffix = OF_THE_BEAST, store, wornInPool = true }: { wornSuffix?: number | 'none'; store?: MemoryStore; wornInPool?: boolean } = {},
@@ -282,14 +244,12 @@ async function runRanking(
 			itemEp: statsOnlyItemEp(weights),
 			pool: [
 				{ itemId: wristCandidate, slot: 'wrist' as const },
-				{ itemId: 30131, slot: 'head' as const }, // Crystalforge War-Helm
-				{ itemId: RAVAGERS_BRACERS, slot: 'wrist' as const }, // worn: the pool holds it
+				{ itemId: CRYSTALFORGE_WAR_HELM, slot: 'head' as const },
+				{ itemId: RAVAGERS_BRACERS, slot: 'wrist' as const },
 			]
 				.filter(p => wornInPool || p.itemId !== RAVAGERS_BRACERS)
 				.map(p => ({
 					...p,
-					// The bracers keep their db.json name, as the tab's pool does, so the
-					// row's suffixed name can be checked whole.
 					name: p.itemId === RAVAGERS_BRACERS ? "Ravager's Bracers" : `item ${p.itemId}`,
 					phase: 1,
 					source: { kind: 'badge' as const, cost: 1 },

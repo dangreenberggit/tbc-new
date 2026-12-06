@@ -12,7 +12,6 @@ export interface SourcesButtonProps {
 	onToggle: (key: string) => void;
 }
 
-/** The Sources button, a one-line count of what is excluded, and the dialog it opens. */
 export const SourcesButton = ({ sources, excluded, onToggle }: SourcesButtonProps) => {
 	const [open, setOpen] = useState(false);
 	const titleId = useId();
@@ -22,7 +21,7 @@ export const SourcesButton = ({ sources, excluded, onToggle }: SourcesButtonProp
 			<FieldLabel as="span" id={titleId}>
 				{i18n.t('upgrades_tab.settings.sources_title', { ns: 'upgrades' })}
 			</FieldLabel>
-			<Button variant="secondary" data-testid="upgrades-sources-button" disabled={total === 0} onClick={() => setOpen(true)}>
+			<Button variant="secondary" disabled={total === 0} onClick={() => setOpen(true)}>
 				{i18n.t('upgrades_tab.settings.sources_button', { ns: 'upgrades' })}
 			</Button>
 			<p className="mb-0 text-sm text-muted" data-testid="upgrades-sources-summary">

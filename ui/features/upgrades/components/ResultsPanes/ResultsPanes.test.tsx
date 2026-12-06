@@ -10,11 +10,9 @@ import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
-// Every row, so the assertions are about the table's order rather than what it windowed; `useVirtualRows.test.tsx` covers the windowing.
 vi.mock('../../hooks/useVirtualRows', () => ({
 	useVirtualRows: (keys: readonly string[]) => ({ indexes: keys.map((_key, index) => index), paddingTop: 0, paddingBottom: 0, measureRow: () => {} }),
 }));
@@ -26,7 +24,6 @@ loadEnglishBundles({ character: true });
 const CONTEXT = { itemOf: () => undefined, sim: fakeTabHost().sim, rankingContext: {}, gearSetBadgesOf: () => [], bisHeadingsOf: () => [] };
 const VIEW = applyView(RANKING_FIXTURE);
 
-// A page per test, so a sort one test stores does not reach the next.
 let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
@@ -37,6 +34,7 @@ const panes = (view: ResultsViewResult) => (
 	</SimHostProvider>
 );
 
+const BELOW_CUTOFF = /^\d+ (more )?items?\b/;
 const tabStrip = (container: HTMLElement) => within(within(container).getByTestId('upgrades-results-subtabs'));
 const tabLabels = (container: HTMLElement) =>
 	tabStrip(container)
@@ -65,7 +63,6 @@ describe('ResultsPanes', () => {
 		expect(tabLabels(container)).toEqual(['Upgrades', 'Head (2)', 'Chest (2)', 'Legs (1)', 'Trinket 1 (1)', 'Main Hand (4)']);
 	});
 
-	// Only the shown pane is mounted, so only its tab can name the pane it controls.
 	it('links the shown tab to its pane and the other tabs to none', async () => {
 		const { container } = render(panes(VIEW));
 		const controls = () =>
@@ -92,7 +89,7 @@ describe('ResultsPanes', () => {
 
 	it('keeps a below-cutoff group open across a switch to another pane and back', async () => {
 		const { container } = render(panes(VIEW));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-below-cutoff-trigger'));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: BELOW_CUTOFF }));
 		const groupRows = () => within(within(activePane(container)).getByTestId('upgrades-below-cutoff')).queryAllByTestId('upgrades-result-row');
 		const opened = groupRows().length;
 		expect(opened).toBeGreaterThan(0);
@@ -112,16 +109,14 @@ describe('ResultsPanes', () => {
 				.filter(row => row.dataset.worn !== 'true')
 				.map(row => Number(row.dataset.itemId));
 
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
-		fireEvent.click(within(activePane(container)).getByTestId('upgrades-sort-item'));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^Item/ }));
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^Item/ }));
 		clickTab(container, 'Head');
 		clickTab(container, 'Upgrades');
-		// Lightbringer Greaves (30993) exports its tier token, 31098; every other shortlisted row exports its own id.
 		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
 		expect(exportedIds(container)).toContain(31098);
 	});
 
-	// Helm of the Illidari Shatterer (2.91) misses the 3 DPS cutoff; a BiS list keeps it in the main table, but the export is the shortlist.
 	it('leaves a BiS-list row below the cutoff out of the export', () => {
 		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
 		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
@@ -134,7 +129,7 @@ describe('ResultsPanes', () => {
 
 	it('closes a below-cutoff group that a new result took away, as before its state moved here', () => {
 		const { container, rerender } = render(panes(VIEW));
-		const trigger = () => within(activePane(container)).queryByTestId('upgrades-below-cutoff-trigger');
+		const trigger = () => within(activePane(container)).queryByRole('button', { name: BELOW_CUTOFF });
 		fireEvent.click(trigger()!);
 		expect(trigger()?.getAttribute('aria-expanded')).toBe('true');
 
@@ -144,11 +139,10 @@ describe('ResultsPanes', () => {
 		expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
 	});
 
-	it('under BiS only dims a slot with no BiS-list row over an empty pane', () => {
+	it('under BiS only counts no rows for a slot with no BiS-list row, over an empty pane', () => {
 		const bisOnly = resultsViewFor({ status: 'done', runId: 1, result: RANKING_FIXTURE }, { withSetPotential: false, onlyBis: true })!;
 		const { container } = render(panes(bisOnly));
-		// `TabNav` puts a tab's class on the list item around it.
-		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).parentElement?.className).toContain('opacity-60');
+		expect(tabStrip(container).getByRole('tab', { name: /^Chest/ }).textContent).toBe('Chest (0)');
 
 		clickTab(container, 'Chest');
 		expect(namesIn(activePane(container))).toEqual([]);

@@ -1,14 +1,3 @@
-/**
- * The run progress tracker against the events the real engine sends.
- *
- * Drives `rankUpgrades` with a controlled sim and the engine's default seeds,
- * the way the tab calls it (no `seeds`), on a seven- and a twelve-candidate
- * pool, a pool where no row clears the cutoff, a capped pool and pools with
- * rings and trinkets, and checks the tracker's set-phase boundary, activities
- * and replication count, and that each run ends on `done === total`. The
- * tracker's own arithmetic, on hand-built events, is in `run_progress.test.ts`.
- */
-
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { statsOnlyItemEp, zeroHitStats } from '../testing/engine_fakes';
@@ -24,14 +13,12 @@ import { MemoryStore } from './engine/seams/store';
 import { SIM_ORDER, type SimOrderName } from './engine/slots';
 import { doneAtLastCandidateFor, type RunActivity, RunProgressTracker, TAB_REPLICATE_SEED_COUNT } from './run_progress';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const SIM_VERSION = 'v0.0.101';
 const BASE_DPS = 3000;
 const topN = PAIRED_REPLICATE_TOP_N;
 
-// Real set-piece ids (Thunderheart Harness 676, Malorne Harness 640).
 const THUNDERHEART = {
 	head: 31039,
 	shoulder: 31048,
@@ -40,11 +27,7 @@ const THUNDERHEART = {
 	legs: 31044,
 } as const;
 const MALORNE = { hands: 29097, legs: 29099 } as const;
-// Non-set items, so a candidate can replace a Malorne piece.
 const NEUTRAL = { hands: 10140, legs: 8289 } as const;
-// Five more pieces for slots nothing is worn in, so a pool can hold more
-// candidates than PAIRED_REPLICATE_TOP_N (Thunderheart Wristguards,
-// Waistguard and Treads; Primalstrike Bracers and Belt).
 const EXTRA = [
 	{ itemId: 34444, slot: 'wrist' },
 	{ itemId: 34556, slot: 'waist' },
@@ -60,7 +43,6 @@ const ITEM_VALUE = new Map<number, number>([
 	...EXTRA.map(p => [p.itemId, 100] as const),
 ]);
 
-/** A pool entry's slot: a sim slot, or a ring's or trinket's, which has two. */
 type PoolSlot = { itemId: number; slot: ItemSlot };
 
 const SMALL_POOL: readonly PoolSlot[] = [
@@ -72,9 +54,6 @@ const SMALL_POOL: readonly PoolSlot[] = [
 	{ itemId: NEUTRAL.legs, slot: 'legs' },
 ];
 const LARGE_POOL: readonly PoolSlot[] = [...SMALL_POOL, ...EXTRA];
-// Rings and trinkets, each one candidate with two slots, so two sims
-// (Shapeshifter's Signet, Garona's Signet Ring, Dragonspine Trophy,
-// Bloodlust Brooch), and the small pool's one-slot candidates.
 const TWO_SLOT: readonly PoolSlot[] = [
 	{ itemId: 30834, slot: 'finger' },
 	{ itemId: 28649, slot: 'finger' },
@@ -109,14 +88,6 @@ const FERAL_SUMMARY = {
 
 type RecordedEvent = { progress: Progress; simCallsSoFar: number };
 
-/**
- * What every run here shares: Malorne 2pc worn in hands and legs, the pool
- * given, the broken-bonus measurement on, and no `seeds`, as the tab calls
- * it. The worn gear holds no meta, so the baseline's is the only stats read
- * and it moves no gem. `candidateCap` defaults to 100, more than any pool
- * here, so only a run that passes a smaller one is capped. `dpsOf` is the
- * sim's answer: the base, each worn item's value and the set bonuses.
- */
 function feralRun(
 	poolSlots: readonly PoolSlot[],
 	candidateCap = 100,
@@ -198,10 +169,6 @@ function feralRun(
 	};
 }
 
-/**
- * One run on `feralRun`'s setup, with a sim that answers at once: cold, unless
- * it is given the store an earlier run filled.
- */
 async function recordRun(
 	candidateValue: ReadonlyMap<number, number> = ITEM_VALUE,
 	poolSlots: readonly PoolSlot[] = SMALL_POOL,
@@ -231,9 +198,6 @@ async function recordRun(
 }
 
 describe('run progress event order', () => {
-	// Seven candidates take the small-pool branch of `doneAtLastCandidateFor`.
-	// Twelve, all above the cutoff, take the large-pool branch and pass the
-	// top-N cap on re-simmed rows.
 	const recordings: Record<'seven' | 'twelve', RecordedEvent[]> = {
 		seven: [],
 		twelve: [],
@@ -248,14 +212,9 @@ describe('run progress event order', () => {
 	beforeAll(async () => {
 		recordings.seven = await recordRun();
 		recordings.twelve = await recordRun(ITEM_VALUE, LARGE_POOL);
-		// Every candidate loses 50 DPS, so no row clears the cutoff.
 		zeroQualifyEvents = await recordRun(new Map([...ITEM_VALUE.keys()].map(id => [id, -50] as const)));
-		// Capped at four of twelve, and the Thunderheart chest loses DPS, so
-		// fewer rows clear the cutoff than the cap or top-N.
 		cappedEvents = await recordRun(new Map([...ITEM_VALUE, [THUNDERHEART.chest, -50]]), LARGE_POOL, { candidateCap: CAPPED_CANDIDATES });
 		mixedEvents = await recordRun(MIXED_VALUE, MIXED_POOL);
-		// The small pool's sims fill a store; the mixed pool then finds them
-		// there, so only the rings and trinkets run sims.
 		const store = new MemoryStore();
 		await recordRun(MIXED_VALUE, SMALL_POOL, { store });
 		storedEvents = await recordRun(MIXED_VALUE, MIXED_POOL, { store });
@@ -283,10 +242,8 @@ describe('run progress event order', () => {
 			.map(e => e.progress)
 			.filter((p): p is Extract<Progress, { kind: 'row' }> => 'kind' in p && p.kind === 'row')
 			.map(p => p.row as { belowCutoff?: boolean; simmed?: boolean; owned?: boolean });
-	/** Rows replication can re-sim: rank-replication.ts `replicateTopItems`' filter. */
 	const replicableRowCount = (from: RecordedEvent[]) => landedRows(from).filter(r => r.belowCutoff === false && r.simmed !== false).length;
 
-	/** Feeds a recording to a tracker; returns it and the activities it named. */
 	const replay = (from: RecordedEvent[]) => {
 		const tracker = new RunProgressTracker();
 		tracker.setConcurrency(1);
@@ -300,8 +257,6 @@ describe('run progress event order', () => {
 	};
 
 	it('records one pool within top-N and one past it, with more rows above the cutoff than top-N', () => {
-		// The first event before `ranking` is the baseline; each later one is
-		// one candidate.
 		expect(simmingBeforeRanking(recordings.seven).length - 1).toBeLessThanOrEqual(topN);
 		expect(simmingBeforeRanking(recordings.twelve).length - 1).toBeGreaterThan(topN);
 		const aboveCutoff = landedRows(recordings.twelve).filter(r => r.belowCutoff === false && r.simmed !== false);
@@ -335,8 +290,6 @@ describe('run progress event order', () => {
 		const boundary = (sims[sims.length - 1]!.progress as { done: number }).done;
 		const after = simmingAfterRanking(from).map(e => e.progress as { done: number; total: number });
 		expect(after.length).toBeGreaterThan(1);
-		// The first event after ranking restates the total and runs no sim: it
-		// repeats the boundary and names the done the run ends on.
 		const [restated, ...replicas] = after;
 		expect(restated!.done).toBe(boundary);
 		expect(restated!.total).toBe(after[after.length - 1]!.done);
@@ -347,8 +300,6 @@ describe('run progress event order', () => {
 	});
 
 	it.each(pools)('gives the tracker the activities preparing, candidates, set bonuses, replication, ranking (%s candidates)', name => {
-		// The run ends on the done the tracker expects, so the last
-		// replication sim names the final ranking.
 		expect(replay(recordings[name]).activities).toEqual(['preparing', 'candidates', 'set-bonuses', 'replication', 'ranking']);
 	});
 
@@ -356,7 +307,6 @@ describe('run progress event order', () => {
 		const from = recordings[name];
 		const q = replay(from).tracker.view().replicableRowCount;
 		expect(q).toBeGreaterThan(0);
-		// The first event after ranking restates the total; the rest are sims.
 		expect(simmingAfterRanking(from).slice(1)).toHaveLength((TAB_REPLICATE_SEED_COUNT - 1) * (1 + Math.min(topN, q)));
 	});
 
@@ -365,7 +315,6 @@ describe('run progress event order', () => {
 		expect(landed.length).toBeGreaterThan(0);
 		for (const r of landed) expect(r.belowCutoff).toBe(true);
 		expect(rankingIndex(zeroQualifyEvents)).toBeGreaterThan(0);
-		// One event restates the total as the done so far; no sim follows it.
 		const before = simmingBeforeRanking(zeroQualifyEvents);
 		const boundary = (before[before.length - 1]!.progress as { done: number }).done;
 		const after = simmingAfterRanking(zeroQualifyEvents);
@@ -407,19 +356,13 @@ describe('run progress event order', () => {
 
 	it('plans one sim per slot of a ring or trinket, and takes out the sims the store answers', () => {
 		const sims = (from: RecordedEvent[]) => simmingBeforeRanking(from).map(e => (e.progress as { candidateSims: number }).candidateSims);
-		// Seven one-slot candidates and four of two slots: 15 sims planned.
-		// The Thunderheart head's meta repair fails, so its slot runs none.
 		expect(sims(mixedEvents)[0]).toBe(15);
 		expect(sims(mixedEvents).at(-1)).toBe(14);
-		// The same 15 planned; the store answers the six one-slot sims the
-		// small pool ran, and the head's repair fails again.
 		expect(sims(storedEvents)[0]).toBe(15);
 		expect(sims(storedEvents).at(-1)).toBe(8);
 	});
 
 	it("prices the candidates by the runner's own sims, so a ring's or trinket's first sim keeps its credit", async () => {
-		// Four workers, each sim 1 s, reported every 100 ms, as the runner
-		// reports a sim's iterations (`worker_pool_sim_runner.ts`).
 		const CONCURRENCY = 4;
 		const SIM_MS = 1_000;
 		const STEP_MS = 100;
@@ -505,7 +448,6 @@ describe('run progress event order', () => {
 			}
 			for (const r of due) {
 				running.splice(running.indexOf(r), 1);
-				// The worker's last report and the runner's own both say it ended.
 				tracker.observeIterations(r.id, r.iterations, r.iterations, now);
 				tracker.observeIterations(r.id, r.iterations, r.iterations, now);
 				r.end();
@@ -520,14 +462,10 @@ describe('run progress event order', () => {
 		}
 		await ranking;
 
-		// 15 sims planned; the head's meta repair fails as it is dispatched, so
-		// the count the engine sends drops to the 14 the runner ran.
 		expect(planned).toBe(15);
 		expect(runnerSims).toHaveLength(14);
 		expect(samples.at(-1)!.size).toBe(14);
 		const startedAt = runnerSims[0]!.startedAt;
-		// wowsims' rule on the runner's own sims: a sim that ended counts as
-		// one, one under way by its share (`ui/features/bulk/model/progress.ts:60-67`).
 		const rule = (at: number, size: number) => {
 			const done = runnerSims.reduce(
 				(sum, s) => sum + (s.endedAt !== undefined && s.endedAt <= at ? 1 : Math.max(0, Math.min(1, (at - s.startedAt) / SIM_MS))),
@@ -535,8 +473,6 @@ describe('run progress event order', () => {
 			);
 			return ((at - startedAt) / done) * (size - done);
 		};
-		// The candidates' sims start after the baseline's, which starts their
-		// clock: no figure at that first sample, then one at every sample.
 		const [first, ...rest] = samples;
 		expect(first!.now).toBe(startedAt);
 		expect(first!.shown).toBeUndefined();
@@ -545,13 +481,9 @@ describe('run progress event order', () => {
 			expect(s.shown).toBeDefined();
 			expect(s.shown!).toBeCloseTo(rule(s.now, s.size), 3);
 		}
-		// So the figure never rises while the candidates run.
 		for (let i = 1; i < rest.length; i++) expect(rest[i]!.shown!).toBeLessThanOrEqual(rest[i - 1]!.shown! + 1e-6);
 	});
 
-	// The first total budgets re-sims for min(top-N, candidates) rows; the run
-	// re-sims only the rows that clear the cutoff, so the engine restates the
-	// total and the counter must end on it.
 	it.each([
 		['seven', () => recordings.seven],
 		['twelve', () => recordings.twelve],

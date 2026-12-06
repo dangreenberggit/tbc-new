@@ -10,10 +10,6 @@ import { MemoryStore } from './engine/seams/store';
 import { progressOf } from './progress_channel';
 import { createRunContext, rankForPlayer, type RunContext, type RunDeps } from './run';
 
-// The page adapters read a live sim page, which a unit test does not have, and the
-// engine has its own tests. This covers what the run model adds around the engine:
-// where the runner comes from, the ticks, the landed rows, Stop and the duration.
-// `run_engine.test.ts` runs the real engine to check the options it passes.
 vi.mock('./adapters/skeleton', () => ({ currentPageSkeleton: () => ({ raid: 'page' }) }));
 vi.mock('./adapters/sim_database', () => ({ simDatabaseResolverFor: () => undefined }));
 vi.mock('./adapters/player_gear_source', () => ({ PlayerGearSource: class {} }));
@@ -38,7 +34,6 @@ const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3) =>
 		individualConfig: { presets: { gear: [] } },
 	}) as unknown as IndividualSimHost<Spec>;
 
-/** Who listens to the fake runner's iteration reports; `reportIterations` plays one to them. */
 const iterationListeners = new Set<IterationListener>();
 const reportIterations = (simId: string, completed: number, total: number) => iterationListeners.forEach(listener => listener(simId, completed, total));
 
@@ -60,7 +55,6 @@ const depsFor = (overrides: Partial<RunDeps> = {}): RunDeps => {
 	return { signal: new AbortController().signal, onLanded: () => {}, getRunContext: () => context, ...overrides };
 };
 
-/** Emits each row as the engine does, then resolves the whole ranking. */
 const streamRows = async ({ onProgress }: RankCall) => {
 	onProgress?.({ stage: 'resolving' });
 	for (const [i, row] of RANKING_FIXTURE.items.entries()) {
@@ -78,7 +72,6 @@ beforeEach(() => {
 });
 
 describe('rankForPlayer', () => {
-	// A phase with no candidates: the run must still finish, so the tab can say why it has no rows.
 	it('resolves with no rows on a phase with no candidates', async () => {
 		rankBehavior = async () => ({ ...RANKING_FIXTURE, items: [] });
 		const result = await rankForPlayer(fakeHost(Spec.SpecRetributionPaladin, 1), SETTINGS, depsFor());
@@ -110,12 +103,8 @@ describe('rankForPlayer', () => {
 				onProgress?.(progress);
 			};
 			rankBehavior = async ({ onProgress }) => {
-				// 100 candidates of one sim each: total 1 + 100 + 4 * (1 + 8) = 137, the last
-				// candidate at done 101.
 				at(onProgress, 0, { stage: 'simming', done: 1, total: 137, candidateSims: 100 });
-				// Their first reports start the stage's clock.
 				for (const id of ['a', 'b']) reportIterations(id, 0, 500);
-				// Two sims half done 1 s in: one sim's worth, 99 left: 1000 / 1 * 99
 				vi.setSystemTime(1_000);
 				for (const id of ['a', 'b']) reportIterations(id, 250, 500);
 				shown.push(progressOf(host.player)?.remainingMs);
@@ -126,7 +115,6 @@ describe('rankForPlayer', () => {
 				at(onProgress, 150_000, { stage: 'ranking' });
 				at(onProgress, 150_000, { stage: 'simming', done: 101, total: 137 });
 				for (const id of ['c', 'd', 'e', 'f']) reportIterations(id, 0, 500);
-				// Four re-sims half done 2 s in: two re-sims' worth of 36, 34 left: 2000 / 2 * 34
 				vi.setSystemTime(152_000);
 				for (const id of ['c', 'd', 'e', 'f']) reportIterations(id, 250, 500);
 				shown.push(progressOf(host.player)?.remainingMs);

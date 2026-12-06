@@ -1,18 +1,10 @@
-/**
- * Item metadata from the page's `Database` (ui/sim/proto/database.ts), loaded before any
- * tab runs. `ItemEntry` narrows the `UIItem` proto to the fields the engine reads.
- */
-
 import { GemColor, ItemType } from '@generated/proto/common';
 import { Database } from '@sim/proto/database';
 
 export type ItemEntry = {
 	name: string;
-	/** One per socket (`UIItem.gemSockets`). */
 	sockets: GemColor[];
-	/** Dense stat array indexed by proto.Stat — item's own stats only. */
 	stats: number[];
-	/** Stat array granted only when every socket is color-matched. */
 	socketBonus: number[];
 	setId: number | null;
 	setName: string | null;
@@ -35,7 +27,6 @@ export function getItem(itemId: number): ItemEntry | undefined {
 		setName: item.setName || null,
 		unique: item.unique,
 		itemType: item.type,
-		// 0 is the `*Unknown` value; callers test for null ("does not apply").
 		handType: item.handType || null,
 		weaponType: item.weaponType || null,
 		rangedWeaponType: item.rangedWeaponType || null,

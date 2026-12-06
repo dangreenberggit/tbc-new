@@ -1,9 +1,3 @@
-/**
- * One Upgrades run on the live page: the page's gear and settings, the tab's
- * ranking engine, and the tab's own WASM worker pool. DOM-free; the browser
- * values the pool is sized from arrive as a `RunnerEnv`.
- */
-
 import { Spec } from '@generated/proto/common';
 import type { IndividualSimHost } from '@sim/sim_host';
 
@@ -21,7 +15,6 @@ import { RunProgressTracker } from './run_progress';
 import type { RunOutcome, RunSettings } from './run_state';
 import { effectivePool } from './settings_pool';
 
-/** The sim runner and the cache one mounted tab keeps across its runs. */
 export type RunContext = {
 	simRunner: WorkerPoolSimRunner;
 	store: MemoryStore;
@@ -30,16 +23,11 @@ export type RunContext = {
 export type RunDeps = {
 	signal: AbortSignal;
 	onLanded: (row: RankedItem) => void;
-	/** Builds the `RunContext` on first call and returns the same one after. */
 	getRunContext: () => RunContext;
 };
 
 export type RunFn = (host: IndividualSimHost<Spec>, settings: RunSettings, deps: RunDeps) => Promise<RunOutcome>;
 
-/**
- * Which page spec the engine can rank, and under what name. `Partial` on purpose:
- * tanks and healers are not ranked, and a missing spec is a state the tab shows.
- */
 const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
 	[Spec.SpecBalanceDruid]: 'balance',
 	[Spec.SpecFeralCatDruid]: 'feral',
@@ -56,11 +44,6 @@ const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
 
 export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_PROTO_SPEC[spec];
 
-/**
- * One runner and one `store` per mounted tab, not per run, because the store
- * reuses identical sims across runs. Every runner on the page shares one worker
- * pool (`worker_pool_sim_runner.ts`).
- */
 export function createRunContext(env: RunnerEnv): RunContext {
 	const simRunner = new WorkerPoolSimRunner(workerCountFor(env), env.deviceMemoryGiB);
 	return { simRunner, store: new MemoryStore() };
@@ -90,19 +73,14 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 	};
 
 	const input: RankInput = {
-		// The gear source ignores everything on this ref but its shape: the page has no
-		// logged character.
 		character: { region: 'US', realm: 'current-page', name: host.player.getName() || 'player' },
 		spec: specId,
 		maxPhase,
 		iterations: settings.iterations,
 	};
 
-	// The run picks its EP-weights preset once: that preset drives the engine and is the one the run returns.
 	const epWeightsPreset = epWeightsPresetFor(specId, host.player.getTalentTreePoints());
 	const weights = epWeightsFileFor(epWeightsPreset);
-	// The runner outlives the run (`RunContext`), so the run stops listening when it ends; else this run's
-	// tracker would answer the next run's sims on the same channel.
 	const stopListening = simRunner.onIterations((simId, completed, total) => {
 		tracker.observeIterations(simId, completed, total, Date.now() - startedAt);
 		emitProgress(host.player, tracker.view());
@@ -126,7 +104,6 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 				simDatabaseFor: simDatabaseResolverFor(host.player, skeleton),
 				concurrency: simRunner.concurrency,
 				signal: deps.signal,
-				// The set screen (`setScreenMode` below) runs only when this is on.
 				measureSetBonuses: true,
 				setScreenMode: 'on',
 			},

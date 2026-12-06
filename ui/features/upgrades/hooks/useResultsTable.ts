@@ -31,11 +31,6 @@ const column = createColumnHelper<ResultsTableFeatures, RankedItem>();
 const resultsColumns = (labels: SortLabels<RankedItem>, dpsKey: DpsSortKey | undefined) =>
 	column.columns(SORT_COLUMN_IDS.map(id => column.accessor(row => sortValue(id, row, labels, dpsKey), { id, sortFn: byValue })));
 
-/**
- * The options every results table shares. A column starts descending (on
- * ΔDPS, the order the page opened with), a second click flips it, a sort is
- * never cleared, and a click on another column replaces the sort.
- */
 const RESULTS_TABLE_OPTIONS = {
 	features: resultsTableFeatures,
 	getRowId: (row: RankedItem) => rowKey(row),
@@ -49,24 +44,15 @@ const NO_HIDDEN_SOURCES: readonly string[] = [];
 const selectEngineOrder = (_state: UpgradesState): SortingState => ENGINE_ORDER;
 
 export interface UseResultsTableOptions {
-	/** False for a run in flight: its rows are not the ranking yet, so they keep the engine's order whatever the stored sort is. */
 	sortable?: boolean;
 }
 
-/**
- * One results table over `rows`, sorted by the tab store's one sort, so every
- * table on the page and the export follow the same click.
- */
 export function useResultsTable(rows: readonly RankedItem[], rowContext: RowContext, { sortable = true }: UseResultsTableOptions = {}) {
 	const store = useUpgradesStoreApi();
-	// A table that ignores the sort selects a constant, so a sort click does not re-render it.
 	const sorting = useUpgradesStore(sortable ? selectSort : selectEngineOrder);
 	const setSort = useUpgradesStore(state => state.setSort);
 	const { dpsKey, hiddenSources } = rowContext;
-	// Memoized because `useTable` hands back a new table object whenever its options object is new, and a new
-	// columns array rebuilds every column. Both hold only while the caller keeps `rows` the same array.
 	const columns = useMemo(() => resultsColumns(sortLabelsFor(hiddenSources ?? NO_HIDDEN_SOURCES), dpsKey), [dpsKey, hiddenSources]);
-	// Controlled `state.sorting` rather than TanStack's own sort state: the sort lives in the tab's zustand store, and TanStack's would be a second store.
 	const options = useMemo(
 		() => ({
 			...RESULTS_TABLE_OPTIONS,
@@ -80,5 +66,4 @@ export function useResultsTable(rows: readonly RankedItem[], rowContext: RowCont
 	return useTable(options);
 }
 
-/** What a head and its rows read: the column sort state and the rows in that order. */
 export type ResultsTableModel = ReturnType<typeof useResultsTable>;

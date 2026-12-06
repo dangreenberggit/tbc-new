@@ -12,10 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RankedItem } from '../../model/engine/rank';
 import { fixtureRow, RANKING_FIXTURE } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
-// The icon lookup fetches from wowhead; the row's own cells are under test. The href follows the hook's own rule
-// for an item (`hrefOf`, ui/ui-kit/hooks/useActionId.ts), which needs no fetch.
 vi.mock('@ui-kit/hooks/useActionId', async () => {
 	const { ActionId: Id } = await import('@sim/proto/action_id');
 	return {
@@ -27,7 +24,6 @@ vi.mock('@ui-kit/hooks/useActionId', async () => {
 		}),
 	};
 });
-// The engine reads set membership from the sim database, which a unit test does not load.
 vi.mock('../../model/engine/items', async importOriginal => ({
 	...(await importOriginal<typeof import('../../model/engine/items')>()),
 	getItem: (itemId: number) =>
@@ -39,7 +35,6 @@ type RowContext = import('./ResultRow').RowContext;
 
 loadEnglishBundles({ character: true });
 
-// Items with no source, so the Source cell shows the engine's label.
 const ITEMS: Record<number, UIItem> = {
 	32332: UIItem.create({ id: 32332, name: 'Torch of the Damned', quality: ItemQuality.ItemQualityEpic }),
 	30882: UIItem.create({ id: 30882, name: 'Blade of Infamy', quality: ItemQuality.ItemQualityEpic }),
@@ -83,7 +78,6 @@ describe('ResultRow', () => {
 			'',
 			'',
 		]);
-		// Tests outside this file find the DPS cell by this id, not by its position.
 		expect(within(tr).getByTestId('upgrades-delta-cell')).toBe(cells[2]);
 		expect(cells[5]?.querySelector('[data-testid="favorite-stub"]')).not.toBeNull();
 		expect(cells[6]?.querySelector('[data-testid="batch-stub"]')).not.toBeNull();
@@ -91,8 +85,6 @@ describe('ResultRow', () => {
 		expect(tr.dataset.testid).toBe('upgrades-result-row');
 	});
 
-	// Choker of Serrated Blades drops in Hyjal Summit and Black Temple. `ItemSource` names only the item's first
-	// drop, which can be the hidden one, so while any of the row's sources is hidden the cell names a shown one instead.
 	it('names only a shown source of a row from two raids while Filter by source hides the other', () => {
 		const HYJAL = 3606;
 		const BLACK_TEMPLE = 3959;
@@ -128,8 +120,6 @@ describe('ResultRow', () => {
 		expect(within(sourceCell(['Karazhan'])).getByRole('link').textContent).toBe('Hyjal Summit');
 	});
 
-	// Libram of Hope: npc 16097 in db.json is named 'Isalien"].." - "..format(AL["Tier %s Sets' because its generator
-	// overran the AtlasLoot key. The cell names the boss the key holds.
 	it('names the boss of an npc whose name overran its AtlasLoot key, and keeps a real name with quotes', () => {
 		const DIRE_MAUL = 2557;
 		const ISALIEN = 16097;
@@ -175,7 +165,6 @@ describe('ResultRow', () => {
 		expect(within(tr).getByText('Black Temple · Reliquary of the Lost').tagName).toBe('SMALL');
 	});
 
-	// Lightbringer Greaves' tier token; db.json has no source for it, so the plain text is all the cell can show.
 	const token = {
 		kind: 'token',
 		zone: 'Black Temple',
@@ -194,8 +183,6 @@ describe('ResultRow', () => {
 		expect(sourceText({ kind: 'pvp', via: 'arena' })).toBe('PvP vendor · Arena');
 	});
 
-	// The row has a second zone, so "Filter by source" keeps it while Black Temple is hidden; a token row with no other
-	// zone would be filtered out of the table, and its cell never seen.
 	it('names only the shown zone of a two-zone token row while Filter by source hides the other', () => {
 		const hyjal = { kind: 'raid', zone: 'Hyjal Summit', boss: 'Archimonde' } as const;
 		const row: RankedItem = { ...fixtureRow(0), source: token, sources: [token, hyjal] };
@@ -217,14 +204,11 @@ describe('ResultRow', () => {
 		expect(name.classList.contains('text-quality-epic')).toBe(true);
 	});
 
-	// Each reputation-ring step is its own item, and the steps of one chain share a name. The two here are
-	// "Band of Eternity" at 136 (Honored) and 135 (Revered), with levels from db.json.
 	const ringStep = (id: number, ilvl: number) =>
 		UIItem.create({ id, name: 'Band of Eternity', quality: ItemQuality.ItemQualityEpic, scalingOptions: { 0: { ilvl, stats: {} } } });
 	const RINGS: Record<number, UIItem> = { 29299: ringStep(29299, 136), 29300: ringStep(29300, 135) };
 	const RING_CONTEXT: RowContext = { ...CONTEXT, itemOf: itemId => RINGS[itemId] };
 	const ringRow = (itemId: number): RankedItem => ({ ...fixtureRow(1), itemId, name: 'Band of Eternity' });
-	// `itemsTabData` calls the gear data only when an item is equipped, which this read never does.
 	const pickerGearData: GearData = { equipItem: () => undefined, getEquippedItem: () => null, subscribe: () => () => undefined };
 
 	it('shows the item level after the name, as the gear picker reads it, so two steps of one ring chain differ', () => {
@@ -233,7 +217,6 @@ describe('ResultRow', () => {
 			const tr = renderRow(ringRow(id), RING_CONTEXT);
 			const name = within(tr).getByTestId('upgrades-item-name');
 			const ilvl = within(tr).getByTestId('upgrades-item-ilvl');
-			// After the name and outside its link.
 			expect(name.contains(ilvl)).toBe(false);
 			expect(name.compareDocumentPosition(ilvl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 			return ilvl.textContent;
@@ -258,15 +241,13 @@ describe('ResultRow', () => {
 		expect(within(renderRow(fixtureRow(1))).queryByTestId('upgrades-item-ilvl')).toBeNull();
 	});
 
-	it('grays a worn row and says it is owned', () => {
+	it('marks a worn row and says it is owned', () => {
 		const worn = renderRow(fixtureRow(7));
 		expect(worn.dataset.worn).toBe('true');
-		expect(worn.classList.contains('text-muted')).toBe(true);
 		expect(worn.textContent).toContain('(Owned)');
 
 		const notWorn = renderRow(fixtureRow(0));
 		expect(notWorn.dataset.worn).toBeUndefined();
-		expect(notWorn.classList.contains('text-muted')).toBe(false);
 	});
 
 	it('names the worn item a two-item swap removes', () => {
@@ -280,7 +261,6 @@ describe('ResultRow', () => {
 	});
 
 	it('hints at set detail on a non-set row whose own swap breaks a worn bonus, from the gear the ranking was measured on', () => {
-		// Feral wearing Thunderheart Gauntlets and Leggings (2pc); a non-set pair of legs breaks the 2pc.
 		const worn = [8345, 30017, 30055, 29994, 30101, 29966, 31034, 30106, 31044, 28545, 29997, 30052, 30627, 29383, 32014, 0, 32387];
 		const legs: RankedItem = { ...fixtureRow(0), itemId: 30900, name: 'Bow-stitched Leggings', slot: 'legs', deltaDps: -94.1, deltaPct: -3.8 };
 		const ranking = { ...RANKING_FIXTURE, brokenSetValues: [{ setId: 676, setName: 'Thunderheart Harness', threshold: 2, dps: 106.24, se: 2 }] };
@@ -295,7 +275,6 @@ describe('ResultRow', () => {
 		expect(within(renderRow(fixtureRow(0))).queryByRole('button', { name: '+45.7' })).toBeNull();
 	});
 
-	// Rounded to the nearest tenth, a row just below the 3 DPS cutoff would read "+3.0".
 	it('shows a figure just below the cutoff one tenth under the cutoff', () => {
 		const tr = renderRow({ ...fixtureRow(0), deltaDps: 2.96, belowCutoff: true });
 		expect(within(tr).getByTestId('upgrades-delta-cell').textContent).toMatch(/^\+2\.9/);

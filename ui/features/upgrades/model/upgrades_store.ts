@@ -1,9 +1,3 @@
-/**
- * The tab's state as a zustand store, one per page `Sim`, built as wowsims' sim
- * store is (`ui/sim/state/sim_store.ts`). Its actions live next to the state; each
- * takes its next state from a pure function in `run_state.ts` or `settings_state.ts`.
- */
-
 import { subscribeWithSelector } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 
@@ -25,48 +19,27 @@ import {
 	withPrune,
 } from './settings_state';
 
-/**
- * A column sort in TanStack Table's `SortingState` shape, declared here so the
- * model imports no React package. Empty is the engine's order.
- */
 export type ResultsSort = Array<{ id: string; desc: boolean }>;
 
-/**
- * `sort`, `view`, `hiddenSources` and `exportFlavour` hold across runs and are saved
- * with the settings (`saved_settings.ts`). `view` is the toggles as the user set
- * them; `appliedToggles` drops those a run does not offer.
- */
 export type UpgradesData = {
 	run: RunState;
 	settings: SettingsState;
 	sort: ResultsSort;
 	view: ViewToggleState;
 	hiddenSources: readonly string[];
-	/** Saved under this name, so it keeps the British spelling: a rename would need a migration. */
 	exportFlavour: ExportFlavor;
 };
 
-/**
- * An action whose pure function returns the state it was given writes nothing and notifies nobody, as for a late row
- * from an older run.
- */
 export type UpgradesActions = {
-	/** The run's id comes from `run_session.ts`, which uses it to tell an older run's callbacks apart. */
 	startRun: (runId: number, startedAt: number, measuredOn?: MeasuredOn) => void;
 	landRow: (runId: number, row: RankedItem) => void;
 	requestStop: (runId: number) => void;
 	settleRun: (runId: number, outcome: RunOutcome) => void;
 	failRun: (runId: number, message: string) => void;
-	/**
-	 * The user's settings changes. Each applies the default gear sets for `scope` first, so the stored state matches what the
-	 * tab showed (`appliedSettings`), in one notification. `scope` is required, though it may be undefined, so a caller
-	 * cannot forget it and store a change the next render's defaults would overwrite.
-	 */
 	toggleExcludedSource: (key: string, scope: SettingsScope | undefined) => void;
 	toggleGearSet: (key: string, scope: SettingsScope | undefined) => void;
 	setPrune: (prune: boolean, scope: SettingsScope | undefined) => void;
 	setIterations: (iterations: number, scope: SettingsScope | undefined) => void;
-	/** The page's changes: a phase change, and the pool the page's phase offers once it has loaded (`follow_phase.ts`). */
 	resetForNewPhase: (poolSourceKeys: readonly string[]) => void;
 	dropUnofferedExclusions: (poolSourceKeys: readonly string[]) => void;
 	setSort: (sort: ResultsSort) => void;
@@ -78,10 +51,8 @@ export type UpgradesActions = {
 
 export type UpgradesState = UpgradesData & UpgradesActions;
 
-/** The settings a new store starts from, before the page's saved entry goes over them (`saved_settings.ts`). */
 export type InitialSettings = { iterations: number };
 
-/** What a store restores from storage over its initial settings: only the fields that read back valid. */
 export type RestoredTab = {
 	settings?: Partial<SettingsState>;
 	sort?: ResultsSort;
@@ -95,7 +66,6 @@ export type UpgradesStore = ReturnType<typeof createUpgradesStore>;
 export function createUpgradesStore(initial: InitialSettings, restored: RestoredTab = {}) {
 	return createStore<UpgradesState>()(
 		subscribeWithSelector((set): UpgradesState => {
-			// Returning the same state object is what makes zustand skip the write and the notification.
 			const setRun = (next: (run: RunState) => RunState) =>
 				set(state => {
 					const run = next(state.run);
@@ -115,10 +85,8 @@ export function createUpgradesStore(initial: InitialSettings, restored: Restored
 				sort: restored.sort ?? [],
 				view: { ...NO_VIEW_TOGGLES, ...restored.view },
 				hiddenSources: restored.hiddenSources ?? [],
-				// The token is the default: the raid awards the token, not the tier piece.
 				exportFlavour: restored.exportFlavour ?? 'token',
 
-				// A run leaves the sort alone: the column sort the user chose holds across runs.
 				startRun: (runId, startedAt, measuredOn) => setRun(() => runStarted(runId, startedAt, measuredOn)),
 				landRow: (runId, row) => setRun(run => rowLanded(run, runId, row)),
 				requestStop: runId => setRun(run => stopRequested(run, runId)),
@@ -154,10 +122,8 @@ export const selectHiddenSources = (state: UpgradesState): readonly string[] => 
 export const selectExportFlavor = (state: UpgradesState): ExportFlavor => state.exportFlavour;
 export const selectRunStatus = (state: UpgradesState): RunState['status'] => state.run.status;
 
-/** The signature the result on screen was measured on; none while a run is in flight, which is never stale. */
 export const selectSettledSignature = (state: UpgradesState): string | undefined =>
 	state.run.status === 'done' || state.run.status === 'stopped' ? state.run.measuredOn?.inputsSignature : undefined;
 
-/** The phase the ranking on screen ran at; none while no ranking has settled. */
 export const selectSettledPhase = (state: UpgradesState): ContentPhase | undefined =>
 	state.run.status === 'done' || state.run.status === 'stopped' ? state.run.result.assumptions.maxPhase : undefined;

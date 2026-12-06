@@ -1,10 +1,3 @@
-/**
- * Set breaks with no list: the break side measures every count of every worn set with the ladder
- * and charges a count only when it clears the noise check, on the model sim of
- * `testing/set_bonus_scenario.ts`. Each case stands for a kind of situation; its set is the
- * example. Every literal is derived by hand from that model.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -34,10 +27,8 @@ import { rankableSetPotential, type SetPotentialTerm, setPotentialTerms } from '
 
 type OutcomeTerm = Extract<SetPotentialTerm, { kind: 'outcome' }>;
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-/** One worn set's counts as [count, rounded dps, counted]. */
 const wornSetCountsOf = (ranking: ScenarioRanking, setId: number) =>
 	(ranking.wornSetLadder ?? []).filter(e => e.setId === setId).map(e => [e.count, e.dps === undefined ? undefined : Math.round(e.dps), e.counted]);
 
@@ -46,10 +37,6 @@ const pkgBreaks = (ranking: ScenarioRanking, setId: number, threshold: number) =
 
 describe('set breaks with no list', () => {
 	it('a worn bonus from a set no hand-kept table lists is measured and charged', async () => {
-		// Scenario kind: the player wears a non-tier set with bonuses at 2 and 4
-		// (dungeon, crafted, other classes' sets), and an upgrade package takes
-		// some of its pieces. Example: Wastewalker 659 worn 4/4, model 2pc 30 and
-		// 4pc 20, broken by a Malorne package.
 		const { ranking: r } = await runScenario({
 			worn: wornGear(WASTEWALKER),
 			pool: setPool({
@@ -71,8 +58,6 @@ describe('set breaks with no list', () => {
 		expectNear(bsvDps(r, 659, 4)!, 20, 0.5);
 		expectNear(bsvDps(r, 659, 2)!, 30, 0.5);
 		expect(bsvDps(r, 659, 3)).toBeUndefined();
-		// The 2pc package takes Wastewalker 4 -> 2: the 4pc only. The 4pc
-		// package takes it to 0: both.
 		expect(pkgBreaks(r, 640, 2)).toEqual([[659, 4]]);
 		expect(pkgBreaks(r, 640, 4)).toEqual([
 			[659, 4],
@@ -80,10 +65,6 @@ describe('set breaks with no list', () => {
 		]);
 		expectNear(netOf(r, 640, 2)!, 40, 0.5);
 		expectNear(netOf(r, 640, 4)!, 70, 0.5);
-		// The Mantle row breaks the 4pc alone (20, inside its deltaDps). Each
-		// eligible future names every worn bonus its bonus gear loses against the
-		// current gear, the row's own break included; count 3 has no model bonus
-		// and is within the noise.
 		const mantle = thRow(r, MALORNE.shoulder);
 		expectNear(mantle.deltaDps, 80, 0.5);
 		expect((mantle.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 659, threshold: 4, dps: 20 }]);
@@ -108,9 +89,6 @@ describe('set breaks with no list', () => {
 		const credit = rankableSetPotential(mantle, FLOOR);
 		expect(credit).toBeCloseTo(380, 9);
 		expect(mantle.deltaDps + credit).toBeCloseTo(bonusOf(r, 640, 4)!.packageDeltaDps!, 9);
-		// Bonus-gear rule: the credited bonus is the 4pc, and its term names the
-		// Wastewalker bonuses its gear loses. ON = model(credited gear) − model(G):
-		// four Malorne pieces 400 + 40 + 70 and no Wastewalker, 3510 − 3050.
 		const outcomes = setPotentialTerms(mantle.setContext, FLOOR).terms.filter((t): t is OutcomeTerm => t.kind === 'outcome');
 		expect(outcomes.map(t => [t.threshold, t.isCredited])).toEqual([
 			[2, false],
@@ -124,10 +102,6 @@ describe('set breaks with no list', () => {
 	});
 
 	it('a set whose only bonus needs 3 pieces is measured and charged', async () => {
-		// Scenario kind: a three-piece crafted set (cloth, leather, mail), which
-		// a `2 | 4` count type could not hold. Example: Primal Intent 619 worn
-		// 3/3, model 3pc 25, with a Thunderheart chest and the neutral chest 8283
-		// as candidates.
 		const { ranking: r } = await runScenario({
 			worn: wornGear(PRIMAL_INTENT),
 			pool: [
@@ -146,16 +120,10 @@ describe('set breaks with no list', () => {
 		const chest = thRow(r, THUNDERHEART.chest);
 		expectNear(chest.deltaDps, 75, 0.5);
 		expect((chest.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 619, threshold: 3, dps: 25 }]);
-		// The neutral chest pays the same loss inside its own sim: 120 − 25.
 		expectNear(thRow(r, NEUTRAL.chest[0]).deltaDps, 95, 0.5);
 	});
 
 	it('a set piece with its own id-keyed effect adds nothing to the charged break', async () => {
-		// Scenario kind: a worn set piece that the sim also gives an effect by
-		// its item id (hunter and warrior PvP gloves, `RegisterPvPGloveMod`; any
-		// `itemEffects[eq.ID]` entry). Example: Gladiator's Pursuit 586 worn as
-		// chest 28334 and gloves 28335, model 2pc 40 and a model id effect of 15
-		// on the gloves; a Thunderheart chest breaks the 2pc.
 		const { ranking: r } = await runScenario({
 			worn: wornGear(PURSUIT),
 			pool: [
@@ -167,9 +135,6 @@ describe('set breaks with no list', () => {
 			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3055, 0.5);
-		// The gloves are the second piece in slot order, so the ladder changes
-		// their set membership; they are a copy in both rungs, so the 15 is in
-		// neither. A rung with the real gloves would read 55.
 		expect(wornSetCountsOf(r, 586)).toEqual([[2, 40, true]]);
 		expectNear(bsvDps(r, 586, 2)!, 40, 0.5);
 		const chest = thRow(r, THUNDERHEART.chest);
@@ -178,11 +143,6 @@ describe('set breaks with no list', () => {
 	});
 
 	it('a set with bonuses above 4 pieces is measured at every worn count', async () => {
-		// Scenario kind: a set with bonuses at 6 or 8 pieces, which a count type
-		// or a ladder that stops at 4 would drop. Example: Cryptstalker 530 worn
-		// 8/8, model 2pc 10, 4pc 20, 6pc 30, 8pc 40, with Thunderheart shoulder,
-		// chest, hands and legs as candidates. (Not the head: its meta socket
-		// cannot be activated over this gemless gear, so the engine drops it.)
 		const candidates = [THUNDERHEART.shoulder, THUNDERHEART.chest, THUNDERHEART.hands, THUNDERHEART.legs];
 		const { ranking: r } = await runScenario({
 			worn: wornGear(CRYPTSTALKER),
@@ -208,14 +168,11 @@ describe('set breaks with no list', () => {
 			[7, 0, false],
 			[8, 40, true],
 		]);
-		// Each single takes the set 8 -> 7 and is charged the 8pc only.
 		for (const id of candidates) {
 			const row = thRow(r, id);
 			expectNear(row.deltaDps, 60, 0.5);
 			expect((row.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 530, threshold: 8, dps: 40 }]);
 		}
-		// The 2pc package takes it 8 -> 6 (the 8pc); the 4pc package 8 -> 4 (the
-		// 8pc and the 6pc, nothing for 7 and 5).
 		expect(pkgBreaks(r, 676, 2)).toEqual([[530, 8]]);
 		expect(pkgBreaks(r, 676, 4)).toEqual([
 			[530, 8],

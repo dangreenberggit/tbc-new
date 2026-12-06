@@ -16,17 +16,8 @@ import { MemoryStore } from './engine/seams/store';
 import { SIM_ORDER } from './engine/slots';
 import { itemEpFor } from './item_ep';
 
-/**
- * At `rankUpgrades`, a Stop placeholder for a ring or trinket worn in its second
- * slot names that slot, as its simmed row would. The page's database is the real
- * `assets/database/db.json`; the sim is a synthetic one, and nothing here asserts
- * on a DPS number.
- */
-
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', async importOriginal => {
 	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	// Read here, not through `testing/db_pool`: that module imports this one, and the mock would wait on itself.
 	const { UIDatabase } = await import('@generated/proto/ui');
 	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/database/db.json');
 	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
@@ -35,7 +26,6 @@ vi.mock('@sim/proto/database', async importOriginal => {
 });
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-/** Wowsims' mage P3 sword set: finger1 29305, finger2 32527, trinket1 30720, trinket2 29370. */
 const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gear_sets/p3ArcaneSword.gear.json'), 'utf8')) as {
 	items: Array<{ id?: number; enchant?: number; gems?: number[] }>;
 };
@@ -61,7 +51,6 @@ const skeleton = {
 	encounter: { duration: 180, targets: [{ level: 73 }] },
 } as unknown as RaidSimRequest;
 
-/** A DPS from the equipped ids, so swaps differ; calls `onRun` with the call count. */
 class SyntheticSimRunner implements SimRunner {
 	calls = 0;
 	constructor(private readonly onRun: (calls: number) => void) {}
@@ -100,7 +89,6 @@ describe('rankUpgrades: Stop placeholders for rings and trinkets', () => {
 					fights: new Map([[characterFightKey(ref, 'mage'), [summary]]]),
 					gear: new Map([[fightGearKey(summary), logged]]),
 				}),
-				// Run 1 is the baseline; stopping on run 2 leaves every candidate but the first unsimmed.
 				sim: new SyntheticSimRunner(calls => {
 					if (calls === 2) controller.abort();
 				}),
@@ -124,7 +112,6 @@ describe('rankUpgrades: Stop placeholders for rings and trinkets', () => {
 		expect(ranking.complete).toBe(false);
 		const rows = Object.keys(WORN).map(id => ranking.items.find(i => i.itemId === Number(id))!);
 		expect(rows.map(row => row.simmed)).toEqual([false, false, false, false]);
-		// The slot each row names, read as the tab reads it (`effectiveSlot`, `slotLabel`).
 		const named = Object.fromEntries(rows.map(row => [row.itemId, row.slotChoice ?? simSlotsForPoolSlot(row.slot)[0]]));
 		expect(named).toEqual(WORN);
 	});

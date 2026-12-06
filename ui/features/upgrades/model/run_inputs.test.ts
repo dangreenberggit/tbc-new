@@ -6,10 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { inputsSignature, type LiveInputsSource, pageInputsSignature } from './run_inputs';
 import type { RunSettings } from './run_state';
 
-/**
- * A page with one player wearing `itemIds`. Like the real `Player.toProto`, the
- * player proto carries the item database unless it is asked for the export form.
- */
 const page = (itemIds: number[], phase = 3): LiveInputsSource => ({
 	raid: {
 		toProto: forExport =>

@@ -19,7 +19,6 @@ describe('assumptionsLine', () => {
 		}
 	});
 
-	// The Arms set was written for P3 and Fury's for P1, so the phase in the line shows which set the talents picked.
 	it('says which phase an Arms or a Fury run’s EP weights were written for', () => {
 		const rankingP4 = { ...RANKING_FIXTURE, assumptions: { ...RANKING_FIXTURE.assumptions, maxPhase: 4 as const } };
 		expect(assumptionsLine(rankingP4, { epWeightsPreset: epWeightsPresetFor('warrior', [33, 28, 0]) })).toContain(
@@ -50,9 +49,6 @@ describe('assumptionsLine', () => {
 		expect(assumptionsLine(RANKING_FIXTURE, { epWeightsPreset: 'ret', host: dbPoolHost('ret') })).toMatch(/ · pool source: wowsims db \(\d+ entries\)/);
 	});
 
-	// A replayed run and a loaded fixture record no EP-weights preset, but the page's pool is still known. 1042 is the
-	// ret-p3 pool size under include-unticked, measured like the cells of `pool_source.cells.fixture.json`; re-pin the way
-	// `pool_source.test.ts` says.
 	it('names the page’s pool and no EP weights when no set is known', () => {
 		const line = assumptionsLine(RANKING_FIXTURE, { host: dbPoolHost('ret') });
 		expect(line).toContain(' · pool source: wowsims db (1042 entries)');
@@ -84,7 +80,6 @@ describe('noteConsoleLines', () => {
 			'[upgrades] Warglaive of Azzinoth: This item was not ranked in this slot, because its sim failed.\nitem 32837, slot mainhand\npanic: runtime error\ngoroutine 1 [running]:\nmain.main()',
 		]);
 		expect(noteConsoleLines([{ field: 'hit cap', detail: 'Kept the worn hit gems.' }])).toEqual([]);
-		// The page shows no error, so each failure's whole error goes to the console.
 		const failed = (error: string) => ({ field: 'set', detail: 'Its sim failed.', error });
 		expect(noteConsoleLines([failed('HTTP 500 from /raidSimAsync')])).toEqual(['[upgrades] set: Its sim failed.\nHTTP 500 from /raidSimAsync']);
 		expect(noteConsoleLines([failed(' \n')])).toEqual([]);

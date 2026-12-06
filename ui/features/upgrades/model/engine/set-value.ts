@@ -1,31 +1,12 @@
-/**
- * The value of completing a set bonus: which pieces to add, and the bonus left after their
- * own value is taken out. Pure functions, no sims.
- */
-
 import { getItem } from './items';
 import type { PoolEntry } from './pool';
 import type { SimObservation } from './seams/sim-runner';
 import type { SimItemSpec } from './slots';
 
-/**
- * A piece count of 2 or more at which a set may have a bonus. A plain number, not a union:
- * the Go sim keys bonuses at whatever counts a set defines (3, 6, 8), and every count a
- * swap loses is measured.
- */
 export type SetThreshold = number;
 
-/**
- * The counts tried when completing a set, and the counts checked for a lost bonus with
- * `isBonusImplemented` when `measureSetBonuses` is off.
- */
 export const SET_THRESHOLDS: readonly SetThreshold[] = [2, 4];
 
-/**
- * Whether losing `setId`'s `count`-piece bonus counts as a break: `isBonusImplemented` by
- * default, or with `measureSetBonuses`, whether `measureWornSetCounts` measured that
- * bonus above noise.
- */
 export type CountsAsBreak = (setId: number, count: number) => boolean;
 
 export type UnmeasuredReason =
@@ -34,26 +15,22 @@ export type UnmeasuredReason =
 	| 'sim-failed'
 	| 'repair-failed'
 	| 'unmeasurable-at-this-worn-count'
-	/**
-	 * The set screen dropped the set. Kept for saved rankings that carry it; a dropped set
-	 * now has no entry and `ranking.setScreen` records it.
-	 */
 	| 'screened-out';
 
-/**
- * Which (setId, threshold) bonuses a ranking without `measureSetBonuses` measures; with
- * it, every lost count is measured by `measureWornSetCounts`. Do not extend this table:
- * the tab keeps no list of implemented set bonuses.
- */
+const JUSTICAR_BATTLEGEAR_SET_ID = 626;
+const CRYSTALFORGE_BATTLEGEAR_SET_ID = 629;
+const LIGHTBRINGER_BATTLEGEAR_SET_ID = 680;
+const MALORNE_HARNESS_SET_ID = 640;
+const NORDRASSIL_HARNESS_SET_ID = 641;
+const THUNDERHEART_HARNESS_SET_ID = 676;
+
 const IMPLEMENTED_IN_SIM: Record<number, Partial<Record<SetThreshold, boolean>>> = {
-	// Justicar 2pc only scales Judgement of the Crusader (sim/paladin/seals.go), which the
-	// default ret APL casts only before the pull, so it is treated as near 0 DPS.
-	626: { 2: false, 4: true }, // Justicar Battlegear
-	629: { 2: true, 4: true }, // Crystalforge Battlegear
-	680: { 2: true, 4: true }, // Lightbringer Battlegear
-	640: { 2: true, 4: true }, // Malorne Harness
-	641: { 2: false, 4: true }, // Nordrassil Harness
-	676: { 2: true, 4: true }, // Thunderheart Harness
+	[JUSTICAR_BATTLEGEAR_SET_ID]: { 2: false, 4: true },
+	[CRYSTALFORGE_BATTLEGEAR_SET_ID]: { 2: true, 4: true },
+	[LIGHTBRINGER_BATTLEGEAR_SET_ID]: { 2: true, 4: true },
+	[MALORNE_HARNESS_SET_ID]: { 2: true, 4: true },
+	[NORDRASSIL_HARNESS_SET_ID]: { 2: false, 4: true },
+	[THUNDERHEART_HARNESS_SET_ID]: { 2: true, 4: true },
 };
 
 export function isBonusImplemented(setId: number, threshold: SetThreshold): boolean {
@@ -71,15 +48,10 @@ export function setCounts(equipment: readonly SimItemSpec[]): Map<number, number
 	return counts;
 }
 
-/** The slots of `equipment` that hold a piece of `setId`, in slot order. */
 export function setPieceSlots(equipment: readonly SimItemSpec[], setId: number): number[] {
 	return equipment.flatMap((spec, i) => (spec.id && getItem(spec.id)?.setId === setId ? [i] : []));
 }
 
-/**
- * The piece count in the name of a bonus the sim lists (`<set> (<n>pc)`), or
- * undefined for a name without one.
- */
 export function bonusCountOf(bonusName: string): number | undefined {
 	const match = / \((\d+)pc\)$/.exec(bonusName);
 	return match ? Number(match[1]) : undefined;
@@ -106,7 +78,6 @@ export function nextImplementedThreshold(setId: number, piecesAfterSwap: number)
 	return null;
 }
 
-/** An item put into one sim slot of current gear. */
 export type PlacedItem = {
 	itemId: number;
 	slotIndex: number;
@@ -114,12 +85,8 @@ export type PlacedItem = {
 
 export type AddedPiecesResult = { ok: true; piecesWorn: number; addedPieces: PlacedItem[] } | { ok: false; reason: 'insufficient-pieces' };
 
-/**
- * One item's own DPS change, used to pick the pieces that complete a set and to take their
- * value out of the gain of wearing them together. `deltaDps` must be candidate minus
- * baseline from the same run, so the offset both readings share cancels in
- * `computeBonusDps`; moving it onto another baseline would bring the offset back.
- */
+// deltaDps must be candidate minus baseline from the same run: computeBonusDps
+// relies on the offset both readings share cancelling.
 export type OwnDelta = {
 	itemId: number;
 	slotIndex: number;
@@ -196,7 +163,6 @@ export type BrokenSetBonus = {
 
 export const bonusKey = (b: { setId: number; threshold: number }): string => `${b.setId}:${b.threshold}`;
 
-/** Lost bonus counts that `countsAsBreak` accepts, highest first; no list decides which exist. */
 export function brokenThresholds(setId: number, before: number, after: number, countsAsBreak: CountsAsBreak = isBonusImplemented): SetThreshold[] {
 	const broken: SetThreshold[] = [];
 	for (let t = before; t > after && t >= 2; t--) {
@@ -205,11 +171,6 @@ export function brokenThresholds(setId: number, before: number, after: number, c
 	return broken;
 }
 
-/**
- * Every worn bonus the added pieces break, one entry per lost count `countsAsBreak` accepts,
- * sorted by `setId` then descending threshold. Taking a set from 4 to 0 loses both the
- * 4pc and the 2pc, and both are charged.
- */
 export function brokenSetBonuses(
 	equipment: readonly SimItemSpec[],
 	addedPieces: readonly PlacedItem[],
@@ -248,10 +209,6 @@ export function brokenSetBonuses(
 	return broken.sort((a, b) => (a.setId !== b.setId ? a.setId - b.setId : b.threshold - a.threshold));
 }
 
-/**
- * How one broken worn bonus shows up in a raw `bonusDps`, for `netInflation`. The 2pc
- * fields are 0 when the added pieces are the 2pc.
- */
 export type InflationTerm = {
 	piecesBreakingAlone: number;
 	twoPcPiecesBreakingAlone: number;
@@ -260,13 +217,6 @@ export type InflationTerm = {
 	brokenBonusDps: number;
 };
 
-/**
- * How much a raw `bonusDps` overstates the bonus because of worn bonuses the added pieces
- * break. Each broken bonus costs `brokenBonusDps` in the gain of the added pieces, in each
- * own swap and in the raw 2pc value, and `computeBonusDps` subtracts the last two. At
- * worn 4 a wrong sign on `allTwoPcPiecesBreak` gives the same answer, so it shows only at
- * other worn counts.
- */
 export function netInflation(terms: readonly InflationTerm[]): number {
 	return terms.reduce(
 		(sum, k) => sum + (k.piecesBreakingAlone - k.twoPcPiecesBreakingAlone - k.allPiecesBreak + k.allTwoPcPiecesBreak) * k.brokenBonusDps,
@@ -276,7 +226,6 @@ export function netInflation(terms: readonly InflationTerm[]): number {
 
 export type DpsSample = { dps: number; se: number };
 
-/** One sim's DPS, with the standard error of its mean over `iterations`. */
 export function sampleOf(observation: Pick<SimObservation, 'dps' | 'stdev'>, iterations: number): DpsSample {
 	return { dps: observation.dps, se: observation.stdev / Math.sqrt(iterations) };
 }
@@ -303,16 +252,8 @@ export type BonusDpsResult = {
 	se: number;
 };
 
-/** When the row's own set bonus may be inside its measured gain. */
 export type SelfSetConfound = {
 	threshold: SetThreshold;
-	/**
-	 * The value of the bonus at `threshold`, measured by simming two added pieces
-	 * together, and already added back into the 4pc `bonusDps`. Absent when no two added
-	 * pieces broke nothing alone and together, or that sim or its repair failed. The 4pc
-	 * `bonusDps` then still has the 2pc charged once per added piece past the first, and
-	 * `applyNetCorrection` (set-bonus-net.ts) leaves its `bonusDpsNet` unset.
-	 */
 	dps?: number;
 };
 

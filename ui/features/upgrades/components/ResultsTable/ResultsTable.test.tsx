@@ -9,14 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow } from '../../testing/ranking_fixture';
 
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
-// The icon lookup fetches from wowhead; the row's own cells are under test.
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
-// Every row, so the assertions are about the table's order rather than what it windowed; `useVirtualRows.test.tsx` covers the windowing.
-// One `measureRow` for every render, as the real hook's `virtualizer.measureElement` is. With a new ref each render,
-// every memoized row renders again, so a test cannot see a row that skipped a render it needed.
 vi.mock('../../hooks/useVirtualRows', () => {
 	const measureRow = () => {};
 	return { useVirtualRows: (keys: readonly string[]) => ({ indexes: keys.map((_key, index) => index), paddingTop: 0, paddingBottom: 0, measureRow }) };
@@ -32,7 +27,6 @@ type RankedItem = import('../../model/engine/rank').RankedItem;
 loadEnglishBundles({ character: true });
 
 const CONTEXT: RowContext = { itemOf: () => undefined, sim: fakeTabHost().sim, rankingContext: {}, gearSetBadgesOf: () => [], bisHeadingsOf: () => [] };
-// Neither Item order nor best first, so each Item sort, either direction, moves every row.
 const FOUR = [fixtureRow(0), fixtureRow(3), fixtureRow(1), fixtureRow(2)];
 
 const cellsOf = (row: HTMLElement | undefined) =>
@@ -45,13 +39,10 @@ const cellsOf = (row: HTMLElement | undefined) =>
 const rowsOf = (table: HTMLElement) => within(table).getAllByTestId('upgrades-result-row');
 const namesOf = (table: HTMLElement) => rowsOf(table).map(row => within(row).getByTestId('upgrades-item-name').textContent);
 const positionsOf = (table: HTMLElement) => rowsOf(table).map(row => cellsOf(row)[0]);
-// What a test driving the page reads of each row: `data-index`, the item and the Rank cell.
 const placesOf = (table: HTMLElement) => rowsOf(table).map(row => [row.dataset.index, row.dataset.itemId, cellsOf(row)[0]]);
 const ID_BY_NAME = new Map(FOUR.map(row => [row.name, String(row.itemId)]));
-/** The places `placesOf` reads when the rows of `FOUR` with these names are shown in this order. */
 const placesFor = (names: readonly string[]) => names.map((name, index) => [String(index), ID_BY_NAME.get(name), String(index + 1)]);
 
-// A page per test, so a sort one test stores does not reach the next.
 let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
@@ -60,7 +51,6 @@ const onPage = (node: ReactNode) => <SimHostProvider host={host}>{node}</SimHost
 const storeSort = (sorting: SortingState) => upgradesStoreFor(host).getState().setSort(sorting);
 const storedSort = () => selectSort(upgradesStoreFor(host).getState());
 
-/** A table with no head, as the below-cutoff group composes it. */
 const Bare = ({ rows }: { rows: readonly RankedItem[] }) => {
 	const table = useResultsTable(rows, CONTEXT);
 	return (
@@ -70,7 +60,6 @@ const Bare = ({ rows }: { rows: readonly RankedItem[] }) => {
 	);
 };
 
-/** A settled table with its sortable head, as the shortlist composes it. */
 const Sortable = ({ rows }: { rows: readonly RankedItem[] }) => {
 	const table = useResultsTable(rows, CONTEXT);
 	return (
@@ -81,7 +70,6 @@ const Sortable = ({ rows }: { rows: readonly RankedItem[] }) => {
 	);
 };
 
-/** A table under another table's head, as the below-cutoff group sits under a shortlist. */
 const UnderAnotherHead = ({ rows }: { rows: readonly RankedItem[] }) => {
 	const table = useResultsTable(rows, CONTEXT);
 	return (
@@ -105,7 +93,6 @@ describe('ResultsTable', () => {
 
 		rerender(bare([first, second]));
 		expect(getByTestId('upgrades-results-table').querySelector(`[data-item-id="${second.itemId}"]`)).toBe(before);
-		// The kept row moved down one place, so it renders its new index and rank.
 		expect(placesOf(getByTestId('upgrades-results-table'))).toEqual(placesFor([first.name, second.name]));
 	});
 
@@ -119,19 +106,19 @@ describe('ResultsTable', () => {
 
 	it('marks the sorted column for assistive tech, and stores the sort of the header clicked', () => {
 		storeSort([{ id: 'delta_dps', desc: true }]);
-		const { getByTestId, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole, getByTestId, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
 
 		const ariaSorts = getAllByRole('columnheader').map(th => th.getAttribute('aria-sort'));
 		expect(ariaSorts).toEqual([null, 'none', 'descending', 'none', 'none', null, null]);
-		expect(getByTestId('upgrades-sort-delta_dps').textContent).toBe('DPS▼sorted descending');
+		expect(getByRole('button', { name: /^DPS/ }).textContent).toBe('DPS▼sorted descending');
 
-		fireEvent.click(getByTestId('upgrades-sort-source'));
+		fireEvent.click(getByRole('button', { name: /^Source/ }));
 		expect(storedSort()).toEqual([{ id: 'source', desc: true }]);
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: false }]);
-		expect(getByTestId('upgrades-sort-item').textContent).toBe('Item▲sorted ascending');
+		expect(getByRole('button', { name: /^Item/ }).textContent).toBe('Item▲sorted ascending');
 		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual([
 			"Cataclysm's Edge",
 			'Cursed Vision of Sargeras',
@@ -141,38 +128,37 @@ describe('ResultsTable', () => {
 	});
 
 	it('renumbers the rows it moves when a header is clicked on a table already shown', () => {
-		const { getByTestId } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole, getByTestId } = render(onPage(<Sortable rows={FOUR} />));
 		const table = getByTestId('upgrades-results-table');
 		const elementsBefore = new Map(rowsOf(table).map(row => [row.dataset.itemId, row]));
 		expect(placesOf(table)).toEqual(placesFor(FOUR.map(row => row.name)));
 
 		const ascending = ["Cataclysm's Edge", 'Cursed Vision of Sargeras', 'Torch of the Damned', "Vengeful Gladiator's Greatsword"];
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
 		expect(placesOf(table)).toEqual(placesFor([...ascending].reverse()));
-		// Moved, not rebuilt: each row is the element it was, so the memoized row had to render its new place.
 		expect(rowsOf(table).every(row => elementsBefore.get(row.dataset.itemId) === row)).toBe(true);
 
-		fireEvent.click(getByTestId('upgrades-sort-item'));
+		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: false }]);
 		expect(placesOf(table)).toEqual(placesFor(ascending));
 		expect(rowsOf(table).every(row => elementsBefore.get(row.dataset.itemId) === row)).toBe(true);
 	});
 
 	it('replaces the sort on a shift-click rather than adding a second column', () => {
-		const { getByTestId } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole } = render(onPage(<Sortable rows={FOUR} />));
 
-		fireEvent.click(getByTestId('upgrades-sort-source'));
-		fireEvent.click(getByTestId('upgrades-sort-item'), { shiftKey: true });
+		fireEvent.click(getByRole('button', { name: /^Source/ }));
+		fireEvent.click(getByRole('button', { name: /^Item/ }), { shiftKey: true });
 		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
 	});
 
 	it('has a plain head with no sort buttons while a run is in flight, and shows the rows landed so far best first whatever the stored sort', () => {
 		storeSort([{ id: 'item', desc: false }]);
-		const { getByTestId, queryByTestId } = render(onPage(<ProvisionalResultsTable landedRows={FOUR} rowContext={CONTEXT} />));
+		const { getByTestId, queryByRole } = render(onPage(<ProvisionalResultsTable landedRows={FOUR} rowContext={CONTEXT} />));
 
 		expect(getByTestId('upgrades-results-table').dataset.provisional).toBe('true');
-		expect(queryByTestId('upgrades-sort-item')).toBeNull();
+		expect(queryByRole('button', { name: /^Item/ })).toBeNull();
 		expect(within(getByTestId('upgrades-results-table')).getAllByRole('columnheader')).toHaveLength(7);
 		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual([
 			'Torch of the Damned',

@@ -1,12 +1,3 @@
-/**
- * The run-time pool over db.json and each spec's presets, for tests: what `buildPool`
- * gives a live page, without a `Sim` or a `Player`. The presets come from
- * `model/pool_source.presets.fixture.json`: each DPS spec's preset gear sets (name, declared phase,
- * `group` where the preset has one, item ids) as its config lists them. After a preset
- * change, copy each changed set from the spec's `presets.ts` and the `gear_sets/` file it imports,
- * then re-pin the pool sizes as `model/pool_source.test.ts` says.
- */
-
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,14 +33,11 @@ export const TEST_SOURCE_DB: SourceDb = {
 	getNpc: id => npcsById.get(id) ?? null,
 	getItemById: testItem,
 };
-// JSON values only: the file's shape is stated by `TierExchange`, never derived from the import.
 export const TEST_EXCHANGE = indexExchange(tierExchange as TierExchange);
 export const testSourcesOf = (item: UIItem) => itemSourcesFromDb(item, TEST_SOURCE_DB, TEST_EXCHANGE);
 
-// JSON values only: the fixture's shape is asserted here, never derived from the import.
 export const TEST_PRESETS = (presetsFixture as { specs: Record<string, PresetGearSet[]> }).specs;
 
-/** Built by inverting `specIdFor` from `run.ts`, so the two cannot drift; `pool_source.test.ts` checks it covers every preset spec. */
 export const PROTO_SPEC_BY_SPEC_ID = Object.fromEntries(
 	Object.values(Spec)
 		.filter((spec): spec is Spec => typeof spec === 'number')
@@ -67,7 +55,6 @@ const canEquipFor = (spec: SpecId) => {
 export const dbPoolFor = (spec: SpecId, phase: number, policy: HeroicFiveManPolicy = HEROIC_FIVE_MAN_POLICY): PoolEntry[] =>
 	selectPool(TEST_DB.items, canEquipFor(spec), TEST_PRESETS[spec]!, TEST_MISSING_IDS, phase, policy, testSourcesOf);
 
-/** The parts of the page that `poolFor` reads, backed by the test database and the spec's presets, so tests get a live page's pool without a `Sim`. */
 export const dbPoolHost = (spec: SpecId) =>
 	({
 		sim: { db: { getAllItems: () => TEST_DB.items, ...TEST_SOURCE_DB } },

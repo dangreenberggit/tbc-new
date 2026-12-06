@@ -1,5 +1,3 @@
-/** A `GearSource` that replays recorded fights and gear, for tests. */
-
 import type { FightSummary, GearSource, LoggedGear } from '../model/engine/seams/gear-source';
 import type { CharacterRef, FightRef, SpecId } from '../model/engine/types';
 

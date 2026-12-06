@@ -1,13 +1,7 @@
-/**
- * Replicate seeds: the seeds the replication sims run at, and the guard on seeds closer than
- * the iteration count, on the model sim of `testing/set_bonus_scenario.ts`.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import { runScenario, SCREEN_RUN_SCENARIO } from '../testing/set_bonus_scenario';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe('Replicate seeds', () => {

@@ -2,11 +2,6 @@ import type { UIItem } from '@generated/proto/ui';
 import { getPVPSeasonFromItem, isPVPItem } from '@sim/proto/items';
 import type { Sim } from '@sim/sim';
 
-/**
- * Whether the gear selector's `ItemSource` (`ui/features/gear/components/SelectorModal/ItemSource.tsx`)
- * renders anything for `item`. A component cannot tell its parent it rendered nothing, so this
- * follows its branches in order; `gear_selector_source.test.tsx` fails when the two disagree.
- */
 export function itemSourceShows(item: UIItem, sim: Sim): boolean {
 	const pvpShows = () => isPVPItem(item) && Boolean(getPVPSeasonFromItem(item));
 	const [first] = item.sources;
@@ -20,12 +15,6 @@ export function itemSourceShows(item: UIItem, sim: Sim): boolean {
 	return source.oneofKind === 'soldBy';
 }
 
-/**
- * The boss an npc name holds when `tools/database/atlasloot.go` overran its AtlasLoot
- * key, else undefined: on some Tier 0.5 boss lines its lazy pattern runs past the
- * key, naming npc 16097 `Isalien"].." - "..format(AL["Tier %s Sets`. The key's
- * closing `"]` marks the overrun; a real name with quotes (`Eric "The Swift"`) has none.
- */
 export function nameBeforeOverrunKey(name: string): string | undefined {
 	const end = name.indexOf('"]');
 	return end === -1 ? undefined : name.slice(0, end);

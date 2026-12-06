@@ -12,15 +12,8 @@ export interface SourcesDialogProps {
 	onToggle: (key: string) => void;
 }
 
-/** Which item sources the run's pool keeps: raids first, then the other sources. */
 export const SourcesDialog = ({ open, onOpenChange, sources, excluded, onToggle }: SourcesDialogProps) => (
-	<Dialog
-		open={open}
-		onOpenChange={onOpenChange}
-		testId="upgrades-sources-dialog"
-		size="md"
-		bodyGap="gap-3"
-		title={i18n.t('upgrades_tab.settings.sources_title', { ns: 'upgrades' })}>
+	<Dialog open={open} onOpenChange={onOpenChange} size="md" bodyGap="gap-3" title={i18n.t('upgrades_tab.settings.sources_title', { ns: 'upgrades' })}>
 		<SourceSection
 			title={i18n.t('upgrades_tab.settings.sources_section_raids', { ns: 'upgrades' })}
 			options={sources.raids}

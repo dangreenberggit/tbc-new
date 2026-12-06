@@ -6,7 +6,6 @@ import { useId } from 'react';
 
 const PHASES = [Phase.Phase1, Phase.Phase2, Phase.Phase3, Phase.Phase4, Phase.Phase5];
 
-/** The page's content phase, the same setting the gear picker's phase filter writes. */
 export const PhaseSelector = () => {
 	const sim = useSim();
 	const id = useId();

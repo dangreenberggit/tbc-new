@@ -10,7 +10,6 @@ import { createUpgradesStore } from '../model/upgrades_store';
 import { fakeTabHost, flushPromises, memoryStorage } from '../testing/fake_tab_host';
 import { numberSettingSource, upgradesStoreFor } from './useUpgradesStore';
 
-// The pool is built from the page's item database, which a unit test does not load (`pool_source.test.ts` covers the real one).
 vi.mock('../model/data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('../model/data/data')>()),
 	poolFor: () => [{ itemId: 1, name: 'item 1', slot: 'head', phase: 3, source: { kind: 'raid', zone: 'Black Temple' } }],
@@ -18,7 +17,6 @@ vi.mock('../model/data/data', async importOriginal => ({
 
 describe('upgradesStoreFor', () => {
 	const storage = memoryStorage();
-	// A new `Sim` is a page load; the spec prefix is the sim's `specStorageKey`. SpecUnknown has no ranking data, so no phase subscription is made.
 	const pageFor = (specPrefix: string) =>
 		upgradesStoreFor(
 			fakeTabHost({ sim: { env: { storage } }, player: { getSpec: () => Spec.SpecUnknown }, getStorageKey: (part: string) => specPrefix + part }),
@@ -44,11 +42,6 @@ describe('upgradesStoreFor and the page’s phase', () => {
 	const KEY = `__upgrades_test${UPGRADES_SETTINGS_STORAGE_KEY}`;
 	const savedSettings = (settings: object) => ({ [KEY]: JSON.stringify({ version: SAVED_VERSION, settings }) });
 
-	/**
-	 * A ret page over `storage` at `phase`, whose sim finishes its start-up when the test calls `finishInit`. `load`
-	 * is the page's own settings load, which the page queues on that start-up before any tab code runs
-	 * (`app/individual_sim_ui.tsx`, `waitForInit().then(... loadSettings())`).
-	 */
 	const retPage = (storage: ReturnType<typeof memoryStorage>, phase: number, load?: (setPhase: (phase: number) => void) => void) => {
 		const simStore = createSimStore();
 		const setPhase = (next: number) => patchSlice(simStore, 'sim', { phase: next });
@@ -80,7 +73,6 @@ describe('upgradesStoreFor and the page’s phase', () => {
 		const first = retPage(storage, 3);
 		const store = upgradesStoreFor(first.host);
 		await first.finishInit();
-		// A write with a scope is what stores that scope's defaults, as in production.
 		store.getState().setPrune(true, { specPhase: 'ret:3', defaultGearSetKeys: ['preset:3:P3'], poolSourceKeys: [] });
 		first.setPhase(4);
 
@@ -108,7 +100,6 @@ describe('numberSettingSource', () => {
 		const listener = vi.fn();
 		const unsubscribe = numberSettingSource('iterations').storeSubscribe(store)(listener);
 
-		// `batch` logs an error thrown inside it rather than throwing, so the count is read here and asserted after.
 		let callsInBatch = -1;
 		batch(() => {
 			store.getState().setIterations(2000, undefined);

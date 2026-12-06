@@ -27,7 +27,6 @@ const rowA = fixtureRow(0);
 const SETTINGS = { iterations: 500 };
 const SIGNATURE = 'page and settings';
 
-/** A run the test drives by hand: it keeps each call's deps and settles when told to. */
 const controllableRun = () => {
 	const calls: Array<{ deps: RunDeps; settle: (result: RunOutcome) => void }> = [];
 	const runFn: RunFn = (_host, _settings, deps) => new Promise(resolve => calls.push({ deps, settle: resolve }));
@@ -39,7 +38,6 @@ const controllableRun = () => {
 	return { runFn, call };
 };
 
-/** A fresh page per case, so each case gets its own tab store (the store is keyed by the page's `Sim`). */
 const mount = (runFn: RunFn) => {
 	const host = fakeTabHost({
 		player: { getGear: () => ({ getEquippedItems: () => [] }), getSpec: () => Spec.SpecRetributionPaladin, getTalentTreePoints: () => [] },
@@ -54,7 +52,6 @@ beforeEach(() => {
 	contexts.length = 0;
 });
 
-// The session's own behavior is `model/run_session.test.ts`; this is the hook's wiring to the page's store.
 describe('useUpgradesRun', () => {
 	it('runs into the page’s tab store, from idle through landed rows to done', async () => {
 		const { runFn, call } = controllableRun();

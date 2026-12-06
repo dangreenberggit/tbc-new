@@ -1,9 +1,3 @@
-/**
- * The close-calls partner rule: a row's partner sets whose estimates are close are each simmed,
- * and the better sim wins, on the model sim of `testing/set_bonus_scenario.ts`. Every literal is
- * derived by hand from that model.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -24,13 +18,8 @@ import {
 } from '../testing/set_bonus_scenario';
 import { rankableSetPotential, setCreditUnmeasured } from './engine/set-potential';
 
-// The engine reads items and gems through `Database.getSync()`; the real class over the test database stands in for the page's.
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-// Nothing worn; Thunderheart Chestguard 110, Gauntlets 100, Leggings 100;
-// +20 when the Gauntlets and Leggings are worn together. The sum-of-singles
-// estimate for the Gauntlets row's 2pc prefers the Chestguard (210 against 200), but the
-// Leggings gear sims higher (270 against 260).
 const PARTNER_CHOICE_SCENARIO: Scenario = {
 	worn: wornGear({}),
 	pool: [
@@ -45,22 +34,13 @@ const PARTNER_CHOICE_SCENARIO: Scenario = {
 
 describe('the close-calls partner rule', () => {
 	it('two partner sets within the margin are both simmed, and the better sim wins', async () => {
-		// Scenario kind: a row whose partner sets' estimates are close, while
-		// their pieces' stats interact so that the estimate's order is wrong.
-		// Example: PARTNER_CHOICE_SCENARIO, the Thunderheart Gauntlets row's 2pc.
 		const { ranking: r } = await runScenario(PARTNER_CHOICE_SCENARIO);
 		const hands = thRow(r, THUNDERHEART.hands);
 		expect(futureOf(hands, 2)?.partnerRule).toBe('close-calls');
 		expect(futureOf(hands, 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.legs]);
-		// model(G + Gauntlets + Leggings) − model(G) = 200 + 50 + 20.
 		expect(futureOf(hands, 2)?.bonusGearDps).toBeCloseTo(270, 9);
 		expect(rankableSetPotential(hands, FLOOR)).toBeCloseTo(170, 9);
-		// The Chestguard row's two sets tie on estimate and on sim (260 each):
-		// the estimate's tie-break, the lower id.
 		expect(futureOf(thRow(r, THUNDERHEART.chest), 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.hands]);
-		// Choices sim chest + hands (the 2pc package, from the store), chest +
-		// legs and hands + legs once each, then the two chosen gears come from
-		// the store.
 		expect(r.bonusGearSims).toEqual({
 			partnerRule: 'close-calls',
 			gears: 2,
@@ -70,9 +50,6 @@ describe('the close-calls partner rule', () => {
 	});
 
 	it('only a set within 31.87 of the best estimate is simmed', async () => {
-		// The margin's edge: Leggings at 79 (estimate 31 below the
-		// Chestguard's) or 78 (32 below), +40 with the Gauntlets, so the
-		// Leggings gear sims 269 or 268 against the Chestguard's 260.
 		const handsPieces = async (legs: number) => {
 			const { ranking } = await runScenario({
 				...PARTNER_CHOICE_SCENARIO,
@@ -90,10 +67,8 @@ describe('the close-calls partner rule', () => {
 	});
 
 	it('a candidate whose sim fails is skipped; when every one fails, the sum-of-singles choice stands', async () => {
-		// Real (not copied) Thunderheart pieces worn, in slot order.
 		const realTh = (ids: readonly number[]) => [CHEST_SLOT, HANDS_SLOT, LEGS_SLOT].map(slot => ids[slot]!).filter(id => id !== 0 && id < COPY_OFFSET);
 		const isGear = (ids: readonly number[], want: readonly number[]) => JSON.stringify(realTh(ids)) === JSON.stringify(want);
-		// Only the Gauntlets + Leggings gear fails: the Chestguard wins.
 		const one = await runScenario({
 			...PARTNER_CHOICE_SCENARIO,
 			failWhen: ids => isGear(ids, [THUNDERHEART.hands, THUNDERHEART.legs]),
@@ -101,14 +76,7 @@ describe('the close-calls partner rule', () => {
 		const oneHands = thRow(one.ranking, THUNDERHEART.hands);
 		expect(futureOf(oneHands, 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.chest]);
 		expect(futureOf(oneHands, 2)?.bonusGearDps).toBeCloseTo(260, 9);
-		// Every row's 2pc is measured on a partner set whose sim worked, so no
-		// line says the 2pc went unmeasured. The 3pc's same-gear check sims wear
-		// the failing Gauntlets and Leggings with a copied Chestguard, so the 3pc
-		// line is true.
 		expect(setSkipLines(one.ranking)).toEqual([simFailedLine(3)]);
-		// Both of the Gauntlets row's gears fail: the row keeps the
-		// sum-of-singles estimate's choice, the
-		// Chestguard, whose bonus-gear sim fails again, so the row is unmeasured.
 		const both = await runScenario({
 			...PARTNER_CHOICE_SCENARIO,
 			failWhen: ids => isGear(ids, [THUNDERHEART.hands, THUNDERHEART.legs]) || isGear(ids, [THUNDERHEART.chest, THUNDERHEART.hands]),
@@ -117,7 +85,6 @@ describe('the close-calls partner rule', () => {
 		expect(futureOf(bothHands, 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.chest]);
 		expect(futureOf(bothHands, 2)?.bonusGearDps).toBeUndefined();
 		expect(setCreditUnmeasured(bothHands.setContext)).toBe(true);
-		// the bonus-gear sims' error reaches the player.
 		expect(setSkipLines(both.ranking)).toContainEqual(simFailedLine(2, true));
 	});
 });

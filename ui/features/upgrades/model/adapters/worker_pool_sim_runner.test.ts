@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RaidSimRequest } from '../engine/seams/sim-runner';
 
-// A unit test starts no sim workers, so the pool answers the stats call and the sim itself.
 const computeStats = vi.fn();
 const raidSimAsync = vi.fn();
 vi.mock('@sim/workers/worker_pool', async importOriginal => ({
@@ -51,7 +50,6 @@ describe('workerCountFor', () => {
 		expect(workerCountFor(env('6', { hardwareConcurrency: 3 }))).toBe(3);
 		expect(workerCountFor(env('6', { hardwareConcurrency: 1 }))).toBe(2);
 		expect(workerCountFor(env('6', { deviceMemoryGiB: 1 }))).toBe(2);
-		// A browser with no memory figure gets the default of four as its memory cap.
 		expect(workerCountFor(env('6', { deviceMemoryGiB: undefined }))).toBe(4);
 	});
 });
@@ -119,7 +117,6 @@ describe('WorkerPoolSimRunner.run', () => {
 	describe('iterations done', () => {
 		const request = { raid: { parties: [] }, encounter: { duration: 180 } } as unknown as RaidSimRequest;
 		const result = { iterationsDone: 1000, raidMetrics: { dps: { avg: 1000, stdev: 5 }, parties: [] } };
-		// The pool reports a sim's iterations as wowsims' Bulk sim reads them (`features/bulk/model/progress.ts:46-67`).
 		const reporting = (answer: unknown) => async (_request: unknown, onProgress: (p: { completedIterations: number; totalIterations: number }) => void) => {
 			onProgress({ completedIterations: 400, totalIterations: 1000 });
 			onProgress({ completedIterations: 900, totalIterations: 1000 });

@@ -1,5 +1,3 @@
-/** The gems the engine may place, read live from `Database.getSync().getGems()`. */
-
 import { GemColor, ItemQuality } from '@generated/proto/common';
 import { Database } from '@sim/proto/database';
 

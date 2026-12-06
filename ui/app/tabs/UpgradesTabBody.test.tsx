@@ -13,7 +13,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { type ReactNode, StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** The live run, replaced by one the test settles by hand; the engine is never loaded. */
 const runs: Array<{ settings: RunSettings; deps: RunDeps; settle: (outcome: RunOutcome) => void }> = [];
 const contexts: Array<object> = [];
 vi.mock('@features/upgrades/model/run', () => ({
@@ -34,7 +33,6 @@ const entry = (itemId: number, zone: string, bis = false, phase = 3): PoolEntry 
 	source: { kind: 'raid', zone },
 	...(bis ? { bisTags: ['BiS'] } : {}),
 });
-/** A small pool per phase whose BiS tags speak for that phase, so the P3 preset is phase 3's default set and P4 phase 4's. */
 const POOLS: Record<number, PoolEntry[]> = {
 	3: [entry(1, 'Black Temple', true), entry(2, 'Hyjal Summit'), entry(3, 'Black Temple')],
 	4: [entry(1, 'Black Temple'), entry(4, 'Zul’Aman', true, 4)],
@@ -47,11 +45,6 @@ vi.mock('@features/upgrades/model/data/data', async importOriginal => ({
 	twinIdsFor: () => new Map(),
 }));
 
-/**
- * The page's change source: every listener hears every page edit. The tab store's phase listener hears them too,
- * and a phase set with `patchSlice` notifies none of them, so `useUpgradesSettings.test.tsx`, on real subscriptions,
- * is the test of the picks a phase change resets.
- */
 const listeners = new Set<() => void>();
 const pageChanged = () => listeners.forEach(listener => listener());
 vi.mock('@sim/state/subscriptions', async () =>
@@ -62,7 +55,6 @@ vi.mock('@sim/state/subscriptions', async () =>
 );
 
 vi.mock('@sim/hooks/useSimReady', () => ({ useSimReady: () => true }));
-// The row toggles read the page's store; `RowToggles.test.tsx` covers them.
 vi.mock('@features/upgrades/components/RowToggles', () => ({ FavoriteToggle: () => null, BatchToggle: () => null }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
 
@@ -74,14 +66,12 @@ const { measuredOnOf } = await import('@features/upgrades/model/run_state');
 
 loadEnglishBundles({ character: true });
 
-/** The worn gear the key reads; a test changes it to edit the page. */
 let worn = 'P2 preset';
 const PRESETS = [
 	{ name: 'P3', phase: 3, gear: EquipmentSpec.create({ items: [{ id: 1 }] }) },
 	{ name: 'P4', phase: 4, gear: EquipmentSpec.create({ items: [{ id: 4 }] }) },
 ];
 
-/** A fresh page per case, so each case gets its own tab store (the store is keyed by the page's `Sim`); a reload passes the last page's storage. */
 const makeHost = (storage = memoryStorage()) => {
 	const store = createSimStore();
 	patchSlice(store, 'sim', { phase: 3 });
@@ -122,13 +112,12 @@ const mount = (outside?: ReactNode) =>
 	);
 
 const clickRun = () => {
-	fireEvent.click(screen.getByTestId('upgrades-run-button'));
+	fireEvent.click(screen.getByRole('button', { name: 'Simulate' }));
 	const run = runs.at(-1);
 	if (!run) throw new Error('Run did not start a run');
 	return run;
 };
 
-/** The rows a reader sees: the one table while a run is in flight, the open sub-tab's table after (every pane stays mounted). */
 const tableRows = () => {
 	const openPane = document.querySelector<HTMLElement>('[data-testid="tab-pane"]:not([inert]):not([hidden])');
 	return within(within(openPane ?? document.body).getByTestId('upgrades-results-table')).getAllByTestId('upgrades-result-row');
@@ -136,7 +125,6 @@ const tableRows = () => {
 
 const tabRoot = () => screen.getByTestId('upgrades-tab-root');
 
-/** Code outside the tab that reads the tab's run state and effective settings, as another part of the page would. */
 const Probe = () => {
 	const status = useUpgradesStore(selectRunStatus);
 	const { selectedKeys, runSettings } = useUpgradesSettings();
@@ -150,14 +138,12 @@ const Probe = () => {
 };
 const probe = (field: string) => screen.getByTestId(`probe-${field}`).textContent;
 
-/** The sets the shown result was ranked with, which its rows' set badges name. */
 const RankedSetsProbe = () => {
 	const run = useUpgradesStore(selectRun);
 	const keys = (measuredOnOf(run)?.selectedGearSets ?? []).map(set => set.key);
 	return <span data-testid="probe-ranked-sets">{keys.sort().join(',')}</span>;
 };
 
-/** The sets the tab's chips show as selected. */
 const tabSetKeys = () =>
 	screen
 		.getAllByTestId('upgrades-gear-set-chip')
@@ -165,13 +151,13 @@ const tabSetKeys = () =>
 		.map(chip => chip.dataset.gearSetKey)
 		.sort()
 		.join(',');
-const tabIterations = () => (within(screen.getByTestId('upgrades-iterations-picker')).getByRole('textbox') as HTMLInputElement).value;
+const tabIterations = () => (screen.getByRole('textbox', { name: 'Iterations' }) as HTMLInputElement).value;
 
 describe('UpgradesTabBody', () => {
 	it('shows rows as they land, and keeps them when Cancel ends the run', async () => {
 		mount();
 		const run = clickRun();
-		expect(screen.getByTestId('upgrades-run-progress')).not.toBeNull();
+		expect(screen.getByRole('dialog', { name: 'Ranking upgrades' })).not.toBeNull();
 
 		act(() => {
 			run.deps.onLanded(rowA);
@@ -179,15 +165,14 @@ describe('UpgradesTabBody', () => {
 		});
 		expect(tableRows()).toHaveLength(2);
 
-		fireEvent.click(screen.getByTestId('progress-tracker-modal-cancel-btn'));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(run.deps.signal.aborted).toBe(true);
-		// The dialog covers the status line for the whole wait, so the dialog itself says so.
 		expect(screen.getByTestId('progress-tracker-modal-message').textContent).toBe('Cancelling after the current step finishes.');
 		await act(async () => run.settle({ ...RANKING_FIXTURE, items: [rowA, rowB], complete: false, durationMs: 800 }));
 
 		expect(screen.getByTestId('upgrades-baseline-summary').textContent).toMatch(/^Cancelled: the rows below come from the sims that finished\./);
 		expect(tableRows()).toHaveLength(2);
-		expect(screen.queryByTestId('upgrades-run-progress')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Ranking upgrades' })).toBeNull();
 	});
 
 	it('shows the whole ranking and how long it took when the run finishes', async () => {
@@ -196,24 +181,23 @@ describe('UpgradesTabBody', () => {
 		await act(async () => run.settle({ ...RANKING_FIXTURE, durationMs: 4200 }));
 
 		expect(screen.getByTestId('upgrades-baseline-summary').textContent).toMatch(/Took 4\.2s\.$/);
-		// The Upgrades pane lists the ten rows above the cutoff; the eleventh waits in the collapsed group.
 		expect(tableRows()).toHaveLength(10);
-		expect(screen.getAllByTestId('upgrades-below-cutoff-trigger')[0]?.textContent).toBe('1 item that gains less than 3 DPS');
-		expect((screen.getByTestId('upgrades-run-button') as HTMLButtonElement).disabled).toBe(false);
+		expect(screen.getAllByRole('button', { name: '1 item that gains less than 3 DPS' })).not.toHaveLength(0);
+		expect((screen.getByRole('button', { name: 'Simulate' }) as HTMLButtonElement).disabled).toBe(false);
 	});
 
 	it('runs with the excluded sources, the selected sets and the iterations the column holds', () => {
 		mount();
 		expect(screen.getByTestId('upgrades-eligible-count').dataset.count).toBe('3');
 
-		fireEvent.click(screen.getByTestId('upgrades-sources-button'));
+		fireEvent.click(screen.getByRole('button', { name: 'Select item sources' }));
 		const hyjal = screen.getAllByTestId('upgrades-source-row').find(row => row.dataset.source === 'Hyjal Summit');
 		if (!hyjal) throw new Error('no Hyjal row');
 		fireEvent.click(within(hyjal).getByRole('checkbox'));
 		expect(screen.getByTestId('upgrades-eligible-count').dataset.count).toBe('2');
-		fireEvent.click(screen.getByTestId('sim-dialog-close'));
+		fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-		const iterations = within(screen.getByTestId('upgrades-iterations-picker')).getByRole('textbox');
+		const iterations = screen.getByRole('textbox', { name: 'Iterations' });
 		act(() => {
 			fireEvent.change(iterations, { target: { value: '750' } });
 		});
@@ -270,7 +254,6 @@ describe('UpgradesTabBody', () => {
 		act(() => patchSlice(current.store, 'sim', { phase: 4 }));
 		expect(probe('set-keys')).toBe('preset:4:P4');
 		expect(probe('set-keys')).toBe(tabSetKeys());
-		// A store written during a render would warn here.
 		expect(error).not.toHaveBeenCalled();
 		error.mockRestore();
 
@@ -280,7 +263,6 @@ describe('UpgradesTabBody', () => {
 		expect(probe('run-status')).toBe('done');
 	});
 
-	// Development renders mount, unmount and mount again, so the run session is disposed before the first Run.
 	it('runs under StrictMode after the development remount', async () => {
 		render(
 			<StrictMode>
@@ -302,7 +284,6 @@ describe('UpgradesTabBody', () => {
 });
 
 describe('UpgradesTabBody before its tab is first opened', () => {
-	// A closed tab's panel carries `hidden`, as Base UI's closed `Tabs.Panel` does; the pane stays mounted.
 	it('renders the tab body only once its panel stops being hidden', async () => {
 		render(
 			<SimHostProvider host={current.host}>
@@ -319,7 +300,6 @@ describe('UpgradesTabBody before its tab is first opened', () => {
 	});
 
 	const SAVED_KEY = '__upgrades_test__upgradesSettings__';
-	/** The user cleared phase 3's default sets on an earlier visit, so the saved entry holds no sets for `ret:3`. */
 	const clearedAt3 = () =>
 		memoryStorage({ [SAVED_KEY]: JSON.stringify({ version: SAVED_VERSION, settings: { selectedSetKeys: [], defaultsFor: 'ret:3' } }) });
 	const renderClosed = () =>
@@ -330,7 +310,6 @@ describe('UpgradesTabBody before its tab is first opened', () => {
 				</div>
 			</SimHostProvider>,
 		);
-	/** Phase 3 to 4 and back on another tab, after the page has started up; each write notifies the page's listeners as the real store would. */
 	const roundTripThroughPhase4 = async () => {
 		await act(flushPromises);
 		act(() => {
@@ -342,7 +321,6 @@ describe('UpgradesTabBody before its tab is first opened', () => {
 		await act(flushPromises);
 	};
 
-	// A phase change resets the tab to that phase's defaults whether or not the tab is on screen.
 	it('selects the phase’s default sets for a phase change made before the tab opens, even one back to the saved phase', async () => {
 		current = makeHost(clearedAt3());
 		renderClosed();
