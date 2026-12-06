@@ -82,13 +82,9 @@ describe("Sims at the runner's concurrency", () => {
 		expect(Math.max(...partnerChoice)).toBeGreaterThan(1);
 	});
 
-	it.each(SCENARIOS)(
-		'%s: gives the same ranking at concurrency 4 as one sim at a time',
-		async (_name, scenario) => {
-			const serial = await runScenario(scenario);
-			const parallel = await runScenario({ ...scenario, concurrency: 4 });
-			expect(parallel.ranking).toEqual(serial.ranking);
-		},
-		120_000,
-	);
+	it.each(SCENARIOS)('%s: gives the same ranking at concurrency 4 as one sim at a time', async (_name, scenario) => {
+		const serial = await runScenario(scenario);
+		const parallel = await runScenario({ ...scenario, concurrency: 4 });
+		expect(parallel.ranking).toEqual(serial.ranking);
+	});
 });
