@@ -164,38 +164,29 @@ async function runWithFault(faultAt?: number, stopAtSim?: number, store = new Fa
 	return { calls: store.calls, outcome };
 }
 
-async function cleanRunCalls(): Promise<Array<StoreCall & { n: number }>> {
-	const { calls, outcome } = await runWithFault();
-	if (!('ranking' in outcome)) throw new Error('the run with no fault failed');
-	expect(outcome.ranking.setBonuses?.length).toBeGreaterThan(0);
-	expect(outcome.ranking.wornSetLadder?.length).toBeGreaterThan(0);
-	return calls.map((call, i) => ({ ...call, n: i + 1 }));
-}
-
-async function outcomesWithFaultAt(ns: readonly number[]): Promise<Array<{ n: number; ended: string }>> {
-	const out: Array<{ n: number; ended: string }> = [];
-	for (const n of ns) {
-		const { outcome } = await runWithFault(n);
-		let ended: string;
-		if ('ranking' in outcome) {
-			ended = `ranked; notes: ${outcome.ranking.substitutions.map(s => `${s.field}: ${s.detail.split('\n')[0]}`).join(' | ')}`;
-		} else if (outcome.error instanceof RankError) {
-			ended = `RankError(${outcome.error.kind}): ${outcome.error.message}`;
-		} else {
-			ended = `${(outcome.error as Error)?.name ?? typeof outcome.error}: ${(outcome.error as Error)?.message ?? String(outcome.error)}`;
-		}
-		out.push({ n, ended });
+async function endingWithFaultAt(n: number): Promise<string> {
+	const { outcome } = await runWithFault(n);
+	if ('ranking' in outcome) {
+		return `ranked; notes: ${outcome.ranking.substitutions.map(s => `${s.field}: ${s.detail.split('\n')[0]}`).join(' | ')}`;
 	}
-	return out;
+	if (outcome.error instanceof RankError) {
+		return `RankError(${outcome.error.kind}): ${outcome.error.message}`;
+	}
+	return `${(outcome.error as Error)?.name ?? typeof outcome.error}: ${(outcome.error as Error)?.message ?? String(outcome.error)}`;
 }
 
-const stoppedAsInternal = (n: number) => ({ n, ended: `RankError(internal): store fault at call ${n}` });
+const cleanRun = await runWithFault();
+const cleanRunStoreCalls = cleanRun.calls.map((_, i) => i + 1);
 
 describe('rankUpgrades: a store read or write that fails', () => {
-	it('at any store call of the run stops the run with an internal RankError', { timeout: 60_000 }, async () => {
-		const calls = await cleanRunCalls();
-		const ns = calls.map(call => call.n);
-		expect(await outcomesWithFaultAt(ns)).toEqual(ns.map(stoppedAsInternal));
+	it('is tried in a run that, with no fault, ranks and measures the set bonuses and the worn set ladder', () => {
+		if (!('ranking' in cleanRun.outcome)) throw new Error('the run with no fault failed');
+		expect(cleanRun.outcome.ranking.setBonuses?.length).toBeGreaterThan(0);
+		expect(cleanRun.outcome.ranking.wornSetLadder?.length).toBeGreaterThan(0);
+	});
+
+	it.each(cleanRunStoreCalls)('at store call %i of the run stops the run with an internal RankError', async n => {
+		expect(await endingWithFaultAt(n)).toBe(`RankError(internal): store fault at call ${n}`);
 	});
 });
 

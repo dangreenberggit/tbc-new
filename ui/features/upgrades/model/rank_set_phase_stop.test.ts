@@ -32,7 +32,7 @@ describe('Stop after the candidate loop', () => {
 			} finally {
 				warn.mockRestore();
 			}
-		}, 120_000);
+		});
 	}
 
 	it('a Stop during any set-bonus read sends no further sim, writes no warning, and returns the last-candidate Stop result', async () => {
@@ -60,7 +60,7 @@ describe('Stop after the candidate loop', () => {
 		} finally {
 			warn.mockRestore();
 		}
-	}, 120_000);
+	});
 
 	it('a Stop during any replication sim sends no further sim and returns the last-candidate Stop result', async () => {
 		const scenario: Scenario = {
@@ -93,7 +93,7 @@ describe('Stop after the candidate loop', () => {
 		} finally {
 			warn.mockRestore();
 		}
-	}, 120_000);
+	});
 
 	it('the full runs send every kind of set-phase sim, so the Stop cases stop inside each', async () => {
 		const fulls = await Promise.all(STOP_SCENARIOS.map(([, scenario]) => runScenario(scenario)));
@@ -118,5 +118,5 @@ describe('Stop after the candidate loop', () => {
 			'bonus-gear sim': true,
 			'bonus-off sim': true,
 		});
-	}, 120_000);
+	});
 });

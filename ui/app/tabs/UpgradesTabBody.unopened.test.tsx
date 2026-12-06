@@ -15,8 +15,6 @@ beforeEach(() => {
 	});
 });
 
-const LOADS_DATA_TIMEOUT_MS = 30_000;
-
 const pageModules = async () => {
 	const [{ UpgradesTabBody }, { SimHostProvider }, { createSimStore, patchSlice }, { fakeTabHost }] = await Promise.all([
 		import('./UpgradesTabBody'),
@@ -67,20 +65,16 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 	it.each([
 		['a spec with ranking data', Spec.SpecRetributionPaladin],
 		['a spec with none', Spec.SpecProtectionPaladin],
-	])(
-		'downloads none of the tab’s data on a phase change, on %s',
-		async (_, spec) => {
-			const page = await closedPage(spec, memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: [], defaultsFor: 'ret:3' }) }));
-			await page.finishInit();
+	])('downloads none of the tab’s data on a phase change, on %s', async (_, spec) => {
+		const page = await closedPage(spec, memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: [], defaultsFor: 'ret:3' }) }));
+		await page.finishInit();
 
-			act(() => page.setPhase(4));
-			await act(flushPromises);
-			await vi.dynamicImportSettled();
+		act(() => page.setPhase(4));
+		await act(flushPromises);
+		await vi.dynamicImportSettled();
 
-			expect(loaded.data).toBe(false);
-		},
-		LOADS_DATA_TIMEOUT_MS,
-	);
+		expect(loaded.data).toBe(false);
+	});
 
 	it('saves a phase change as the saved sets’ reset, and keeps every other saved choice', async () => {
 		const storage = memoryStorage({
@@ -100,23 +94,19 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 		});
 	});
 
-	it(
-		'keeps, through a phase round trip, an exclusion the middle phase does not offer',
-		async () => {
-			await import('@features/upgrades/model/data/data');
-			expect(loaded.data).toBe(true);
-			const onlyAt4 = "Zul'Aman";
-			const storage = memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: ['preset:4:P4'], excludedSources: [onlyAt4], defaultsFor: 'ret:4' }) });
-			const page = await closedPage(Spec.SpecRetributionPaladin, storage, { startPhase: 4 });
-			await page.finishInit();
+	it('keeps, through a phase round trip, an exclusion the middle phase does not offer', async () => {
+		await import('@features/upgrades/model/data/data');
+		expect(loaded.data).toBe(true);
+		const onlyAt4 = "Zul'Aman";
+		const storage = memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: ['preset:4:P4'], excludedSources: [onlyAt4], defaultsFor: 'ret:4' }) });
+		const page = await closedPage(Spec.SpecRetributionPaladin, storage, { startPhase: 4 });
+		await page.finishInit();
 
-			act(() => page.setPhase(3));
-			act(() => page.setPhase(4));
+		act(() => page.setPhase(3));
+		act(() => page.setPhase(4));
 
-			expect(JSON.parse(storage.entries.get(KEY)!).settings).toEqual({ selectedSetKeys: [], excludedSources: [onlyAt4] });
-		},
-		LOADS_DATA_TIMEOUT_MS,
-	);
+		expect(JSON.parse(storage.entries.get(KEY)!).settings).toEqual({ selectedSetKeys: [], excludedSources: [onlyAt4] });
+	});
 
 	it('writes nothing on a phase change when the page has saved no settings', async () => {
 		const storage = memoryStorage();

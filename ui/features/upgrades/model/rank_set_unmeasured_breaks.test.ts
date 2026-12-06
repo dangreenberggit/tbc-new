@@ -8,6 +8,7 @@ import {
 	FLOOR,
 	MALORNE,
 	MALORNE_4,
+	MALORNE_GEMS_META_ACTIVE,
 	NEUTRAL,
 	runScenario,
 	type Scenario,
@@ -26,10 +27,8 @@ import { rankableSetPotential, setBonusSubLine } from './engine/set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-vi.setConfig({ testTimeout: 30_000 });
-
 const rungThreeFails: Scenario = {
-	worn: wornGear(MALORNE_4),
+	worn: wornGear(MALORNE_4, MALORNE_GEMS_META_ACTIVE),
 	pool: [
 		{ itemId: THUNDERHEART.head, slot: 'head' },
 		{ itemId: THUNDERHEART.shoulder, slot: 'shoulder' },
@@ -60,11 +59,14 @@ const malorneBreakCounts = (r: ScenarioRanking): number[] => {
 describe('unmeasured set values', () => {
 	it('with no break-free pair the worn-1 4pc net stays unset; the bonus-gear rule credits the rows from their bonus gear', async () => {
 		const { ranking: r } = await runScenario({
-			worn: wornGear({
-				hands: THUNDERHEART.hands,
-				head: MALORNE.head,
-				chest: MALORNE.chest,
-			}),
+			worn: wornGear(
+				{
+					hands: THUNDERHEART.hands,
+					head: MALORNE.head,
+					chest: MALORNE.chest,
+				},
+				MALORNE_GEMS_META_ACTIVE,
+			),
 			pool: [
 				{ itemId: THUNDERHEART.head, slot: 'head' },
 				{ itemId: THUNDERHEART.chest, slot: 'chest' },

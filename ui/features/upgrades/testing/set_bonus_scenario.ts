@@ -36,6 +36,11 @@ export const MALORNE = {
 	legs: 29099,
 	chest: 29096,
 } as const;
+export const MALORNE_GEMS_META_ACTIVE: Partial<Record<SimOrderName, number[]>> = {
+	head: [24061, 32409],
+	shoulder: [24055, 24055],
+	chest: [24061, 24055, 24055],
+};
 export const NORDRASSIL = {
 	chest: 30222,
 	hands: 30223,
@@ -200,7 +205,7 @@ export const FERAL_SUMMARY = {
 	confidence: 1,
 };
 
-export type WornSpec = { id: number; slot: SimOrderName };
+export type WornSpec = { id: number; slot: SimOrderName; gems?: number[] };
 export type PoolSpec = { itemId: number; slot: ItemSlot };
 
 export type ScenarioRanking = Ranking | PartialRanking;
@@ -248,7 +253,7 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 	await new Promise(resolve => setImmediate(resolve));
 
 	const loggedGear = {
-		items: scenario.worn.map(w => ({ id: w.id, slot: w.slot, gems: [] })),
+		items: scenario.worn.map(w => ({ id: w.id, slot: w.slot, gems: w.gems ?? [] })),
 		talentPointsByTree: [0, 45, 16] as [number, number, number],
 		provenance: {
 			reportCode: FERAL_SUMMARY.reportCode,
@@ -396,8 +401,12 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 	};
 }
 
-export function wornGear(filled: Partial<Record<SimOrderName, number>>): WornSpec[] {
-	return SIM_ORDER.map(slot => ({ id: filled[slot] ?? 0, slot }));
+export function wornGear(filled: Partial<Record<SimOrderName, number>>, gems: Partial<Record<SimOrderName, number[]>> = {}): WornSpec[] {
+	return SIM_ORDER.map(slot => {
+		const id = filled[slot] ?? 0;
+		const slotGems = gems[slot];
+		return id && slotGems ? { id, slot, gems: slotGems } : { id, slot };
+	});
 }
 
 export const TH_POOL: PoolSpec[] = [

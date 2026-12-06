@@ -218,7 +218,7 @@ describe('run progress event order', () => {
 		const store = new MemoryStore();
 		await recordRun(MIXED_VALUE, SMALL_POOL, { store });
 		storedEvents = await recordRun(MIXED_VALUE, MIXED_POOL, { store });
-	}, 240_000);
+	});
 
 	const stageEvents = (from: RecordedEvent[]) =>
 		from.filter(
