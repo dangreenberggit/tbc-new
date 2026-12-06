@@ -6,6 +6,7 @@ import {
 	FLOOR,
 	MALORNE,
 	MALORNE_2PC_BONUS,
+	MALORNE_GEMS_META_ACTIVE,
 	near,
 	NEUTRAL,
 	runScenario,
@@ -100,11 +101,14 @@ describe('set-bonus net value', () => {
 
 	it('a worn Malorne 2pc that a package takes from three pieces to one is valued at its model bonus', async () => {
 		const { ranking } = await runScenario({
-			worn: wornGear({
-				hands: MALORNE.hands,
-				legs: MALORNE.legs,
-				chest: MALORNE.chest,
-			}),
+			worn: wornGear(
+				{
+					hands: MALORNE.hands,
+					legs: MALORNE.legs,
+					chest: MALORNE.chest,
+				},
+				MALORNE_GEMS_META_ACTIVE,
+			),
 			pool: [...TH_POOL, { itemId: NEUTRAL.hands[0], slot: 'hands' }, { itemId: NEUTRAL.legs[0], slot: 'legs' }],
 			measureSetBonuses: true,
 		});

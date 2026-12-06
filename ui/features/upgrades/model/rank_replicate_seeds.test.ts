@@ -16,7 +16,7 @@ describe('Replicate seeds', () => {
 		const seeds = [...new Set(run.callOpts.map(o => o.seed))].sort((a, b) => a - b);
 		expect(seeds).toEqual([11, 3011, 6011, 9011, 12011]);
 		expect(run.ranking.assumptions.seeds).toEqual([11, 3011, 6011, 9011, 12011]);
-	}, 120_000);
+	});
 
 	it('seeds closer than the iteration count are refused', async () => {
 		const err: unknown = await runScenario({
@@ -35,5 +35,5 @@ describe('Replicate seeds', () => {
 			iterations: 3000,
 		});
 		expect(boundary.ranking.complete).toBe(true);
-	}, 120_000);
+	});
 });

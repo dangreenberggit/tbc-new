@@ -137,7 +137,7 @@ describe('exact repair', () => {
 		} finally {
 			warn.mockRestore();
 		}
-	}, 30_000);
+	});
 });
 
 describe('repair matches brute force', () => {
