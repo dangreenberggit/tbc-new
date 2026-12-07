@@ -28,14 +28,14 @@ export const BelowCutoffGroup = ({ head, table, rowContext, open, onOpenChange }
 
 	return (
 		<Collapsible.Root open={open} onOpenChange={onOpenChange} className="mt-4" data-testid="upgrades-below-cutoff">
-			<h6 className="m-0">
+			<h3 className="m-0 text-(length:--h6-font-size)">
 				<Collapsible.Trigger
 					className="group inline-flex interactive items-center gap-2 pb-3 text-left font-bold text-foreground hover:text-link-hover"
 					data-testid="upgrades-below-cutoff-trigger">
 					{title}
 					<Icon name="chevron-down" className="-rotate-90 transition-transform duration-150 group-data-panel-open:rotate-0" />
 				</Collapsible.Trigger>
-			</h6>
+			</h3>
 			<Collapsible.Panel className="pb-4">
 				<ResultsTable>
 					{head}
