@@ -1,4 +1,3 @@
-import { epWeightsFor } from '../model/data/data';
 import { type GemContext, gemContext } from '../model/engine/candidate-gems';
 import { capProfileFor, hitCapBudgetFrom } from '../model/engine/cap-profile';
 import { gemsForPhase } from '../model/engine/gems';
@@ -7,6 +6,7 @@ import { metaDeficit, metaStatus } from '../model/engine/meta';
 import type { SocketedItem } from '../model/engine/meta-repair';
 import { SIM_ORDER, type SimItemSpec } from '../model/engine/slots';
 import { Stat } from '../model/engine/stats';
+import { specWeightRecords } from './spec_ep_weights';
 
 export const SCHOOL = {
 	holy: 2,
@@ -60,7 +60,7 @@ export function retP3Worn(): SimItemSpec[] {
 	}));
 }
 
-export const retWeights = epWeightsFor('ret');
+export const retWeights = specWeightRecords('ret').weights;
 
 export const HEAD = SIM_ORDER.indexOf('head');
 export const SHOULDER = SIM_ORDER.indexOf('shoulder');

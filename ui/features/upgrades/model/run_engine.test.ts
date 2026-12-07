@@ -1,6 +1,6 @@
-import { Spec } from '@generated/proto/common';
+import { PseudoStat, Spec, Stat } from '@generated/proto/common';
 import { SimDatabase } from '@generated/proto/db';
-import { getTalentTreePoints } from '@sim/proto/utils';
+import { Stats } from '@sim/proto/stats';
 import type { IndividualSimHost } from '@sim/sim_host';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +18,7 @@ import {
 	THUNDERHEART,
 	withValues,
 } from '../testing/set_bonus_scenario';
+import { specEpWeights } from '../testing/spec_ep_weights';
 import type { IterationListener, WorkerPoolSimRunner } from './adapters/worker_pool_sim_runner';
 import { getItem } from './engine/items';
 import type { ItemSlot } from './engine/pool';
@@ -47,6 +48,7 @@ vi.mock('./adapters/skeleton', async () => {
 	};
 });
 
+const STAFF_OF_INFINITE_MYSTERIES = 28633;
 const piece = (itemId: number, slot: ItemSlot, ...zones: string[]) => {
 	const sources = zones.map(zone => ({ kind: 'raid' as const, zone }));
 	return { itemId, name: `item ${itemId}`, slot, phase: 1, source: sources[0]!, sources };
@@ -59,14 +61,11 @@ const POOL = [
 	piece(JUSTICAR.shoulder, 'shoulder', 'Karazhan'),
 	piece(JUSTICAR.hands, 'hands', 'Karazhan'),
 	piece(JUSTICAR.legs, 'legs', 'Karazhan'),
+	piece(STAFF_OF_INFINITE_MYSTERIES, 'weapon', 'Karazhan'),
 ];
 const THUNDERHEART_IDS: ReadonlySet<number> = new Set(Object.values(THUNDERHEART));
 const SMOOTH_DAWNSTONE = 24048;
 const BOLD_LIVING_RUBY = 24027;
-const DELICATE_LIVING_RUBY = 24028;
-vi.mock('./data/hunter-sv-p1.ep-weights.json', () => ({
-	default: { weights: { 0: 0.06, 1: 1.0, 3: 0.01, 17: 0.06, 18: 0.4, 20: 0.12, 21: 1.05, 22: 0.788, 23: 0.16 }, pseudoWeights: { 2: 1.75 } },
-}));
 vi.mock('./data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('./data/data')>()),
 	poolFor: (_host: unknown, _presets: unknown, phase: number) =>
@@ -77,7 +76,7 @@ const ITEM_VALUE = withValues(Object.values(JUSTICAR).map(id => [id, -30] as con
 const SET_TABLE = { ...SET_BONUSES, 626: { b2: 0, b4: 0 } };
 const setIdOf = (id: number) => getItem(id)?.setId;
 
-const feralPage = (phase = 5) => {
+const feralPage = (phase = 5, epWeights = specEpWeights('feral')) => {
 	const worn: Partial<Record<SimOrderName, number>> = { hands: THUNDERHEART.hands, shoulder: MALORNE.shoulder, chest: MALORNE.chest };
 	const equipped = SIM_ORDER.map(slot => (worn[slot] ? { id: worn[slot], gems: [] } : null));
 	return {
@@ -86,18 +85,11 @@ const feralPage = (phase = 5) => {
 			getSpec: () => Spec.SpecFeralCatDruid,
 			getName: () => 'Tester',
 			getTalentTreePoints: () => [0, 45, 16],
+			getEpWeights: () => epWeights,
 			getGear: () => ({ getEquippedItems: () => equipped }),
 			itemSwapSettings: { getGear: () => ({ toDatabase: () => SimDatabase.create() }) },
 		},
 		individualConfig: { presets: { gear: [] } },
-	} as unknown as IndividualSimHost<Spec>;
-};
-
-const pageAs = (spec: Spec, talents: string) => {
-	const page = feralPage() as unknown as { player: object };
-	return {
-		...page,
-		player: { ...page.player, getSpec: () => spec, getTalentTreePoints: () => getTalentTreePoints(talents) },
 	} as unknown as IndividualSimHost<Spec>;
 };
 
@@ -192,16 +184,41 @@ describe('rankForPlayer over the engine', () => {
 	});
 
 	it.each([
-		['Arms', Spec.SpecDpsWarrior, '32005011352010500221-0550000500521203', 'warrior-arms', SMOOTH_DAWNSTONE],
-		['Fury', Spec.SpecDpsWarrior, '3400502130201-05050005505012050115', 'warrior', BOLD_LIVING_RUBY],
-		['Survival', Spec.SpecHunter, '502-0550201205-333200022003223005103', 'hunter-sv', SMOOTH_DAWNSTONE],
-		['Beast Mastery', Spec.SpecHunter, '522002005150122431051-0505201205', 'hunter', DELICATE_LIVING_RUBY],
-	])('fills candidates’ sockets by the EP weights of the set it reports, for %s talents', async (_build, spec, talents, preset, gem) => {
+		['strength', Stat.StatStrength, BOLD_LIVING_RUBY],
+		['crit rating', Stat.StatMeleeCritRating, SMOOTH_DAWNSTONE],
+	])('fills candidates’ sockets by the page’s EP weights, when they value only %s', async (_stat, stat, gem) => {
 		const { runner, requests } = modelRunner();
-		const result = await rank({ iterations: 500, candidateCap: 10 }, { page: pageAs(spec, talents), runner });
+		await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(5, Stats.fromMap({ [stat]: 1 })), runner });
 
-		expect(result.epWeightsPreset).toBe(preset);
 		expect(gemsSentIn(requests, THUNDERHEART.legs)).toEqual(new Set([JSON.stringify([gem])]));
+	});
+
+	it('orders the pool by item EP under the page’s weights, so the cap keeps what those weights value', async () => {
+		const armorOnly = await rank({ iterations: 500, candidateCap: 1 }, { page: feralPage(5, Stats.fromMap({ [Stat.StatArmor]: 1 })) });
+		const agilityOnly = await rank({ iterations: 500, candidateCap: 1 }, { page: feralPage(5, Stats.fromMap({ [Stat.StatAgility]: 1 })) });
+
+		expect(rankedIds(armorOnly)).toEqual(new Set([JUSTICAR.legs]));
+		expect(rankedIds(agilityOnly)).toEqual(new Set([THUNDERHEART.legs]));
+	});
+
+	it('orders the pool by the page’s weapon DPS weight, so a weapon can lead armor the page values too', async () => {
+		const result = await rank(
+			{ iterations: 500, candidateCap: 1 },
+			{ page: feralPage(5, Stats.fromMap({ [Stat.StatArmor]: 0.01 }, { [PseudoStat.PseudoStatMainHandDps]: 1 })) },
+		);
+
+		expect(rankedIds(result)).toEqual(new Set([STAFF_OF_INFINITE_MYSTERIES]));
+	});
+
+	it('keys a ranking by the page’s weapon DPS weight', async () => {
+		const store = new MemoryStore();
+		const plain = specEpWeights('feral');
+		const proto = plain.toProto();
+		const withDps = Stats.fromProto({ ...proto, pseudoStats: proto.pseudoStats.map((w, i) => (i === PseudoStat.PseudoStatMainHandDps ? w + 1 : w)) });
+		const first = await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(5, plain), store });
+		const second = await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(5, withDps), store });
+
+		expect(second.contentHash).not.toBe(first.contentHash);
 	});
 
 	it('ranks no more pool items than the candidate cap', async () => {

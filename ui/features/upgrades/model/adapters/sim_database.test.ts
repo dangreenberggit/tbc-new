@@ -12,7 +12,7 @@ import feralSkeleton from '../../testing/feral_p2.skeleton.json';
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../../testing/recorded_gear_source';
 import retSkeleton from '../../testing/ret_p2.skeleton.json';
 import { MALORNE, THUNDERHEART } from '../../testing/set_bonus_scenario';
-import { epWeightsFor } from '../data/data';
+import { specWeightRecords } from '../../testing/spec_ep_weights';
 import { rankUpgrades } from '../engine/rank';
 import type { RaidSimRequest, SimRunner } from '../engine/seams/sim-runner';
 import { MemoryStore } from '../engine/seams/store';
@@ -206,7 +206,7 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 		},
 	};
 
-	const weights = epWeightsFor('feral');
+	const weights = specWeightRecords('feral').weights;
 
 	await rankUpgrades(
 		{
@@ -225,6 +225,7 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 			clock: () => new Date('2026-10-01T12:00:00.000Z'),
 			raidSimSkeleton: skeleton,
 			epWeights: weights,
+			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool: POOL.map(p => ({
 				itemId: p.itemId,

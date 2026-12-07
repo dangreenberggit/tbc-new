@@ -1,4 +1,3 @@
-import type { EpWeightsPreset } from './data/data';
 import type { PartialRanking, RankedItem, Ranking } from './engine/rank';
 import type { SpecId } from './engine/types';
 import type { GearSetOption } from './settings_pool';
@@ -25,7 +24,7 @@ export type RunResult = FinishedRanking | StoppedRanking;
 
 export type RunnerName = 'WorkerPoolSimRunner';
 
-export type RunOutcome = RunResult & { runner?: RunnerName; epWeightsPreset?: EpWeightsPreset };
+export type RunOutcome = RunResult & { runner?: RunnerName };
 
 export type MeasuredOn = {
 	wornItemIds?: readonly number[];
@@ -74,7 +73,7 @@ export const stopRequested = (state: RunState, runId: number): RunState => (isCu
 
 export function runSettled(state: RunState, runId: number, outcome: RunOutcome): RunState {
 	if (!isCurrentRun(state, runId)) return state;
-	const { runner, epWeightsPreset: _forTheLogOnly, ...result } = outcome;
+	const { runner, ...result } = outcome;
 	const measuredOn = withRunner(state.measuredOn, runner);
 	return result.complete ? { status: 'done', runId, result, measuredOn } : { status: 'stopped', runId, result, measuredOn };
 }

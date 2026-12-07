@@ -1,5 +1,6 @@
 import { Raid as RaidProto } from '@generated/proto/api';
-import { Encounter as EncounterProto } from '@generated/proto/common';
+import { Encounter as EncounterProto, UnitStats } from '@generated/proto/common';
+import type { Stats } from '@sim/proto/stats';
 
 import type { RunSettings } from './run_state';
 
@@ -9,11 +10,14 @@ export type LiveInputsSource = {
 	getPhase(): number;
 };
 
-export const pageInputsSignature = (sim: LiveInputsSource): string =>
+export type WeightsSource = { getEpWeights(): Stats };
+
+export const pageInputsSignature = (sim: LiveInputsSource, player: WeightsSource): string =>
 	JSON.stringify({
 		raid: RaidProto.toJson(sim.raid.toProto(true)),
 		encounter: EncounterProto.toJson(sim.encounter.toProto()),
 		phase: sim.getPhase(),
+		epWeights: UnitStats.toJson(player.getEpWeights().toProto()),
 	});
 
 const sortedStrings = (xs: readonly string[] | undefined) => [...(xs ?? [])].sort();

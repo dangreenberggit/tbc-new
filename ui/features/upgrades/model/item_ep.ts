@@ -2,9 +2,8 @@ import type { ItemRandomSuffix } from '@generated/proto/common';
 import type { UIItem } from '@generated/proto/ui';
 import { Database } from '@sim/proto/database';
 import { EquippedItem } from '@sim/proto/equipped_item';
-import { Stats } from '@sim/proto/stats';
+import type { Stats } from '@sim/proto/stats';
 
-import type { EpWeightsFile } from './data/data';
 import type { ItemEp } from './engine/candidate-order';
 import { SIM_ORDER } from './engine/slots';
 
@@ -19,8 +18,7 @@ function equippedItem(item: UIItem, randomSuffix: number | undefined): EquippedI
 	return suffix ? new EquippedItem({ item, randomSuffix: suffix }).withDynamicStats() : new EquippedItem({ item });
 }
 
-export function itemEpFor({ weights, pseudoWeights }: Readonly<EpWeightsFile>, lookup: ItemLookup = pageItem): ItemEp {
-	const epWeights = Stats.fromMap(weights, pseudoWeights);
+export function itemEpFor(epWeights: Stats, lookup: ItemLookup = pageItem): ItemEp {
 	const cache = new Map<string, number>();
 	return (itemId, slot, randomSuffix) => {
 		const key = `${itemId}:${slot}:${randomSuffix ?? 0}`;

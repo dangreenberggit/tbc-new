@@ -1,9 +1,10 @@
 import { Player as PlayerProto, Raid as RaidProto } from '@generated/proto/api';
-import { Encounter as EncounterProto, EquipmentSpec, ItemSpec } from '@generated/proto/common';
+import { Encounter as EncounterProto, EquipmentSpec, ItemSpec, PseudoStat, Stat } from '@generated/proto/common';
 import { SimDatabase, SimItem } from '@generated/proto/db';
+import { Stats } from '@sim/proto/stats';
 import { describe, expect, it } from 'vitest';
 
-import { inputsSignature, type LiveInputsSource, pageInputsSignature } from './run_inputs';
+import { inputsSignature, type LiveInputsSource, pageInputsSignature, type WeightsSource } from './run_inputs';
 import type { RunSettings } from './run_state';
 
 const page = (itemIds: number[], phase = 3): LiveInputsSource => ({
@@ -26,21 +27,33 @@ const page = (itemIds: number[], phase = 3): LiveInputsSource => ({
 	getPhase: () => phase,
 });
 
+const weighted = (epWeights = Stats.fromMap({ [Stat.StatAgility]: 2.4, [Stat.StatStrength]: 1.2 })): WeightsSource => ({ getEpWeights: () => epWeights });
+
 describe('pageInputsSignature', () => {
 	it('is the same for the same page', () => {
-		expect(pageInputsSignature(page([30129, 32461]))).toBe(pageInputsSignature(page([30129, 32461])));
+		expect(pageInputsSignature(page([30129, 32461]), weighted())).toBe(pageInputsSignature(page([30129, 32461]), weighted()));
 	});
 
 	it('changes when a gear slot changes', () => {
-		expect(pageInputsSignature(page([30129, 32461]))).not.toBe(pageInputsSignature(page([30129, 30022])));
+		expect(pageInputsSignature(page([30129, 32461]), weighted())).not.toBe(pageInputsSignature(page([30129, 30022]), weighted()));
 	});
 
 	it('changes when the phase changes', () => {
-		expect(pageInputsSignature(page([30129], 3))).not.toBe(pageInputsSignature(page([30129], 4)));
+		expect(pageInputsSignature(page([30129], 3), weighted())).not.toBe(pageInputsSignature(page([30129], 4), weighted()));
+	});
+
+	it('changes when a stat weight changes', () => {
+		const strengthier = weighted(Stats.fromMap({ [Stat.StatAgility]: 2.4, [Stat.StatStrength]: 1.5 }));
+		expect(pageInputsSignature(page([30129]), strengthier)).not.toBe(pageInputsSignature(page([30129]), weighted()));
+	});
+
+	it('changes when a weapon DPS weight changes', () => {
+		const withDps = weighted(Stats.fromMap({ [Stat.StatAgility]: 2.4, [Stat.StatStrength]: 1.2 }, { [PseudoStat.PseudoStatMainHandDps]: 3 }));
+		expect(pageInputsSignature(page([30129]), withDps)).not.toBe(pageInputsSignature(page([30129]), weighted()));
 	});
 
 	it('uses the export form, which leaves out the item database', () => {
-		expect(pageInputsSignature(page([30129]))).not.toContain('database');
+		expect(pageInputsSignature(page([30129]), weighted())).not.toContain('database');
 	});
 });
 

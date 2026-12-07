@@ -1,5 +1,6 @@
 import { Raid } from '@generated/proto/api';
 import { Encounter } from '@generated/proto/common';
+import { Stats } from '@sim/proto/stats';
 import { describe, expect, it } from 'vitest';
 
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
@@ -141,12 +142,6 @@ describe('runSettled', () => {
 		expect(settled).toEqual({ status: 'done', runId: 4, result, measuredOn: { runner: 'WorkerPoolSimRunner' } });
 		expect(settled.status === 'done' && 'runner' in settled.result).toBe(false);
 	});
-
-	it('drops the EP-weights preset from the result, so a recorded ranking never carries it', () => {
-		const result = { ...RANKING_FIXTURE, durationMs: 5 };
-		const settled = runSettled(running(4), 4, { ...result, runner: 'WorkerPoolSimRunner', epWeightsPreset: 'hunter-sv' });
-		expect(settled).toEqual({ status: 'done', runId: 4, result, measuredOn: { runner: 'WorkerPoolSimRunner' } });
-	});
 });
 
 describe('visibleRows', () => {
@@ -196,11 +191,14 @@ describe('staleness of a result measured while the page changed', () => {
 	const SETTINGS = { iterations: 3000 };
 	const signatureAtPhase = (phase: number) =>
 		inputsSignature({
-			liveKey: pageInputsSignature({
-				raid: { toProto: () => Raid.create() },
-				encounter: { toProto: () => Encounter.create({ duration: 180 }) },
-				getPhase: () => phase,
-			}),
+			liveKey: pageInputsSignature(
+				{
+					raid: { toProto: () => Raid.create() },
+					encounter: { toProto: () => Encounter.create({ duration: 180 }) },
+					getPhase: () => phase,
+				},
+				{ getEpWeights: () => new Stats() },
+			),
 			settings: SETTINGS,
 		});
 
