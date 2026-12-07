@@ -4,7 +4,7 @@ import { TabNav, type TabNavTab, TabPanel, TabPanels } from '@ui-kit/TabNav';
 import { useMemo, useState } from 'react';
 
 import { useResultsTable } from '../../hooks/useResultsTable';
-import { ALL_SLOTS_PANE, type PaneId, type PaneRows, paneRows, type ResultsViewResult, slotTabs } from '../../model/results_view';
+import { ALL_SLOTS_PANE, type PaneId, type PaneRows, paneRows, type ResultsViewResult, rowCapOf, slotTabs, upgradeRowCount } from '../../model/results_view';
 import { simSlotLabel } from '../../utils/format';
 import { ExportPanel } from '../ExportPanel';
 import { ResultsPane } from '../ResultsPane';
@@ -20,17 +20,23 @@ const paneId = (tab: PaneId) => `upgrades-pane-${tab}`;
 type SubTab = { id: PaneId; label: string; badge?: string; className?: string };
 type PaneContent = { id: PaneId; rows: PaneRows; slot?: ReturnType<typeof slotTabs>[number] };
 
+const withPane = (panes: ReadonlySet<PaneId>, pane: PaneId, included: boolean): ReadonlySet<PaneId> => {
+	const next = new Set(panes);
+	if (included) next.add(pane);
+	else next.delete(pane);
+	return next;
+};
+
+const keptWhere = (panes: ReadonlySet<PaneId>, contents: readonly PaneContent[], keep: (pane: PaneContent) => boolean): ReadonlySet<PaneId> => {
+	const kept = [...panes].filter(id => contents.some(pane => pane.id === id && keep(pane)));
+	return kept.length === panes.size ? panes : new Set(kept);
+};
+
 export const ResultsPanes = ({ view, rowContext }: ResultsPanesProps) => {
 	const [activeTab, setActiveTab] = useState<string>(ALL_SLOTS_PANE);
 	const [openGroups, setOpenGroups] = useState<ReadonlySet<PaneId>>(new Set());
-	const [groupsSeenFor, setGroupsSeenFor] = useState(view);
-	const setGroupOpen = (pane: PaneId, open: boolean) =>
-		setOpenGroups(current => {
-			const next = new Set(current);
-			if (open) next.add(pane);
-			else next.delete(pane);
-			return next;
-		});
+	const [expandedPanes, setExpandedPanes] = useState<ReadonlySet<PaneId>>(new Set());
+	const [panesSeenFor, setPanesSeenFor] = useState(view);
 	const exportTable = useResultsTable(view.shortlist, rowContext);
 	const contents = useMemo(
 		(): PaneContent[] => [
@@ -39,10 +45,10 @@ export const ResultsPanes = ({ view, rowContext }: ResultsPanesProps) => {
 		],
 		[view],
 	);
-	if (groupsSeenFor !== view) {
-		setGroupsSeenFor(view);
-		const kept = [...openGroups].filter(id => contents.some(pane => pane.id === id && pane.rows.belowCutoff.length > 0));
-		if (kept.length !== openGroups.size) setOpenGroups(new Set(kept));
+	if (panesSeenFor !== view) {
+		setPanesSeenFor(view);
+		setOpenGroups(keptWhere(openGroups, contents, pane => pane.rows.belowCutoff.length > 0));
+		setExpandedPanes(keptWhere(expandedPanes, contents, pane => upgradeRowCount(pane.rows) > rowCapOf(pane.id)));
 	}
 
 	const subTabs: SubTab[] = contents.map(({ id, slot }) =>
@@ -68,8 +74,11 @@ export const ResultsPanes = ({ view, rowContext }: ResultsPanesProps) => {
 							<ResultsPane
 								rows={rows}
 								rowContext={rowContext}
+								rowCap={rowCapOf(id)}
+								expanded={expandedPanes.has(id)}
+								onExpandedChange={expanded => setExpandedPanes(current => withPane(current, id, expanded))}
 								groupOpen={openGroups.has(id)}
-								onGroupOpenChange={open => setGroupOpen(id, open)}
+								onGroupOpenChange={open => setOpenGroups(current => withPane(current, id, open))}
 							/>
 						</TabPanel>
 					))}

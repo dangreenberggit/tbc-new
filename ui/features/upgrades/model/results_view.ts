@@ -11,6 +11,12 @@ export const ALL_SLOTS_PANE = 'all-slots';
 
 export type PaneId = typeof ALL_SLOTS_PANE | SimSlotName;
 
+export const ALL_SLOTS_ROW_CAP = 25;
+
+export const SLOT_ROW_CAP = 15;
+
+export const rowCapOf = (pane: PaneId): number => (pane === ALL_SLOTS_PANE ? ALL_SLOTS_ROW_CAP : SLOT_ROW_CAP);
+
 export const effectiveSlot = (row: Pick<RankedItem, 'slot' | 'slotChoice'>): SimSlotName => row.slotChoice ?? simSlotsForPoolSlot(row.slot)[0]!;
 
 export const rowKey = (row: Pick<RankedItem, 'itemId' | 'slot'>): string => `${row.itemId}:${row.slot}`;
@@ -46,6 +52,8 @@ export type PaneRows = {
 };
 
 export type PaneEmptyReason = 'no-source-row' | 'no-upgrades';
+
+export const upgradeRowCount = ({ main, notUpgradeKeys }: Pick<PaneRows, 'main' | 'notUpgradeKeys'>): number => main.length - notUpgradeKeys.size;
 
 export function paneRows(view: ResultsViewResult, pane: PaneId): PaneRows {
 	const rows = pane === ALL_SLOTS_PANE ? view.rows : view.rows.filter(row => effectiveSlot(row) === pane);

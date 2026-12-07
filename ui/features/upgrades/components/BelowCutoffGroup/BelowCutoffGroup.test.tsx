@@ -1,7 +1,7 @@
 import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { SimHostProvider } from '@sim/context/SimHostContext';
 import type { IndividualSimHost } from '@sim/sim_host';
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,5 +61,12 @@ describe('BelowCutoffGroup', () => {
 
 	it('counts the rows in the cutoff title', () => {
 		expect(group(ROWS, withCutoff(3)).getByRole('button', { name: '2 items that gain less than 3 DPS' })).toBeTruthy();
+	});
+
+	it('puts its button in a level-6 heading', () => {
+		const { getByRole, getByTestId } = group();
+		const trigger = within(getByRole('heading', { level: 6 })).getByRole('button', { name: '2 more items' });
+
+		expect(trigger).toBe(getByTestId('upgrades-below-cutoff-trigger'));
 	});
 });

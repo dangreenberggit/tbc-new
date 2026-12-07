@@ -164,6 +164,6 @@ export const progressBarOf = (view: RunProgressView): ProgressTrackerProgress =>
 	view.activity === 'set-bonuses' ? {} : { current: view.done, total: view.total };
 
 export const timeLeftText = (view: RunProgressView): string | undefined =>
-	view.remainingMs === undefined || (view.activity !== 'candidates' && view.activity !== 'replication')
+	view.shownRemainingMs === undefined || (view.activity !== 'candidates' && view.activity !== 'replication')
 		? undefined
-		: i18n.t('bulk_tab.progress.time_remaining', { time: formatDurationSeconds(Math.ceil(view.remainingMs / 1000)) });
+		: i18n.t('upgrades_tab.run_progress.time_left', { ns: 'upgrades', time: formatDurationSeconds(Math.max(1, Math.ceil(view.shownRemainingMs / 1000))) });

@@ -1,11 +1,13 @@
-import { type ComponentPropsWithoutRef, useMemo, useRef } from 'react';
+import type { Row } from '@tanstack/react-table';
+import { type ComponentPropsWithoutRef, useMemo, useRef, useState } from 'react';
 
-import { type ResultsTableModel, useResultsTable } from '../../hooks/useResultsTable';
+import { type ResultsTableFeatures, type ResultsTableModel, useResultsTable } from '../../hooks/useResultsTable';
 import { useVirtualRows } from '../../hooks/useVirtualRows';
 import type { RankedItem } from '../../model/engine/rank';
-import { simmedBestFirst } from '../../model/results_view';
+import { ALL_SLOTS_ROW_CAP, simmedBestFirst } from '../../model/results_view';
 import { ResultRow, type RowContext } from './ResultRow';
 import { RESULTS_COLGROUP, RESULTS_COLUMN_COUNT, UnsortableResultsHead } from './ResultsTableHead';
+import { ShowAllRowsButton } from './ShowAllRowsButton';
 
 export type ResultsTableProps = Omit<ComponentPropsWithoutRef<'table'>, 'className'>;
 
@@ -22,6 +24,7 @@ export interface ResultRowsProps {
 	table: ResultsTableModel;
 	rowContext: RowContext;
 	notUpgradeKeys?: ReadonlySet<string>;
+	upgradeRowCap?: number;
 }
 
 export interface ProvisionalResultsTableProps {
@@ -30,13 +33,17 @@ export interface ProvisionalResultsTableProps {
 }
 
 export const ProvisionalResultsTable = ({ landedRows, rowContext }: ProvisionalResultsTableProps) => {
+	const [expanded, setExpanded] = useState(false);
 	const rows = useMemo(() => simmedBestFirst(landedRows), [landedRows]);
 	const table = useResultsTable(rows, rowContext, { sortable: false });
 	return (
-		<ResultsTable data-provisional="true">
-			<UnsortableResultsHead />
-			<ResultRows table={table} rowContext={rowContext} />
-		</ResultsTable>
+		<>
+			<ResultsTable data-provisional="true">
+				<UnsortableResultsHead />
+				<ResultRows table={table} rowContext={rowContext} upgradeRowCap={expanded ? Infinity : ALL_SLOTS_ROW_CAP} />
+			</ResultsTable>
+			<ShowAllRowsButton rowCount={rows.length} rowCap={ALL_SLOTS_ROW_CAP} expanded={expanded} onExpandedChange={setExpanded} />
+		</>
 	);
 };
 
@@ -46,8 +53,20 @@ const RowSpacer = ({ height }: { height: number }) => (
 	</tr>
 );
 
-export const ResultRows = ({ table, rowContext, notUpgradeKeys }: ResultRowsProps) => {
-	const rows = table.getRowModel().rows;
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+const withFirstUpgrades = (sorted: readonly Row<ResultsTableFeatures, RankedItem>[], upgradeRowCap: number, notUpgradeKeys: ReadonlySet<string>) => {
+	let upgradesKept = 0;
+	return sorted.filter(row => {
+		if (notUpgradeKeys.has(row.id)) return true;
+		upgradesKept += 1;
+		return upgradesKept <= upgradeRowCap;
+	});
+};
+
+export const ResultRows = ({ table, rowContext, notUpgradeKeys = NO_KEYS, upgradeRowCap = Infinity }: ResultRowsProps) => {
+	const sorted = table.getRowModel().rows;
+	const rows = useMemo(() => withFirstUpgrades(sorted, upgradeRowCap, notUpgradeKeys), [sorted, upgradeRowCap, notUpgradeKeys]);
 	const tbodyRef = useRef<HTMLTableSectionElement>(null);
 	const keys = useMemo(() => rows.map(row => row.id), [rows]);
 	const { indexes, paddingTop, paddingBottom, measureRow } = useVirtualRows(keys, tbodyRef);
@@ -64,7 +83,7 @@ export const ResultRows = ({ table, rowContext, notUpgradeKeys }: ResultRowsProp
 						row={row.original}
 						position={index + 1}
 						context={rowContext}
-						notUpgrade={notUpgradeKeys?.has(row.id) ?? false}
+						notUpgrade={notUpgradeKeys.has(row.id)}
 					/>
 				);
 			})}

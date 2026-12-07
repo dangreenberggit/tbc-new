@@ -255,3 +255,16 @@ export function fixtureRow(index: number): RankedItem {
 	if (!row) throw new Error(`RANKING_FIXTURE has no row ${index}`);
 	return row;
 }
+
+export function numberedUpgradeRows(count: number, slot: RankedItem['slot'], firstItemId = 900_000): RankedItem[] {
+	return Array.from({ length: count }, (_unused, index) => ({
+		...fixtureRow(2),
+		rank: index + 1,
+		itemId: firstItemId + index,
+		name: `${slot} upgrade ${index + 1}`,
+		slot,
+		deltaDps: 100 + count - index,
+		bisTags: [],
+		belowCutoff: false,
+	}));
+}

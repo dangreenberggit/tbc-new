@@ -38,6 +38,13 @@ const ticked = () =>
 		.map(checkbox => checkbox.getAttribute('aria-checked'));
 
 describe('ViewSourcesButton', () => {
+	it('links the button to its summary through aria-describedby', () => {
+		render(<Harness initial={['Crafted']} />);
+		const button = screen.getByRole('button', { name: 'Filter by source' });
+		expect(button.getAttribute('aria-describedby')).toBe(screen.getByTestId('upgrades-view-sources-summary').id);
+		expect(summary()).toBe('1 of 4 sources hidden');
+	});
+
 	it('opens a dialog titled for what it does, with raids and other sources in two groups, every source ticked', () => {
 		render(<Harness />);
 		expect(screen.getByRole('button', { name: 'Filter by source' })).toBeTruthy();

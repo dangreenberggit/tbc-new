@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTabHost } from '../../testing/fake_tab_host';
-import { fixtureRow } from '../../testing/ranking_fixture';
+import { fixtureRow, numberedUpgradeRows } from '../../testing/ranking_fixture';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -166,6 +166,20 @@ describe('ResultsTable', () => {
 			'Cursed Vision of Sargeras',
 			"Vengeful Gladiator's Greatsword",
 		]);
+	});
+
+	it('shows the 25 best rows landed so far, all of them after Show all, and the 25 again after Show fewer', () => {
+		const thirty = numberedUpgradeRows(30, 'head');
+		const bestFirst = thirty.map(row => row.name);
+		const { getByRole, getByTestId } = render(onPage(<ProvisionalResultsTable landedRows={[...thirty].reverse()} rowContext={CONTEXT} />));
+		const table = getByTestId('upgrades-results-table');
+		expect(namesOf(table)).toEqual(bestFirst.slice(0, 25));
+
+		fireEvent.click(getByRole('button', { name: 'Show all 30' }));
+		expect(namesOf(table)).toEqual(bestFirst);
+
+		fireEvent.click(getByRole('button', { name: 'Show fewer' }));
+		expect(namesOf(table)).toEqual(bestFirst.slice(0, 25));
 	});
 
 	it('gives a table with a visible head and one with a screen-reader head the same column widths, one per head cell', () => {

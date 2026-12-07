@@ -18,7 +18,7 @@ export const ViewSourcesButton = ({ options, hidden, onToggle, onSetHidden }: Vi
 	const offered = offeredSourceKeys(options);
 	const hiddenCount = hiddenOfferedSourcesOf(options, hidden).length;
 	return (
-		<div className="grid justify-items-start gap-1">
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 			<Button variant="secondary" data-testid="upgrades-view-sources-button" aria-describedby={summaryId} onClick={() => setOpen(true)}>
 				{i18n.t('upgrades_tab.view.filter_by_source', { ns: 'upgrades' })}
 			</Button>

@@ -1,5 +1,6 @@
 import type { Progress } from './engine/rank';
 import { DEFAULT_SEED_COUNT, isReplicable, PAIRED_REPLICATE_TOP_N } from './engine/se';
+import { TimeLeftSmoother } from './time_left';
 
 export const TAB_REPLICATE_SEED_COUNT = DEFAULT_SEED_COUNT;
 
@@ -80,6 +81,7 @@ export type RunProgressView = {
 	total?: number;
 	doneAtLastCandidate: number | null;
 	remainingMs?: number;
+	shownRemainingMs?: number;
 	concurrency: number;
 	replicableRowCount: number;
 };
@@ -102,6 +104,8 @@ export class RunProgressTracker {
 	private replicableRowCount = 0;
 	private stopped = false;
 	private estimate: number | undefined;
+	private readonly timeLeft = new TimeLeftSmoother();
+	private shownEstimate: number | undefined;
 	private readonly inFlight = new Map<string, number>();
 	private readonly endedSims = new Set<string>();
 	private candidateSims: number | undefined;
@@ -170,6 +174,7 @@ export class RunProgressTracker {
 			...(this.total === undefined ? {} : { done: this.lastDone(), total: this.total }),
 			doneAtLastCandidate: this.doneAtLastCandidate,
 			...(!this.stopped && this.estimate !== undefined ? { remainingMs: this.estimate } : {}),
+			...(!this.stopped && this.shownEstimate !== undefined ? { shownRemainingMs: this.shownEstimate } : {}),
 			concurrency: this.concurrency,
 			replicableRowCount: this.replicableRowCount,
 		};
@@ -228,5 +233,6 @@ export class RunProgressTracker {
 		const timeline = this.timeline(nowMs);
 		if (done === undefined || timeline === undefined) return;
 		this.estimate = estimateRemainingMs(timeline);
+		this.shownEstimate = this.timeLeft.next(this.estimate, nowMs);
 	}
 }
