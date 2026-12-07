@@ -63,9 +63,9 @@ describe('BelowCutoffGroup', () => {
 		expect(group(ROWS, withCutoff(3)).getByRole('button', { name: '2 items that gain less than 3 DPS' })).toBeTruthy();
 	});
 
-	it('puts its button in a level-6 heading', () => {
+	it('puts its button in a level-3 heading', () => {
 		const { getByRole, getByTestId } = group();
-		const trigger = within(getByRole('heading', { level: 6 })).getByRole('button', { name: '2 more items' });
+		const trigger = within(getByRole('heading', { level: 3 })).getByRole('button', { name: '2 more items' });
 
 		expect(trigger).toBe(getByTestId('upgrades-below-cutoff-trigger'));
 	});
