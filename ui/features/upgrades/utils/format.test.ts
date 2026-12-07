@@ -262,8 +262,16 @@ describe('progress', () => {
 		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12 }))).toBeUndefined();
 	});
 
+	it('says the smoothed time left, not the raw estimate, and that it is an estimate', () => {
+		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12, remainingMs: 9_000 }))).toBeUndefined();
+		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 3, total: 12, remainingMs: 9_000, shownRemainingMs: 245_000 }))).toBe(
+			'4m 05s left (estimated)',
+		);
+	});
+
 	it('rounds the time left up, so it never reads 0s while the stage has work left', () => {
-		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 661, total: 699, remainingMs: 300 }))).toBe('1s remaining');
-		expect(timeLeftText(view({ activity: 'replication', stage: 'simming', done: 698, total: 699, remainingMs: 4_200 }))).toBe('5s remaining');
+		expect(timeLeftText(view({ activity: 'candidates', stage: 'simming', done: 661, total: 699, shownRemainingMs: 300 }))).toBe('1s left (estimated)');
+		expect(timeLeftText(view({ activity: 'replication', stage: 'simming', done: 698, total: 699, shownRemainingMs: 4_200 }))).toBe('5s left (estimated)');
+		expect(timeLeftText(view({ activity: 'replication', stage: 'simming', done: 698, total: 699, shownRemainingMs: 0 }))).toBe('1s left (estimated)');
 	});
 });

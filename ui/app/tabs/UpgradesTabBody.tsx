@@ -49,7 +49,7 @@ export const UpgradesTabBody = () => {
 	if (!opened) return <div ref={probe} hidden />;
 	return (
 		<LoadFailedBoundary>
-			<Suspense fallback={<Spinner className="mx-auto mt-6" />}>
+			<Suspense fallback={<Spinner size="sm" className="mx-auto mt-6" />}>
 				<UpgradesTabBodyInner />
 			</Suspense>
 		</LoadFailedBoundary>

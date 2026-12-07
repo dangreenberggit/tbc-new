@@ -413,4 +413,97 @@ describe('run progress tracker, pure', () => {
 			expect(t.view().remainingMs).toBeUndefined();
 		});
 	});
+
+	describe('the time left shown, smoothed from the estimate', () => {
+		it("shows the estimate a second after the stage's first one, then moves at most once a second", () => {
+			const t = tracker(4);
+			t.observe(sim(1, 57, 20), 1_000);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 0, 1_000, 1_000);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 50, 1_000, 1_100);
+			expect(t.view().remainingMs).toBeDefined();
+			expect(t.view().shownRemainingMs).toBeUndefined();
+			t.observeIterations('a', 500, 1_000, 2_100);
+			expect(t.view().shownRemainingMs).toBe(t.view().remainingMs);
+			const first = t.view().shownRemainingMs!;
+			for (const id of ['b', 'c', 'd']) t.observeIterations(id, 500, 1_000, 2_100);
+			expect(t.view().remainingMs).not.toBe(first);
+			expect(t.view().shownRemainingMs).toBe(first);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 520, 1_000, 3_000);
+			expect(t.view().shownRemainingMs).toBe(first);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 600, 1_000, 3_100);
+			expect(t.view().shownRemainingMs!).toBeLessThan(first);
+		});
+
+		it("starts the re-sims' figure afresh, not held at the candidates' figure", () => {
+			const t = tracker(4);
+			t.observe(sim(1, 57, 20), 1_000);
+			startClock(t, 1_000);
+			for (let i = 0; i < 8; i++) t.observe(row(false), 1_500);
+			endSims(t, ids('s', 10), 2_000);
+			t.observe(sim(11, 57, 20), 2_000);
+			t.observeIterations('x', 500, 1_000, 3_000);
+			const candidates = t.view().shownRemainingMs!;
+			expect(candidates).toBeLessThan(2_000);
+			t.observe(sim(21, 57), 3_000);
+			expect(t.view().shownRemainingMs).toBeUndefined();
+			t.observe(RANKING, 5_000);
+			t.observe(sim(21, 57), 5_000);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 0, 500, 5_400);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 100, 500, 6_000);
+			for (const id of ['a', 'b', 'c', 'd']) t.observeIterations(id, 250, 500, 7_400);
+			expect(t.view().shownRemainingMs!).toBeGreaterThan(20 * candidates);
+		});
+
+		it('hides the shown figure from a Stop on', () => {
+			const t = tracker();
+			t.observe(sim(1, 100, 63), 0);
+			startClock(t, 0);
+			endSims(t, ids('s', 19), 1_900);
+			t.observe(sim(20, 100, 63), 1_900);
+			t.observeIterations('x', 500, 1_000, 2_900);
+			expect(t.view().shownRemainingMs).toBeDefined();
+			t.noteStop();
+			expect(t.view().shownRemainingMs).toBeUndefined();
+		});
+
+		it('never goes up over a run of uneven sims, where the estimate goes up and down', () => {
+			const t = tracker(4);
+			const durations = [900, 2_600, 1_200, 3_100, 700, 1_800, 2_900, 1_000, 2_200, 600, 3_300, 1_400];
+			const sims = 40;
+			const running: Array<{ id: string; startedAt: number; ms: number }> = [];
+			let started = 0;
+			let ended = 0;
+			const start = (now: number) => {
+				while (running.length < 4 && started < sims) {
+					running.push({ id: `s${started}`, startedAt: now, ms: durations[started % durations.length]! });
+					started += 1;
+				}
+			};
+			t.observe(sim(1, 57, sims), 0);
+			start(0);
+			const raw: number[] = [];
+			const shown: Array<{ at: number; ms: number }> = [];
+			for (let now = 100; ended < sims - 4; now += 100) {
+				for (const r of [...running]) {
+					if (now - r.startedAt >= r.ms) {
+						running.splice(running.indexOf(r), 1);
+						t.observeIterations(r.id, 1_000, 1_000, now);
+						ended += 1;
+						if (ended % 2 === 0) t.observe(sim(1 + ended / 2, 57, sims), now);
+					} else {
+						t.observeIterations(r.id, Math.floor(((now - r.startedAt) / r.ms) * 1_000), 1_000, now);
+					}
+					const view = t.view();
+					if (view.remainingMs !== undefined) raw.push(view.remainingMs);
+					if (view.shownRemainingMs !== undefined) shown.push({ at: now, ms: view.shownRemainingMs });
+				}
+				start(now);
+			}
+			const rawRises = raw.filter((ms, i) => i > 0 && ms > raw[i - 1]!).length;
+			expect(rawRises).toBeGreaterThan(raw.length / 10);
+			for (let i = 1; i < shown.length; i++) expect(shown[i]!.ms).toBeLessThanOrEqual(shown[i - 1]!.ms);
+			const changes = shown.filter((s, i) => i > 0 && s.ms !== shown[i - 1]!.ms);
+			for (let i = 1; i < changes.length; i++) expect(changes[i]!.at - changes[i - 1]!.at).toBeGreaterThanOrEqual(1_000);
+		});
+	});
 });

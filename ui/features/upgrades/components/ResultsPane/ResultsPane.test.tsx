@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RankedItem } from '../../model/engine/rank';
 import type { PaneRows } from '../../model/results_view';
 import { fakeTabHost } from '../../testing/fake_tab_host';
-import { fixtureRow, RANKING_FIXTURE } from '../../testing/ranking_fixture';
+import { fixtureRow, numberedUpgradeRows, RANKING_FIXTURE } from '../../testing/ranking_fixture';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -28,10 +28,11 @@ let host: IndividualSimHost<any>;
 beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
 });
-type PaneProps = Omit<ComponentProps<typeof ResultsPane>, 'groupOpen' | 'onGroupOpenChange'>;
+type PaneProps = Omit<ComponentProps<typeof ResultsPane>, 'groupOpen' | 'onGroupOpenChange' | 'rowCap' | 'expanded' | 'onExpandedChange'>;
 const Pane = (props: PaneProps) => {
 	const [groupOpen, setGroupOpen] = useState(false);
-	return <ResultsPane {...props} groupOpen={groupOpen} onGroupOpenChange={setGroupOpen} />;
+	const [expanded, setExpanded] = useState(false);
+	return <ResultsPane {...props} rowCap={25} groupOpen={groupOpen} onGroupOpenChange={setGroupOpen} expanded={expanded} onExpandedChange={setExpanded} />;
 };
 const paneRowsOf = (main: readonly RankedItem[], belowCutoff: readonly RankedItem[]): PaneRows => ({
 	main: main.map(row => ({ ...row, belowCutoffInView: false })),
@@ -109,5 +110,53 @@ describe('ResultsPane', () => {
 	it('says no row comes from the shown sources when Filter by source emptied the pane', () => {
 		const { getByTestId } = onPage({ rows: { ...paneRowsOf([], []), emptyReason: 'no-source-row' }, rowContext: CONTEXT });
 		expect(getByTestId('upgrades-empty-state').textContent).toBe('No rows from the shown sources.');
+	});
+
+	describe('with more upgrade rows than its cap', () => {
+		const mainRowsIn = (container: HTMLElement) =>
+			within(container.querySelector<HTMLElement>('[data-testid="upgrades-results-table"]')!).getAllByTestId('upgrades-result-row');
+		const mainNamesIn = (container: HTMLElement) => mainRowsIn(container).map(row => within(row).getByTestId('upgrades-item-name').textContent);
+		const thirty = numberedUpgradeRows(30, 'head');
+		const bestFirstNames = thirty.map(row => row.name);
+
+		it('shows the first 25 rows in the shared sort order, sorting every row before it cuts the list', () => {
+			upgradesStoreFor(host)
+				.getState()
+				.setSort([{ id: 'delta_dps', desc: true }]);
+			const { container } = onPage({ rows: paneRowsOf([...thirty].reverse(), []), rowContext: CONTEXT });
+
+			expect(mainNamesIn(container)).toEqual(bestFirstNames.slice(0, 25));
+		});
+
+		it('shows every row after Show all, and the first rows again after Show fewer', () => {
+			upgradesStoreFor(host)
+				.getState()
+				.setSort([{ id: 'delta_dps', desc: true }]);
+			const { container, getByRole, queryByRole } = onPage({ rows: paneRowsOf(thirty, []), rowContext: CONTEXT });
+
+			fireEvent.click(getByRole('button', { name: 'Show all 30' }));
+			expect(mainNamesIn(container)).toEqual(bestFirstNames);
+			expect(queryByRole('button', { name: 'Show all 30' })).toBeNull();
+
+			fireEvent.click(getByRole('button', { name: 'Show fewer' }));
+			expect(mainNamesIn(container)).toEqual(bestFirstNames.slice(0, 25));
+			expect(queryByRole('button', { name: 'Show fewer' })).toBeNull();
+		});
+
+		it('offers no Show all when every row fits under the cap', () => {
+			const { container, queryByRole } = onPage({ rows: paneRowsOf(thirty.slice(0, 25), []), rowContext: CONTEXT });
+
+			expect(mainRowsIn(container)).toHaveLength(25);
+			expect(queryByRole('button', { name: /^Show / })).toBeNull();
+		});
+
+		it('keeps every row in the below-cutoff group', () => {
+			const below = numberedUpgradeRows(40, 'chest', 800_000);
+			const { getByTestId } = onPage({ rows: paneRowsOf(thirty, below), rowContext: CONTEXT });
+			const group = getByTestId('upgrades-below-cutoff');
+			fireEvent.click(within(group).getByRole('button', { name: '40 more items' }));
+
+			expect(within(group).getAllByTestId('upgrades-result-row')).toHaveLength(40);
+		});
 	});
 });

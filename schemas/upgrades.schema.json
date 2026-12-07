@@ -452,10 +452,13 @@
 						},
 						"phase_replication": {
 							"type": "string"
+						},
+						"time_left": {
+							"type": "string"
 						}
 					},
 					"additionalProperties": false,
-					"required": ["title", "phase_candidates", "phase_set_bonuses", "phase_replication"]
+					"required": ["title", "phase_candidates", "phase_set_bonuses", "phase_replication", "time_left"]
 				},
 				"results": {
 					"type": "object",
@@ -535,6 +538,12 @@
 						"below_cutoff_group_title_count": {
 							"type": "string"
 						},
+						"show_all_rows": {
+							"type": "string"
+						},
+						"show_fewer_rows": {
+							"type": "string"
+						},
 						"removes_worn": {
 							"type": "string"
 						},
@@ -572,6 +581,8 @@
 						"below_cutoff_group_count",
 						"below_cutoff_group_title_singular",
 						"below_cutoff_group_title_count",
+						"show_all_rows",
+						"show_fewer_rows",
 						"removes_worn",
 						"sort_ascending",
 						"sort_descending"

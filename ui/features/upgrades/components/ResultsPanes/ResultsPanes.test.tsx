@@ -8,7 +8,7 @@ import type { RankedItem } from '../../model/engine/rank';
 import { applyView } from '../../model/engine/view';
 import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model/results_view';
 import { fakeTabHost } from '../../testing/fake_tab_host';
-import { RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
+import { numberedUpgradeRows, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -18,6 +18,7 @@ vi.mock('../../hooks/useVirtualRows', () => ({
 }));
 
 const { ResultsPanes } = await import('./ResultsPanes');
+const { upgradesStoreFor } = await import('../../hooks/useUpgradesStore');
 
 loadEnglishBundles({ character: true });
 
@@ -167,5 +168,130 @@ describe('ResultsPanes', () => {
 			'Lightbringer Breastplate',
 			'Midnight Chestguard',
 		]);
+	});
+
+	describe('with more upgrade rows than a pane shows at first', () => {
+		const LONG_VIEW = applyView({ ...RANKING_FIXTURE, items: [...numberedUpgradeRows(30, 'head'), ...numberedUpgradeRows(20, 'chest', 800_000)] });
+		const shownCount = (container: HTMLElement) => namesIn(activePane(container)).length;
+		const showAll = (container: HTMLElement, total: number) =>
+			fireEvent.click(within(activePane(container)).getByRole('button', { name: `Show all ${total}` }));
+
+		it('shows 25 rows under Upgrades and 15 in a slot, while each slot tab counts every upgrade row in it', async () => {
+			const { container } = render(panes(LONG_VIEW));
+			expect(tabLabels(container)).toEqual(['Upgrades', 'Head (30)', 'Chest (20)']);
+			expect(shownCount(container)).toBe(25);
+
+			clickTab(container, 'Head');
+			await waitFor(() => expect(container.querySelector('#upgrades-pane-all-slots')).toBeNull());
+			expect(shownCount(container)).toBe(15);
+			expect(within(activePane(container)).getByRole('button', { name: 'Show all 30' })).not.toBeNull();
+		});
+
+		it('exports every upgrade row, shown or not', () => {
+			const { container } = render(panes(LONG_VIEW));
+			expect(shownCount(container)).toBe(25);
+			expect(exportedIds(container)).toHaveLength(50);
+		});
+
+		it('keeps each pane’s Show all to that pane, across a switch to another pane and back', async () => {
+			const { container } = render(panes(LONG_VIEW));
+			showAll(container, 50);
+			expect(shownCount(container)).toBe(50);
+
+			clickTab(container, 'Head');
+			await waitFor(() => expect(container.querySelector('#upgrades-pane-all-slots')).toBeNull());
+			expect(shownCount(container)).toBe(15);
+
+			clickTab(container, 'Upgrades');
+			await waitFor(() => expect(container.querySelector('#upgrades-pane-head')).toBeNull());
+			expect(shownCount(container)).toBe(50);
+		});
+
+		it('shows the first rows again after a new result left the pane nothing to hide, like the below-cutoff group', () => {
+			const { container, rerender } = render(panes(LONG_VIEW));
+			showAll(container, 50);
+			expect(shownCount(container)).toBe(50);
+
+			rerender(panes(applyView({ ...RANKING_FIXTURE, items: numberedUpgradeRows(20, 'head') })));
+			expect(shownCount(container)).toBe(20);
+			rerender(panes(LONG_VIEW));
+			expect(shownCount(container)).toBe(25);
+		});
+
+		it('keeps showing every row after a new result that still has more rows than the pane shows at first', () => {
+			const { container, rerender } = render(panes(LONG_VIEW));
+			showAll(container, 50);
+
+			rerender(panes(applyView({ ...RANKING_FIXTURE, items: numberedUpgradeRows(40, 'head') })));
+			expect(shownCount(container)).toBe(40);
+		});
+	});
+
+	it('counts only upgrade rows in the slot badges, the export and the Upgrades list’s Show all, while BiS-list rows below the cutoff still show', () => {
+		const bisBack = numberedUpgradeRows(2, 'back', 600_000).map((row): RankedItem => ({ ...row, deltaDps: 1, belowCutoff: true, bisTags: ['BiS'] }));
+		const view = applyView({ ...RANKING_FIXTURE, items: [...numberedUpgradeRows(20, 'head'), ...numberedUpgradeRows(10, 'chest', 800_000), ...bisBack] });
+		const { container } = render(panes(view));
+		const badgeTotal = tabLabels(container).reduce((total, label) => total + Number(/\((\d+)\)$/.exec(label ?? '')?.[1] ?? 0), 0);
+
+		expect(badgeTotal).toBe(30);
+		expect(within(container).getByTestId('upgrades-export-count').textContent).toBe('30 items');
+		fireEvent.click(within(activePane(container)).getByRole('button', { name: 'Show all 30' }));
+		expect(namesIn(activePane(container))).toHaveLength(32);
+	});
+
+	describe('with a BiS-list row below the cutoff', () => {
+		const BIS_NAME = 'BiS head below the cutoff';
+		const bisNotUpgrade: RankedItem = {
+			...numberedUpgradeRows(1, 'head', 700_000)[0]!,
+			name: BIS_NAME,
+			deltaDps: 1,
+			belowCutoff: true,
+			bisTags: ['BiS'],
+		};
+		const headView = (upgrades: number) => applyView({ ...RANKING_FIXTURE, items: [...numberedUpgradeRows(upgrades, 'head'), bisNotUpgrade] });
+		const openHead = async (container: HTMLElement) => {
+			clickTab(container, 'Head');
+			await waitFor(() => expect(container.querySelector('#upgrades-pane-all-slots')).toBeNull());
+		};
+		const showAllButton = (container: HTMLElement) => within(activePane(container)).queryByRole('button', { name: /^Show all/ });
+
+		it.each([
+			['the engine’s order', undefined],
+			['DPS gain, lowest first', [{ id: 'delta_dps', desc: false }]],
+		])('shows all 15 upgrades and the BiS row in a slot, with no Show all, sorted by %s', async (_order, sort) => {
+			if (sort) upgradesStoreFor(host).getState().setSort(sort);
+			const { container } = render(panes(headView(15)));
+			await openHead(container);
+
+			expect(tabLabels(container)).toContain('Head (15)');
+			expect(namesIn(activePane(container))).toHaveLength(16);
+			expect(namesIn(activePane(container))).toContain(BIS_NAME);
+			expect(showAllButton(container)).toBeNull();
+		});
+
+		it.each([
+			['the engine’s order', undefined],
+			['DPS gain, lowest first', [{ id: 'delta_dps', desc: false }]],
+		])('caps the upgrades at 15 but still shows the BiS row, and Show all counts what the tab counts, sorted by %s', async (_order, sort) => {
+			if (sort) upgradesStoreFor(host).getState().setSort(sort);
+			const { container } = render(panes(headView(20)));
+			await openHead(container);
+
+			expect(tabLabels(container)).toContain('Head (20)');
+			expect(namesIn(activePane(container))).toHaveLength(16);
+			expect(namesIn(activePane(container))).toContain(BIS_NAME);
+			expect(showAllButton(container)?.textContent).toBe('Show all 20');
+		});
+
+		it('shows the first upgrades again after a new result left 15 upgrades and the BiS row', async () => {
+			const { container, rerender } = render(panes(headView(20)));
+			await openHead(container);
+			fireEvent.click(showAllButton(container)!);
+			expect(namesIn(activePane(container))).toHaveLength(21);
+
+			rerender(panes(headView(15)));
+			rerender(panes(headView(20)));
+			expect(namesIn(activePane(container))).toHaveLength(16);
+		});
 	});
 });

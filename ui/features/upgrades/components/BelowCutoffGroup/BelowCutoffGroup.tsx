@@ -1,5 +1,6 @@
+import { Collapsible } from '@base-ui/react/collapsible';
 import i18n from '@i18n/config';
-import { Accordion, AccordionItem } from '@ui-kit/Accordion';
+import { Icon } from '@ui-kit/Icon';
 import type { ReactNode } from 'react';
 
 import type { ResultsTableModel } from '../../hooks/useResultsTable';
@@ -12,8 +13,6 @@ export interface BelowCutoffGroupProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
-
-const GROUP = 'below-cutoff';
 
 export const BelowCutoffGroup = ({ head, table, rowContext, open, onOpenChange }: BelowCutoffGroupProps) => {
 	const count = table.options.data.length;
@@ -28,13 +27,21 @@ export const BelowCutoffGroup = ({ head, table, rowContext, open, onOpenChange }
 				: i18n.t('upgrades_tab.results.below_cutoff_group_title_count', { ns: 'upgrades', amount: count, abs: String(cutoff.absDps) });
 
 	return (
-		<Accordion value={open ? [GROUP] : []} onValueChange={value => onOpenChange(value.includes(GROUP))}>
-			<AccordionItem value={GROUP} testId="upgrades-below-cutoff" title={title}>
+		<Collapsible.Root open={open} onOpenChange={onOpenChange} className="mt-4" data-testid="upgrades-below-cutoff">
+			<h6 className="m-0">
+				<Collapsible.Trigger
+					className="group inline-flex interactive items-center gap-2 pb-3 text-left font-bold text-foreground hover:text-link-hover"
+					data-testid="upgrades-below-cutoff-trigger">
+					{title}
+					<Icon name="chevron-down" className="-rotate-90 transition-transform duration-150 group-data-panel-open:rotate-0" />
+				</Collapsible.Trigger>
+			</h6>
+			<Collapsible.Panel className="pb-4">
 				<ResultsTable>
 					{head}
 					<ResultRows table={table} rowContext={rowContext} />
 				</ResultsTable>
-			</AccordionItem>
-		</Accordion>
+			</Collapsible.Panel>
+		</Collapsible.Root>
 	);
 };
