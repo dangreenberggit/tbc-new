@@ -23,7 +23,7 @@ export const UpgradesTabBodyInner = () => {
 	const settings = useUpgradesSettings();
 	const { runSettings } = settings;
 	const stale = useRunStale(runSettings);
-	const signatureNow = useCallback(() => inputsSignature({ liveKey: pageInputsSignature(sim), settings: runSettings }), [sim, runSettings]);
+	const signatureNow = useCallback(() => inputsSignature({ liveKey: pageInputsSignature(sim, player), settings: runSettings }), [sim, player, runSettings]);
 	const { selectedGearSets } = settings;
 	const onStart = useCallback(() => start(runSettings, signatureNow(), selectedGearSets), [start, runSettings, signatureNow, selectedGearSets]);
 	const specId = measuredOnOf(run)?.specId ?? specIdFor(player.getSpec());

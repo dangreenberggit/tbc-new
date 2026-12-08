@@ -30,6 +30,7 @@ export type Deps = {
 	clock: () => Date;
 	raidSimSkeleton: RaidSimRequest;
 	epWeights: Readonly<Record<string, number>> | readonly number[];
+	epPseudoWeights: Readonly<Record<string, number>>;
 	itemEp: ItemEp;
 	phaseGems?: readonly GemEntry[];
 	pool?: readonly PoolEntry[];

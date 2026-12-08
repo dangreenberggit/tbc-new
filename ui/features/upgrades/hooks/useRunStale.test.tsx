@@ -1,6 +1,7 @@
 import { Raid as RaidProto } from '@generated/proto/api';
-import { Encounter as EncounterProto, Spec } from '@generated/proto/common';
+import { Encounter as EncounterProto, Spec, Stat } from '@generated/proto/common';
 import { SimHostProvider } from '@sim/context/SimHostContext';
+import { Stats } from '@sim/proto/stats';
 import { createSimStore, patchKeyed, patchSlice, PLAYER_FIELDS, type PlayerSlice, seedKeyed, zeroVersions } from '@sim/state/sim_store';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -21,6 +22,7 @@ const { useUpgradesRun } = await import('./useUpgradesRun');
 const { selectRunStatus, useUpgradesStore } = await import('./useUpgradesStore');
 
 let raidName = 'worn gear A';
+let epWeights = Stats.fromMap({ [Stat.StatStrength]: 2.2 });
 const SETTINGS: RunSettings = { iterations: 500, excludedSources: [], selectedGearSetKeys: [], selectedGearSetItemIds: [], prune: false };
 const PLAYER_KEY = 1;
 
@@ -34,18 +36,25 @@ const makePage = () => {
 		encounter: { toProto: () => EncounterProto.create({ duration: 180 }) },
 		getPhase: () => 3,
 	};
-	const host = fakeTabHost({
-		sim,
-		player: { getGear: () => ({ getEquippedItems: () => [] }), getSpec: () => Spec.SpecRetributionPaladin, getTalentTreePoints: () => [] },
-	});
+	const player = {
+		getGear: () => ({ getEquippedItems: () => [] }),
+		getSpec: () => Spec.SpecRetributionPaladin,
+		getTalentTreePoints: () => [],
+		getEpWeights: () => epWeights,
+	};
+	const host = fakeTabHost({ sim, player });
 	const wrapper = ({ children }: { children: ReactNode }) => <SimHostProvider host={host}>{children}</SimHostProvider>;
-	const signatureNow = (settings: RunSettings) => inputsSignature({ liveKey: pageInputsSignature(sim), settings });
+	const signatureNow = (settings: RunSettings) => inputsSignature({ liveKey: pageInputsSignature(sim, player), settings });
 	const changeGear = () => {
 		raidName = 'worn gear B';
 		patchKeyed(store, 'players', PLAYER_KEY, {}, ['gear']);
 	};
+	const changeWeights = () => {
+		epWeights = Stats.fromMap({ [Stat.StatStrength]: 2.2, [Stat.StatMeleeCritRating]: 1.4 });
+		patchKeyed(store, 'players', PLAYER_KEY, {}, ['epWeights']);
+	};
 	const changeSeed = () => patchSlice(store, 'sim', { fixedRngSeed: 7 });
-	return { wrapper, signatureNow, changeGear, changeSeed };
+	return { wrapper, signatureNow, changeGear, changeWeights, changeSeed };
 };
 
 const mountRun = () => {
@@ -65,6 +74,7 @@ const mountRun = () => {
 
 beforeEach(() => {
 	raidName = 'worn gear A';
+	epWeights = Stats.fromMap({ [Stat.StatStrength]: 2.2 });
 });
 
 describe('useRunStale', () => {
@@ -78,6 +88,16 @@ describe('useRunStale', () => {
 		expect(view.result.current.stale).toBe(false);
 
 		act(changeGear);
+		expect(view.result.current.stale).toBe(true);
+	});
+
+	it('shows a finished run as stale once the EP weights change', async () => {
+		const { view, settle, signatureNow, changeWeights } = mountRun();
+		act(() => view.result.current.start(SETTINGS, signatureNow(SETTINGS), []));
+		await act(async () => settle({ ...RANKING_FIXTURE, durationMs: 10 }));
+		expect(view.result.current.stale).toBe(false);
+
+		act(changeWeights);
 		expect(view.result.current.stale).toBe(true);
 	});
 

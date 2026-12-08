@@ -6,7 +6,7 @@ import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { epWeightsFor } from './data/data';
+import { specWeightRecords } from '../testing/spec_ep_weights';
 import type { PoolEntry } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
 import type { FightSummary, LoggedGear } from './engine/seams/gear-source';
@@ -84,7 +84,8 @@ describe('rankUpgrades: candidate cap', () => {
 				store: new MemoryStore(),
 				clock: () => new Date('2026-11-07T00:00:00Z'),
 				raidSimSkeleton: skeleton,
-				epWeights: epWeightsFor('mage'),
+				epWeights: specWeightRecords('mage').weights,
+				epPseudoWeights: {},
 				itemEp: itemId => SCORES[itemId] ?? 0,
 				pool: [entry(WORN_TRINKET, 'trinket'), entry(32349, 'neck'), entry(32589, 'neck'), entry(28762, 'neck')],
 				concurrency: 1,

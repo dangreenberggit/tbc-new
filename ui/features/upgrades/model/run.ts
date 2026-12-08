@@ -5,10 +5,11 @@ import { PlayerGearSource } from './adapters/player_gear_source';
 import { simDatabaseResolverFor } from './adapters/sim_database';
 import { currentPageSkeleton } from './adapters/skeleton';
 import { type RunnerEnv, workerCountFor, WorkerPoolSimRunner } from './adapters/worker_pool_sim_runner';
-import { epWeightsFileFor, epWeightsPresetFor, poolFor } from './data/data';
+import { poolFor } from './data/data';
 import { type Progress, type RankedItem, RankError, type RankInput, rankUpgrades } from './engine/rank';
 import { MemoryStore } from './engine/seams/store';
 import type { ContentPhase, SpecId } from './engine/types';
+import { epWeightRecords } from './ep_weights';
 import { itemEpFor } from './item_ep';
 import { emitProgress } from './progress_channel';
 import { RunProgressTracker } from './run_progress';
@@ -79,8 +80,8 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 		iterations: settings.iterations,
 	};
 
-	const epWeightsPreset = epWeightsPresetFor(specId, host.player.getTalentTreePoints());
-	const weights = epWeightsFileFor(epWeightsPreset);
+	const epWeights = host.player.getEpWeights();
+	const { weights, pseudoWeights } = epWeightRecords(epWeights);
 	const stopListening = simRunner.onIterations((simId, completed, total) => {
 		tracker.observeIterations(simId, completed, total, Date.now() - startedAt);
 		emitProgress(host.player, tracker.view());
@@ -94,8 +95,9 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 				store,
 				clock: () => new Date(),
 				raidSimSkeleton: skeleton,
-				epWeights: weights.weights,
-				itemEp: itemEpFor(weights),
+				epWeights: weights,
+				epPseudoWeights: pseudoWeights,
+				itemEp: itemEpFor(epWeights),
 				pool: effectivePool(poolFor(host, host.individualConfig.presets.gear, maxPhase), {
 					excludedSources: settings.excludedSources ?? [],
 					selectedGearSetItemIds: settings.selectedGearSetItemIds ?? [],
@@ -109,7 +111,7 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 			},
 			onProgress,
 		);
-		return { ...ranking, durationMs: Date.now() - startedAt, runner: 'WorkerPoolSimRunner', epWeightsPreset };
+		return { ...ranking, durationMs: Date.now() - startedAt, runner: 'WorkerPoolSimRunner' };
 	} finally {
 		stopListening();
 	}

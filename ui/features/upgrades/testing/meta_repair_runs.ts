@@ -1,6 +1,5 @@
 import { expect } from 'vitest';
 
-import { epWeightsFor } from '../model/data/data';
 import { type GemContext, gemContext } from '../model/engine/candidate-gems';
 import { capProfileFor, hitCapBudgetFrom } from '../model/engine/cap-profile';
 import { gearHitRating } from '../model/engine/caps';
@@ -40,6 +39,7 @@ import {
 } from './meta_repair_inputs';
 import { characterFightKey, fightGearKey, RecordedGearSource } from './recorded_gear_source';
 import retP2Skeleton from './ret_p2.skeleton.json';
+import { specWeightRecords } from './spec_ep_weights';
 
 export const retSkeleton = (): RaidSimRequest => structuredClone(retP2Skeleton) as RaidSimRequest;
 
@@ -171,6 +171,7 @@ export async function runSpec(o: SpecRun) {
 			clock: () => new Date('2026-10-03T12:00:00.000Z'),
 			raidSimSkeleton: o.skeleton ?? retSkeleton(),
 			epWeights: weights,
+			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool,
 			...(o.measureSetBonuses ? { measureSetBonuses: true } : {}),
@@ -381,7 +382,7 @@ export async function warlockRun(o: {
 	worn[HEAD] = { id: MANA_ETCHED.crown, gems: [RUNED, 32409] };
 	worn[HANDS] = { id: MANA_ETCHED.gloves, gems: [RUNED, SOVEREIGN_NIGHTSEYE] };
 	expect(metaOf(socketedOf(worn)).status.kind).toBe('active');
-	const weights = epWeightsFor(o.weightsOf ?? spec);
+	const weights = specWeightRecords(o.weightsOf ?? spec).weights;
 	const gems = gemContext(gemsForPhase(3), weights, spec);
 	const pre = candidateSwapPreRepair(worn, HANDS, RET_HANDS, gems);
 	expect(metaOf(pre.socketed).status.kind).toBe('inactive');

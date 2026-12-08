@@ -63,7 +63,7 @@ export function createRunSession(store: UpgradesStore, host: IndividualSimHost<S
 			result => {
 				store.getState().settleRun(id, result);
 				if (id !== runId) return;
-				logAssumptions(result, { epWeightsPreset: result.epWeightsPreset, settings, host });
+				logAssumptions(result, { settings, host });
 				if (!current.signal.aborted) toastErrorMessage(result.substitutions.find(s => s.error?.trim())?.error);
 			},
 			(error: unknown) => {

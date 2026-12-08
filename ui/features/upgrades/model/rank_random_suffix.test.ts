@@ -8,9 +8,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { statsOnlyItemEp, zeroHitStats } from '../testing/engine_fakes';
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
 import retSkeleton from '../testing/ret_p2.skeleton.json';
+import { specWeightRecords } from '../testing/spec_ep_weights';
 import { CURRENT_PAGE_FIGHT, PlayerGearSource } from './adapters/player_gear_source';
 import { simDatabaseResolverFor } from './adapters/sim_database';
-import { epWeightsFor } from './data/data';
 import { type PartialRanking, type Ranking, rankUpgrades } from './engine/rank';
 import type { RaidSimRequest, SimRunner } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
@@ -222,7 +222,7 @@ async function runRanking(
 			});
 		},
 	};
-	const weights = epWeightsFor('ret');
+	const weights = specWeightRecords('ret').weights;
 
 	const ranking = await rankUpgrades(
 		{
@@ -241,6 +241,7 @@ async function runRanking(
 			clock: () => new Date('2026-10-01T12:00:00.000Z'),
 			raidSimSkeleton,
 			epWeights: weights,
+			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool: [
 				{ itemId: wristCandidate, slot: 'wrist' as const },

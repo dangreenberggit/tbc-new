@@ -265,6 +265,7 @@ export function rankingContentHash({
 			.sort((a, b) => (a.itemId !== b.itemId ? a.itemId - b.itemId : a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0)),
 		gemPaletteIds: gems.phaseGems.map(g => g.id).sort((a, b) => a - b),
 		epWeights: deps.epWeights,
+		epPseudoWeights: deps.epPseudoWeights,
 		presetId: presetIdFor(input.spec),
 		skeleton: deps.raidSimSkeleton,
 		iterations,

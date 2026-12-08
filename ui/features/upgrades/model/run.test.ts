@@ -1,5 +1,5 @@
 import { Spec } from '@generated/proto/common';
-import { getTalentTreePoints } from '@sim/proto/utils';
+import { Stats } from '@sim/proto/stats';
 import type { IndividualSimHost } from '@sim/sim_host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,7 @@ vi.mock('./engine/rank', async importOriginal => ({
 const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3) =>
 	({
 		sim: { waitForInit: () => Promise.resolve(), getPhase: () => phase },
-		player: { getSpec: () => spec, getName: () => 'Tester', getTalentTreePoints: () => getTalentTreePoints('') },
+		player: { getSpec: () => spec, getName: () => 'Tester', getEpWeights: () => new Stats() },
 		individualConfig: { presets: { gear: [] } },
 	}) as unknown as IndividualSimHost<Spec>;
 
@@ -143,7 +143,7 @@ describe('rankForPlayer', () => {
 		await vi.waitFor(() => expect(rankCalls).toHaveLength(1));
 
 		controller.abort();
-		expect(await pending).toEqual({ ...partial, durationMs: expect.any(Number), runner: 'WorkerPoolSimRunner', epWeightsPreset: 'ret' });
+		expect(await pending).toEqual({ ...partial, durationMs: expect.any(Number), runner: 'WorkerPoolSimRunner' });
 	});
 
 	it('takes the run context before its first await, so an unmount after the click can end it', () => {

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { statsOnlyItemEp, zeroHitStats } from '../testing/engine_fakes';
 import feralSkeleton from '../testing/feral_p2.skeleton.json';
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { epWeightsFor } from './data/data';
+import { specWeightRecords } from '../testing/spec_ep_weights';
 import { getItem } from './engine/items';
 import type { ItemSlot, PoolEntry } from './engine/pool';
 import { type Deps, type Progress, type RankInput, rankUpgrades } from './engine/rank';
@@ -67,7 +67,7 @@ const SET_BONUSES: Record<number, { b2: number; b4: number }> = {
 	640: { b2: 40, b4: 70 },
 };
 
-const feralWeights = epWeightsFor('feral');
+const feralWeights = specWeightRecords('feral').weights;
 
 function equippedIds(req: RaidSimRequest): number[] {
 	const raid = (req as { raid?: { parties?: unknown[] } }).raid;
@@ -161,6 +161,7 @@ function feralRun(
 			clock: () => new Date('2026-10-03T12:00:00.000Z'),
 			raidSimSkeleton: feralSkeleton as RaidSimRequest,
 			epWeights: feralWeights,
+			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(feralWeights),
 			pool,
 			measureSetBonuses: true,

@@ -6,7 +6,7 @@ import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { epWeightsFileFor, epWeightsFor } from './data/data';
+import { specEpWeights, specWeightRecords } from '../testing/spec_ep_weights';
 import type { PoolEntry } from './engine/pool';
 import { simSlotsForPoolSlot } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
@@ -95,8 +95,9 @@ describe('rankUpgrades: Stop placeholders for rings and trinkets', () => {
 				store: new MemoryStore(),
 				clock: () => new Date('2026-10-20T00:00:00Z'),
 				raidSimSkeleton: skeleton,
-				epWeights: epWeightsFor('mage'),
-				itemEp: itemEpFor(epWeightsFileFor('mage')),
+				epWeights: specWeightRecords('mage').weights,
+				epPseudoWeights: specWeightRecords('mage').pseudoWeights,
+				itemEp: itemEpFor(specEpWeights('mage')),
 				pool: [
 					entry(29305, 'finger'),
 					entry(32527, 'finger'),

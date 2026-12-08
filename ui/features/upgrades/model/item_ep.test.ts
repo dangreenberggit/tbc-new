@@ -1,4 +1,4 @@
-import { ItemSlot } from '@generated/proto/common';
+import { ItemSlot, PseudoStat, Stat } from '@generated/proto/common';
 import { Stats } from '@sim/proto/stats';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,6 @@ import { itemEpFor } from './item_ep';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-const ATTACK_POWER = '17';
 const SYPHON_OF_THE_NATHREZIM = 32262;
 const SYPHON_ATTACK_POWER = 50;
 const SYPHON_DPS = (196 + 365) / 2 / 2.8;
@@ -23,7 +22,13 @@ const pageItem = (id: number) => {
 };
 
 describe('itemEpFor', () => {
-	const itemEp = itemEpFor({ weights: { [ATTACK_POWER]: 1 }, pseudoWeights: { '0': 8, '1': 3, '2': 2 } }, pageItem);
+	const itemEp = itemEpFor(
+		Stats.fromMap(
+			{ [Stat.StatAttackPower]: 1 },
+			{ [PseudoStat.PseudoStatMainHandDps]: 8, [PseudoStat.PseudoStatOffHandDps]: 3, [PseudoStat.PseudoStatRangedDps]: 2 },
+		),
+		pageItem,
+	);
 
 	it("adds a weapon's damage per second at the weight of the slot it goes in", () => {
 		expect(itemEp(SYPHON_OF_THE_NATHREZIM, 'mainhand')).toBeCloseTo(SYPHON_ATTACK_POWER + SYPHON_DPS * 8, 6);
@@ -45,7 +50,7 @@ describe('itemEpFor', () => {
 	});
 
 	it("scores a suffixed item with its suffix's stats", () => {
-		const strengthEp = itemEpFor({ weights: { '0': 1 }, pseudoWeights: {} });
+		const strengthEp = itemEpFor(Stats.fromMap({ [Stat.StatStrength]: 1 }));
 		expect(strengthEp(RAVAGERS_BRACERS, 'wrist')).toBe(0);
 		expect(strengthEp(RAVAGERS_BRACERS, 'wrist', OF_THE_BEAST)).toBe(Math.floor((5259 * 41) / 10000));
 	});

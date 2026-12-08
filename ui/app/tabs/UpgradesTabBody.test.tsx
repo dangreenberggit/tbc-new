@@ -8,6 +8,7 @@ import { fixtureRow, RANKING_FIXTURE } from '@features/upgrades/testing/ranking_
 import { Raid as RaidProto } from '@generated/proto/api';
 import { Encounter as EncounterProto, EquipmentSpec, Spec } from '@generated/proto/common';
 import { SimHostProvider } from '@sim/context/SimHostContext';
+import { Stats } from '@sim/proto/stats';
 import { createSimStore, patchSlice } from '@sim/state/sim_store';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactNode, StrictMode } from 'react';
@@ -76,7 +77,12 @@ const makeHost = (storage = memoryStorage()) => {
 	const store = createSimStore();
 	patchSlice(store, 'sim', { phase: 3 });
 	const host = fakeTabHost({
-		player: { getGear: () => ({ getEquippedItems: () => [] }), getSpec: () => Spec.SpecRetributionPaladin, getTalentTreePoints: () => [] },
+		player: {
+			getGear: () => ({ getEquippedItems: () => [] }),
+			getSpec: () => Spec.SpecRetributionPaladin,
+			getTalentTreePoints: () => [],
+			getEpWeights: () => new Stats(),
+		},
 		sim: {
 			store,
 			env: { storage },

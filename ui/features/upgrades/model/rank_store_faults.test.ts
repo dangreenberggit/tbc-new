@@ -6,7 +6,7 @@ import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { epWeightsFileFor } from './data/data';
+import { specEpWeights, specWeightRecords } from '../testing/spec_ep_weights';
 import { getItem } from './engine/items';
 import type { PoolEntry } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
@@ -126,7 +126,7 @@ class FaultingStore implements Store {
 
 async function runWithFault(faultAt?: number, stopAtSim?: number, store = new FaultingStore(faultAt)) {
 	const controller = new AbortController();
-	const weights = epWeightsFileFor('feral');
+	const weights = specWeightRecords('feral');
 	const outcome = await rankUpgrades(
 		{ spec: 'feral', character: ref, maxPhase: 5, iterations: 3000 },
 		{
@@ -150,7 +150,8 @@ async function runWithFault(faultAt?: number, stopAtSim?: number, store = new Fa
 			clock: () => new Date('2026-11-22T00:00:00Z'),
 			raidSimSkeleton: skeleton,
 			epWeights: weights.weights,
-			itemEp: itemEpFor(weights),
+			epPseudoWeights: weights.pseudoWeights,
+			itemEp: itemEpFor(specEpWeights('feral')),
 			pool,
 			concurrency: 1,
 			measureSetBonuses: true,
