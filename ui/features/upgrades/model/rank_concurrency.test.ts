@@ -76,6 +76,20 @@ describe("Sims at the runner's concurrency", () => {
 		expect(Math.max(...partnerChoice)).toBeGreaterThan(1);
 	});
 
+	it("runs the candidate sims up to the runner's concurrency at once", async () => {
+		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
+		const candidates = run.stackAtStart.flatMap((stack, i) => (/\bbestSwapFor\b/.test(stack) ? [run.inFlightAtStart[i]!] : []));
+		expect(candidates.length).toBeGreaterThan(4);
+		expect(Math.max(...candidates)).toBe(4);
+	});
+
+	it("runs simEachOnce's sims at once", async () => {
+		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
+		const eachOnce = run.stackAtStart.flatMap((stack, i) => (/\bsimEachOnce\b/.test(stack) ? [run.inFlightAtStart[i]!] : []));
+		expect(eachOnce.length).toBeGreaterThan(1);
+		expect(Math.max(...eachOnce)).toBeGreaterThan(1);
+	});
+
 	it.each(SCENARIOS)('%s: gives the same ranking at concurrency 4 as one sim at a time', async (_name, scenario) => {
 		const serial = await runScenario(scenario);
 		const parallel = await runScenario({ ...scenario, concurrency: 4 });
