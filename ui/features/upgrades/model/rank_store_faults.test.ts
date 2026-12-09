@@ -93,9 +93,9 @@ describe('rankUpgrades: a run after a Stop cut the last one short', () => {
 		expect(withoutScreenSimCounts(after.outcome.ranking)).toEqual(withoutScreenSimCounts(cleanRun.outcome.ranking));
 	});
 
-	it('and the worn gear changed, ranks as a run on an empty store does, reusing only the sims both runs share', async () => {
+	it('and the worn gear changed, ranks as a run on an empty store does, reusing the sims both runs share', async () => {
 		const store = new FaultingStore(undefined);
-		const stopped = await runWithFault(undefined, 5, store);
+		const stopped = await runWithFault(undefined, 20, store);
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);
 		const changedGear: Scenario = { ...SCREENED_MALORNE_RUN, worn: wornGear({ hands: MALORNE.hands }) };
