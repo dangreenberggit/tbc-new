@@ -129,7 +129,6 @@ function feralRun(
 			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(feralWeights),
 			pool,
-			measureSetBonuses: true,
 		},
 		dpsOf,
 	};

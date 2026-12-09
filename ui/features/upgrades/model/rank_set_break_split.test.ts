@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+	bonusOffSimCount,
 	breakSplitFailedLine,
 	COPY_OFFSET,
 	expectSplitLinesAddUp,
@@ -46,15 +47,6 @@ function splitIncrementsOf(row: ScenarioRow) {
 	]);
 }
 
-const ZERO_BONUS_OFF = {
-	gears: 0,
-	simmed: 0,
-	fromStore: 0,
-	failedGears: 0,
-	skippedIncrements: 0,
-	beforeInStore: 0,
-};
-
 const LR_SCENARIO: Scenario = {
 	worn: wornGear({ shoulder: MALORNE.shoulder, chest: MALORNE.chest }),
 	pool: [
@@ -70,7 +62,6 @@ const LR_SCENARIO: Scenario = {
 		[THUNDERHEART.chest, 12],
 		[THUNDERHEART.hands, 6],
 	]),
-	measureSetBonuses: true,
 };
 
 describe("the popover's split break lines", () => {
@@ -104,21 +95,15 @@ describe("the popover's split break lines", () => {
 				expect(f.bonusOffDps).toBeUndefined();
 			}
 		}
-		expect(r.setBonusOffSims).toEqual({
-			gears: 1,
-			simmed: 1,
-			fromStore: 0,
-			failedGears: 0,
-			skippedIncrements: 0,
-			beforeInStore: 1,
-		});
+		expect(bonusOffSimCount(run)).toBe(1);
 		const offIds = [COPY_OFFSET + MALORNE.shoulder, COPY_OFFSET + MALORNE.chest, THUNDERHEART.hands, THUNDERHEART.legs];
 		expect(run.calls.filter(ids => offIds.every(id => ids.includes(id)))).toHaveLength(1);
 		expect(expectSplitLinesAddUp(r)).toBe(2);
 	});
 
 	it('increments that break nothing are not split and add no sim', async () => {
-		const { ranking: r } = await runScenario(TH_FOUR_INTERACTION_SCENARIO);
+		const run = await runScenario(TH_FOUR_INTERACTION_SCENARIO);
+		const r = run.ranking;
 		expect(splitIncrementsOf(thRow(r, THUNDERHEART.hands))).toEqual([
 			[2, [THUNDERHEART.chest], 150, null, null, []],
 			[4, [THUNDERHEART.shoulder, THUNDERHEART.legs], 240, null, null, []],
@@ -130,7 +115,7 @@ describe("the popover's split break lines", () => {
 			}
 		}
 		expect(expectSplitLinesAddUp(r)).toBe(0);
-		expect(r.setBonusOffSims).toEqual(ZERO_BONUS_OFF);
+		expect(bonusOffSimCount(run)).toBe(0);
 	});
 
 	it("a first increment's bonus-off request is the row's single-swap request with copies", async () => {
@@ -142,14 +127,7 @@ describe("the popover's split break lines", () => {
 		const chest = thRow(r, THUNDERHEART.chest);
 		expect(chest.deltaDps).toBeCloseTo(-78, 9);
 		expect(splitIncrementsOf(chest)).toEqual([[2, [THUNDERHEART.hands], 156, null, null, []]]);
-		expect(r.setBonusOffSims).toEqual({
-			gears: 1,
-			simmed: 1,
-			fromStore: 0,
-			failedGears: 0,
-			skippedIncrements: 0,
-			beforeInStore: 1,
-		});
+		expect(bonusOffSimCount(run)).toBe(1);
 		const copyId = COPY_OFFSET + MALORNE.chest;
 		const offAt = run.calls.findIndex(ids => ids.includes(copyId) && ids.includes(THUNDERHEART.hands) && !ids.includes(THUNDERHEART.chest));
 		expect(offAt).toBeGreaterThanOrEqual(0);
@@ -182,10 +160,11 @@ describe("the popover's split break lines", () => {
 
 	it('a failed bonus-off sim leaves the increment unsplit', async () => {
 		const failId = COPY_OFFSET + MALORNE.shoulder;
-		const { ranking: r } = await runScenario({
+		const run = await runScenario({
 			...MALORNE_SHOULDER_CHEST_SCENARIO,
 			failWhen: ids => ids.includes(failId) && ids.includes(THUNDERHEART.hands) && ids.includes(THUNDERHEART.legs),
 		});
+		const r = run.ranking;
 		const hands = thRow(r, THUNDERHEART.hands);
 		const legs = thRow(r, THUNDERHEART.legs);
 		const fourPc = [4, [THUNDERHEART.shoulder, THUNDERHEART.chest], 10, null, null, [[640, 2]]];
@@ -198,14 +177,7 @@ describe("the popover's split break lines", () => {
 			expect(f.bonusOff).toBeUndefined();
 			expect(setCreditUnmeasured(row.setContext)).toBe(false);
 		}
-		expect(r.setBonusOffSims).toEqual({
-			gears: 1,
-			simmed: 0,
-			fromStore: 0,
-			failedGears: 1,
-			skippedIncrements: 0,
-			beforeInStore: 1,
-		});
+		expect(bonusOffSimCount(run)).toBe(1);
 		expect(setSkipLines(r)).toEqual([breakSplitFailedLine(2)]);
 		expect(rankableSetPotential(hands, FLOOR)).toBeCloseTo(48, 9);
 		expect(rankableSetPotential(legs, FLOOR)).toBeCloseTo(66, 9);
@@ -234,7 +206,6 @@ describe('worn Thunderheart sweep, the printed 4pc lines', () => {
 			pool: [...setPool(MALORNE), { itemId: NEUTRAL.hands[0], slot: 'hands' }, { itemId: NEUTRAL.legs[0], slot: 'legs' }],
 			itemValue: values,
 			setBonuses: SWEEP_BONUSES,
-			measureSetBonuses: true,
 		};
 		const plain = await runScenario(scenario);
 		const withTerm = await runScenario({

@@ -104,7 +104,6 @@ function brRun(bonusHit: number, extra: Partial<SpecRun> = {}, read?: (req: Raid
 	let call = 0;
 	return runSpec({
 		pool: BR_POOL,
-		measureSetBonuses: true,
 		setScreenMode: 'on',
 		dps: brDps,
 		controller: new AbortController(),
@@ -270,7 +269,6 @@ describe('set versions get their own repair', () => {
 		const four = row.setContext?.futureBonuses?.find(f => f.threshold === 4);
 		expect(four?.bonusGearDps).toBeDefined();
 		expect(four?.bonusOffDps).toBeDefined();
-		expect(s.run.ranking.setBonusOffSims?.skippedIncrements).toBe(0);
 		const keys = s.run.statsRequests.map(gearKey);
 		expect(new Set(keys).size).toBe(keys.length);
 	});
@@ -305,6 +303,5 @@ describe('set versions get their own repair', () => {
 		const four = row.setContext?.futureBonuses?.find(f => f.threshold === 4);
 		expect(four?.bonusGearDps).toBeDefined();
 		expect(four?.bonusOffDps).toBeUndefined();
-		expect(s.run.ranking.setBonusOffSims?.skippedIncrements).toBe(1);
 	});
 });

@@ -308,9 +308,6 @@
 						"popover_bonus": {
 							"type": "string"
 						},
-						"popover_piece_stats": {
-							"type": "string"
-						},
 						"popover_set_potential": {
 							"type": "string"
 						},
@@ -393,7 +390,6 @@
 						"popover_breaks_several",
 						"popover_couldnt_measure",
 						"popover_bonus",
-						"popover_piece_stats",
 						"popover_set_potential",
 						"popover_set_potential_outcomes",
 						"popover_not_counted_off",

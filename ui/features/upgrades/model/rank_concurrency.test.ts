@@ -31,7 +31,6 @@ describe("Sims at the runner's concurrency", () => {
 				{ itemId: NORDRASSIL[slot], slot },
 			]),
 		],
-		measureSetBonuses: true,
 		reportsSetBonuses: true,
 		setScreenMode: 'on',
 	};
@@ -39,7 +38,6 @@ describe("Sims at the runner's concurrency", () => {
 		...STOP_SCENARIOS,
 		['the screen-run gear, five seeds', REPLICATION_SCENARIO],
 		['three sets, screen on', THREE_SETS_SCENARIO],
-		['three sets, flag off', { ...THREE_SETS_SCENARIO, measureSetBonuses: false }],
 		[
 			"three sets, two sets' sims failing",
 			{
@@ -65,12 +63,8 @@ describe("Sims at the runner's concurrency", () => {
 	});
 
 	it('runs the set-bonus value sims for different sets at once', async () => {
-		const run = await runScenario({
-			...THREE_SETS_SCENARIO,
-			measureSetBonuses: false,
-			concurrency: 4,
-		});
-		const setPhase = run.calls.flatMap((ids, i) => (ids.filter(id => id > 0).length >= 2 ? [run.inFlightAtStart[i]!] : []));
+		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
+		const setPhase = run.stackAtStart.flatMap((stack, i) => (/\bmeasureBonusAtCount\b/.test(stack) ? [run.inFlightAtStart[i]!] : []));
 		expect(setPhase.length).toBeGreaterThan(2);
 		expect(Math.max(...setPhase)).toBeGreaterThan(1);
 	});

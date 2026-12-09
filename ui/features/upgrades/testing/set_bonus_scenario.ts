@@ -205,7 +205,6 @@ export type ScenarioRow = RankedItem;
 export type Scenario = {
 	worn: WornSpec[];
 	pool: PoolSpec[];
-	measureSetBonuses?: boolean;
 	itemValue?: ReadonlyMap<number, number>;
 	setBonuses?: SetBonusTable;
 	interactions?: readonly Interaction[];
@@ -274,11 +273,11 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 			if (scenario.concurrency !== undefined) {
 				inFlight += 1;
 				inFlightAtStart.push(inFlight);
-				const limit = Error.stackTraceLimit;
-				Error.stackTraceLimit = 100;
-				stackAtStart.push(new Error().stack ?? '');
-				Error.stackTraceLimit = limit;
 			}
+			const limit = Error.stackTraceLimit;
+			Error.stackTraceLimit = 100;
+			stackAtStart.push(new Error().stack ?? '');
+			Error.stackTraceLimit = limit;
 			const ids = equippedIds(req);
 			calls.push(ids);
 			callOpts.push({ ...opts });
@@ -348,7 +347,6 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		epPseudoWeights: {},
 		itemEp: statsOnlyItemEp(feralWeights),
 		pool,
-		...(scenario.measureSetBonuses ? { measureSetBonuses: true } : {}),
 		...(scenario.setScreenMode ? { setScreenMode: scenario.setScreenMode } : {}),
 		...(controller ? { signal: controller.signal } : {}),
 		...(scenario.concurrency === undefined ? {} : { concurrency: scenario.concurrency }),
@@ -379,6 +377,12 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		stackAtStart,
 	};
 }
+
+const sentFrom = (stack: string, fn: string) => new RegExp(`\\b${fn}\\b`).test(stack);
+
+export const bonusOffSimCount = (run: ScenarioRun) => run.stackAtStart.filter(s => sentFrom(s, 'measureBonusOff')).length;
+
+export const bonusGearSimCount = (run: ScenarioRun) => run.stackAtStart.filter(s => sentFrom(s, 'measureBonusGear') && !sentFrom(s, 'measureBonusOff')).length;
 
 export function wornGear(filled: Partial<Record<SimOrderName, number>>, gems: Partial<Record<SimOrderName, number[]>> = {}): WornSpec[] {
 	return SIM_ORDER.map(slot => {
@@ -419,10 +423,6 @@ export function bsvDps(ranking: ScenarioRanking, setId: number, threshold: numbe
 	return (ranking.brokenSetValues ?? []).find(b => b.setId === setId && b.threshold === threshold)?.dps;
 }
 
-export function netOf(ranking: ScenarioRanking, setId: number, threshold: number): number | undefined {
-	return (ranking.setBonuses ?? []).find(b => b.setId === setId && b.threshold === threshold)?.bonusDpsNet;
-}
-
 export function bonusOf(ranking: ScenarioRanking, setId: number, threshold: number) {
 	return (ranking.setBonuses ?? []).find(b => b.setId === setId && b.threshold === threshold);
 }
@@ -433,18 +433,15 @@ export const brk = (b: { setId: number; threshold: number; dps?: number }) => ({
 	dps: b.dps === undefined ? undefined : Math.round(b.dps),
 });
 
-export const fut = (f: { threshold: number; piecesNeeded: number; dps?: number }) => ({
+export const fut = (f: { threshold: number; piecesNeeded: number }) => ({
 	threshold: f.threshold,
 	piecesNeeded: f.piecesNeeded,
-	dps: f.dps === undefined ? undefined : Math.round(f.dps),
 });
 
-export const futB = (f: {
-	threshold: number;
-	piecesNeeded: number;
-	dps?: number;
-	breaks?: ReadonlyArray<{ setId: number; threshold: number; dps?: number }>;
-}) => ({ ...fut(f), breaks: (f.breaks ?? []).map(brk) });
+export const futB = (f: { threshold: number; piecesNeeded: number; breaks?: ReadonlyArray<{ setId: number; threshold: number; dps?: number }> }) => ({
+	...fut(f),
+	breaks: (f.breaks ?? []).map(brk),
+});
 
 export const sortedIds = (ids: readonly number[] | undefined) => [...(ids ?? [])].sort((a, b) => a - b);
 
@@ -462,11 +459,7 @@ export function withSetValues(ids: readonly number[]): Map<number, number> {
 	return withValues(ids.map(id => [id, THUNDERHEART_PIECE_VALUE] as const));
 }
 
-export const piece = (itemId: number, name: string, dps?: number) => ({
-	itemId,
-	name,
-	...(dps !== undefined ? { dps } : {}),
-});
+export const piece = (itemId: number, name: string) => ({ itemId, name });
 
 export const setPool = (set: Readonly<Partial<Record<ItemSlot, number>>>): PoolSpec[] =>
 	(Object.entries(set) as Array<[ItemSlot, number]>).map(([slot, itemId]) => ({ itemId, slot }));
@@ -519,7 +512,6 @@ export async function runMalorneOverThunderheart2pc(setBonuses?: SetBonusTable) 
 		pool: [...setPool(MALORNE), ...NEUTRAL_HANDS_LEGS],
 		itemValue: withSetValues(Object.values(MALORNE)),
 		...(setBonuses ? { setBonuses } : {}),
-		measureSetBonuses: true,
 	});
 }
 
@@ -561,7 +553,6 @@ export const TH_FOUR_INTERACTION_SCENARIO: Scenario = {
 	worn: wornGear({}),
 	pool: TH_FOUR_POOL,
 	interactions: [{ ids: TH_FOUR, dps: -40 }],
-	measureSetBonuses: true,
 };
 
 export const MALORNE_SHOULDER_CHEST_SCENARIO: Scenario = {
@@ -574,7 +565,6 @@ export const MALORNE_SHOULDER_CHEST_SCENARIO: Scenario = {
 		[THUNDERHEART.hands, 6],
 		[THUNDERHEART.legs, -12],
 	]),
-	measureSetBonuses: true,
 };
 
 export const SCREEN_RUN_SCENARIO: Scenario = {
@@ -588,28 +578,25 @@ export const SCREEN_RUN_SCENARIO: Scenario = {
 		{ itemId: THUNDERHEART.chest, slot: 'chest' },
 		{ itemId: THUNDERHEART.legs, slot: 'legs' },
 	],
-	measureSetBonuses: true,
 	reportsSetBonuses: true,
 };
 
 export const STOP_SCENARIOS: ReadonlyArray<readonly [string, Scenario]> = [
 	['the screen-run gear, screen on', { ...SCREEN_RUN_SCENARIO, setScreenMode: 'on' }],
 	[
-		'one worn Thunderheart piece, flag and screen on',
+		'one worn Thunderheart piece, screen on',
 		{
 			worn: wornGear({ hands: THUNDERHEART.hands }),
 			pool: TH_POOL.filter(p => p.slot !== 'hands'),
-			measureSetBonuses: true,
 			setScreenMode: 'on',
 			reportsSetBonuses: true,
 		},
 	],
 	[
-		'worn Malorne hands and legs, flag on',
+		'worn Malorne hands and legs',
 		{
 			worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 			pool: [...TH_POOL, { itemId: NEUTRAL.hands[0], slot: 'hands' }, { itemId: NEUTRAL.legs[0], slot: 'legs' }],
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 		},
 	],

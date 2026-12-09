@@ -32,7 +32,7 @@ export type SetReach = {
 };
 
 export async function setReach(ctx: SetPhaseContext, nameOfSet: (setId: number) => string): Promise<SetReach> {
-	const { candidates, equipment, input, ownDeltasByItemId, setCheckNotes, measureSetBonuses } = ctx;
+	const { candidates, equipment, input, ownDeltasByItemId, setCheckNotes } = ctx;
 	const setIdsWithCandidates = new Set<number>();
 	for (const entry of candidates) {
 		const setId = getItem(entry.itemId)?.setId;
@@ -59,23 +59,21 @@ export async function setReach(ctx: SetPhaseContext, nameOfSet: (setId: number) 
 		}
 		return out;
 	};
-	const bonusCounts = measureSetBonuses
-		? await setBonusCountsInReach(
-				ctx,
-				setIdsWithCandidates,
-				setId => {
-					const byCount = addedByCount(setId, wornCounts.get(setId) ?? 0);
-					return byCount[byCount.length - 1]?.pieces;
-				},
-				(setId, reason) =>
-					setCheckNotes.push(
-						setBonusCountsSkipNote({
-							setName: nameOfSet(setId),
-							reason,
-						}),
-					),
-			)
-		: new Map<number, ReadonlySet<number>>();
+	const bonusCounts = await setBonusCountsInReach(
+		ctx,
+		setIdsWithCandidates,
+		setId => {
+			const byCount = addedByCount(setId, wornCounts.get(setId) ?? 0);
+			return byCount[byCount.length - 1]?.pieces;
+		},
+		(setId, reason) =>
+			setCheckNotes.push(
+				setBonusCountsSkipNote({
+					setName: nameOfSet(setId),
+					reason,
+				}),
+			),
+	);
 	const reachableCounts = (setId: number, piecesWorn: number): SetThreshold[] => {
 		const known = bonusCounts.get(setId);
 		return addedByCount(setId, piecesWorn)
@@ -137,9 +135,8 @@ export async function setBonusCountsInReach(
 }
 
 export async function measureCrossingChecks(ctx: SetPhaseContext, reach: SetReach, cachedSampleRun: SampleRunnerFor): Promise<CrossingCheck[]> {
-	const { candidates, equipment, gems, ownDeltasByItemId, measureSetBonuses, cutoff, requestsPerLayout } = ctx;
+	const { candidates, equipment, gems, ownDeltasByItemId, cutoff, requestsPerLayout } = ctx;
 	const { setIdsWithCandidates, wornCounts, bonusCounts } = reach;
-	if (!measureSetBonuses) return [];
 	const crossingChecks: CrossingCheck[] = [];
 	for (const setId of [...setIdsWithCandidates].sort((a, b) => a - b)) {
 		const worn = wornCounts.get(setId) ?? 0;

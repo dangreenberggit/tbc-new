@@ -4,7 +4,7 @@ import { SET_BONUS_SKIP_REASONS, setBonusCountsSkipNote, wornSetSkipNote } from 
 import type { RaidSimRequest } from './seams/sim-runner';
 import { applySetLessCopies, clearsSameGearNoise, errorText, measureWornSetCounts } from './set-less-copies';
 import type { SampleRunnerFor, SetPhaseContext } from './set-phase';
-import { bonusCountOf, bonusKey, type BrokenSetBonus, type CountsAsBreak, isBonusImplemented, setCounts, setNameOf, setPieceSlots } from './set-value';
+import { bonusCountOf, bonusKey, type BrokenSetBonus, type CountsAsBreak, setCounts, setNameOf, setPieceSlots } from './set-value';
 import { StopRefusedSim } from './sim-calls';
 
 export async function measureWornSets(
@@ -120,11 +120,9 @@ export async function wornSetValues(
 	brokenSetValues: BrokenSetValue[];
 	brokenBonusDpsByKey: Map<string, number | undefined>;
 }> {
-	const { deps, measureSetBonuses } = ctx;
-	const wornSetLadder = measureSetBonuses
-		? await measureWornSets(ctx, cachedSampleRun, deps.sim.activeSetBonuses ? request => deps.sim.activeSetBonuses!(request) : undefined)
-		: [];
-	const countsAsBreak: CountsAsBreak = measureSetBonuses ? countsAsBreakFrom(wornSetLadder) : isBonusImplemented;
+	const { deps } = ctx;
+	const wornSetLadder = await measureWornSets(ctx, cachedSampleRun, deps.sim.activeSetBonuses ? request => deps.sim.activeSetBonuses!(request) : undefined);
+	const countsAsBreak = countsAsBreakFrom(wornSetLadder);
 	const brokenSetValues: BrokenSetValue[] = wornSetLadder
 		.filter(e => e.counted)
 		.sort((a, b) => (a.setId !== b.setId ? a.setId - b.setId : b.count - a.count))

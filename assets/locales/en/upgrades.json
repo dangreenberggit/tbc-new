@@ -86,7 +86,6 @@
 			"popover_breaks_several": "Breaks {{broken}}",
 			"popover_couldnt_measure": "couldn't measure",
 			"popover_bonus": "{{set}} {{threshold}}pc ({{have}}/{{threshold}})",
-			"popover_piece_stats": "{{name}} stats",
 			"popover_set_potential": "Set potential",
 			"popover_set_potential_outcomes": "Separate outcomes with this item, not added",
 			"popover_not_counted_off": "Not counted (Set potential is off)",

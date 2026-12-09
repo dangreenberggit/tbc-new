@@ -11,7 +11,6 @@ import type { BrokenSetValue, CrossingCheck, Deps, RankInput, SetBonusValue, Wor
 import { setScreenSkipNote } from './run-notes';
 import type { RaidSimRequest, SimObservation, SimRunOpts } from './seams/sim-runner';
 import { measureBonusGear } from './set-bonus-gear';
-import { applyNetCorrection } from './set-bonus-net';
 import { buildAddedGear, measureSetBonusValues } from './set-bonus-values';
 import { applySetContext } from './set-context';
 import { errorText, type SimFailure } from './set-less-copies';
@@ -35,7 +34,6 @@ export type SetPhaseContext = {
 	readonly runOpts: SimRunOpts;
 	readonly setBonusNotes: RunNote[];
 	readonly setCheckNotes: RunNote[];
-	readonly measureSetBonuses: boolean;
 	readonly cutoff: Cutoff;
 	readonly baselineStdev: number;
 	readonly requestsPerLayout: RequestsPerCopyLayout;
@@ -85,7 +83,6 @@ export async function buildSetBonuses(ctx: SetPhaseContext): Promise<SetPhaseRes
 		nameOfSet,
 		screenedOut,
 	);
-	applyNetCorrection(results, equipment, firstSlotIndexByItemId, countsAsBreak, brokenBonusDpsByKey);
 
 	return {
 		bonuses: results,
@@ -114,9 +111,9 @@ function cachedSampleRun(ctx: SetPhaseContext, what: string): (request: RaidSimR
 }
 
 function setScreenInputFor(ctx: SetPhaseContext, reach: SetReach, nameOfSet: (setId: number) => string): SetScreenInput | undefined {
-	const { deps, simVersion, runOpts, setCheckNotes, measureSetBonuses, requestsPerLayout } = ctx;
+	const { deps, simVersion, runOpts, setCheckNotes, requestsPerLayout } = ctx;
 	const { setIdsWithCandidates, wornCounts, selectFor, reachableCounts } = reach;
-	return measureSetBonuses && deps.setScreenMode === 'on'
+	return deps.setScreenMode === 'on'
 		? {
 				sets: [...setIdsWithCandidates]
 					.sort((a, b) => a - b)
@@ -219,7 +216,6 @@ export function emptySetPhase(): SetPhaseResult {
 
 export type SetPhaseOutcome = {
 	setBonusResult: SetPhaseResult;
-	bonusGearResult: Awaited<ReturnType<typeof measureBonusGear>> | undefined;
 	setBonusNotes: RunNote[];
 	setCheckNotes: RunNote[];
 };
@@ -256,15 +252,13 @@ export async function runSetPhase(
 				runOpts,
 				setBonusNotes,
 				setCheckNotes,
-				measureSetBonuses: deps.measureSetBonuses ?? false,
 				cutoff,
 				baselineStdev: observation.stdev,
 				requestsPerLayout,
 			});
 	if (signal?.aborted) aborted = true;
-	const countsAsBreak: CountsAsBreak | undefined = deps.measureSetBonuses ? countsAsBreakFrom(setBonusResult.wornSetLadder) : undefined;
+	const countsAsBreak = countsAsBreakFrom(setBonusResult.wornSetLadder);
 	const setBonuses = setBonusResult.bonuses;
-	const simBonusGear = (deps.measureSetBonuses ?? false) && !aborted;
 	const hasSetContext = setBonuses.length > 0 || setBonusResult.setIdsNotValued.length > 0;
 	if (hasSetContext) {
 		applySetContext({
@@ -273,32 +267,30 @@ export async function runSetPhase(
 			equipment,
 			brokenBonusDpsByKey: setBonusResult.brokenBonusDpsByKey,
 			firstSlotIndexByItemId: setBonusResult.firstSlotIndexByItemId,
-			ownDeltasByItemId,
 			countsAsBreak,
-			measured: simBonusGear ? { crossingChecks: setBonusResult.crossingChecks } : undefined,
+			crossingChecks: setBonusResult.crossingChecks,
 			setIdsNotValued: setBonusResult.setIdsNotValued,
 		});
 	}
-	const bonusGearResult =
-		simBonusGear && hasSetContext && countsAsBreak
-			? await measureBonusGear({
-					deps: guardedDeps,
-					ranked,
-					setBonuses,
-					equipment,
-					gems,
-					composeFor,
-					ownDeltasByItemId,
-					brokenBonusDpsByKey: setBonusResult.brokenBonusDpsByKey,
-					firstSlotIndexByItemId: setBonusResult.firstSlotIndexByItemId,
-					countsAsBreak,
-					baseline: sampleOf(observation, iterations),
-					simVersion,
-					runOpts,
-					cutoff,
-					requestsPerLayout,
-					bonusNotes: setBonusNotes,
-				})
-			: undefined;
-	return { setBonusResult, bonusGearResult, setBonusNotes, setCheckNotes };
+	if (!aborted && hasSetContext) {
+		await measureBonusGear({
+			deps: guardedDeps,
+			ranked,
+			setBonuses,
+			equipment,
+			gems,
+			composeFor,
+			ownDeltasByItemId,
+			brokenBonusDpsByKey: setBonusResult.brokenBonusDpsByKey,
+			firstSlotIndexByItemId: setBonusResult.firstSlotIndexByItemId,
+			countsAsBreak,
+			baseline: sampleOf(observation, iterations),
+			simVersion,
+			runOpts,
+			cutoff,
+			requestsPerLayout,
+			bonusNotes: setBonusNotes,
+		});
+	}
+	return { setBonusResult, setBonusNotes, setCheckNotes };
 }

@@ -53,7 +53,10 @@ const tick = (container: HTMLElement, name: string) => fireEvent.click(within(co
 
 const faceguard: RankedItem = {
 	...fixtureRow(10),
-	setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
+	setContext: {
+		...fixtureRow(10).setContext!,
+		futureBonuses: [{ threshold: 2, piecesNeeded: 1, sameGearDps: 20, sameGearSe: 1, bonusGearDps: 24.46, pieces: [], breaks: [] }],
+	},
 };
 const WITH_POTENTIAL = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.map(row => (row.itemId === faceguard.itemId ? faceguard : row)) };
 const ahead = (ids: number[], first: number, second: number) => ids.indexOf(first) < ids.indexOf(second);

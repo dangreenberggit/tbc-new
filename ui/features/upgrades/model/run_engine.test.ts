@@ -151,7 +151,6 @@ describe('rankForPlayer over the engine', () => {
 		expect(store.puts).toBeGreaterThan(0);
 		expect(bsvDps(result, 640, 2)).toBeCloseTo(40, 6);
 		const fourPiece = bonusOf(result, 676, 4);
-		expect(fourPiece?.packageDeltaDps).toBeCloseTo(390, 6);
 		expect(fourPiece?.sameGearDps).toBeCloseTo(80, 6);
 		expect(result.setScreen?.mode).toBe('on');
 		expect(result.setScreen?.sets.map(s => [s.setId, s.kept, s.reason])).toEqual([

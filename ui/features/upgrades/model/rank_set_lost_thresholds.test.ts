@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-	brk,
 	bsvDps,
 	expectNear,
 	FLOOR,
@@ -24,7 +23,7 @@ import { rankableSetPotential } from './engine/set-potential';
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe('every lost set threshold', () => {
-	it("the legs row's substituted package breaks Malorne 2pc — measured, net shown", async () => {
+	it("the legs row's substituted package breaks Malorne 2pc, and that break is measured", async () => {
 		const itemValue = new Map(ITEM_VALUE);
 		for (const id of [THUNDERHEART.wrist, THUNDERHEART.waist, THUNDERHEART.feet]) itemValue.set(id, 150);
 		const { ranking: r } = await runScenario({
@@ -43,19 +42,17 @@ describe('every lost set threshold', () => {
 				{ itemId: NEUTRAL.hands[0], slot: 'hands' },
 			],
 			itemValue,
-			measureSetBonuses: true,
 		});
 		const legs = thRow(r, THUNDERHEART.legs);
 		expectNear(legs.deltaDps, 100, 0.5);
 		expect(legs.setContext?.singleBreaks ?? []).toEqual([]);
 		expect((legs.setContext?.futureBonuses ?? []).map(fut)).toEqual([
-			{ threshold: 2, piecesNeeded: 2, dps: 50 },
-			{ threshold: 3, piecesNeeded: 3, dps: undefined },
-			{ threshold: 4, piecesNeeded: 4, dps: 80 },
-			{ threshold: 5, piecesNeeded: 5, dps: undefined },
+			{ threshold: 2, piecesNeeded: 2 },
+			{ threshold: 3, piecesNeeded: 3 },
+			{ threshold: 4, piecesNeeded: 4 },
+			{ threshold: 5, piecesNeeded: 5 },
 		]);
 		expectNear(bsvDps(r, 640, 2)!, 40, 0.5);
-		expect((legs.setContext?.commitBreaks ?? []).map(brk)).toEqual([{ setId: 640, threshold: 2, dps: 40 }]);
 		for (const f of legs.setContext?.futureBonuses ?? []) {
 			expect(f.breaks ?? []).toEqual([]);
 		}
@@ -69,7 +66,6 @@ describe('every lost set threshold', () => {
 			[THUNDERHEART.hands, 580],
 		] as const) {
 			const row = thRow(r, id);
-			expect(row.setContext?.commitBreaks ?? []).toEqual([]);
 			expectNear(rankableSetPotential(row, FLOOR), credit, 0.5);
 		}
 	});
@@ -83,7 +79,6 @@ describe('every lost set threshold', () => {
 				{ itemId: THUNDERHEART.shoulder, slot: 'shoulder' },
 				{ itemId: THUNDERHEART.chest, slot: 'chest' },
 			],
-			measureSetBonuses: true,
 		});
 		expect((r.setBonuses ?? []).filter(b => b.setId === 676 && b.threshold === 2)).toEqual([]);
 		const owned = thRow(r, THUNDERHEART.hands);
@@ -94,8 +89,8 @@ describe('every lost set threshold', () => {
 		expect(rankableSetPotential(owned, FLOOR)).toBe(0);
 		const head = thRow(r, THUNDERHEART.head);
 		expect((head.setContext?.futureBonuses ?? []).map(fut)).toEqual([
-			{ threshold: 4, piecesNeeded: 2, dps: 80 },
-			{ threshold: 5, piecesNeeded: 3, dps: undefined },
+			{ threshold: 4, piecesNeeded: 2 },
+			{ threshold: 5, piecesNeeded: 3 },
 		]);
 		expectNear(rankableSetPotential(head, FLOOR), 180, 0.5);
 	});
@@ -109,7 +104,6 @@ describe('two-sim set values use the item bar', () => {
 			itemValue: withSetValues(Object.values(MALORNE)),
 			setBonuses: { 676: { b2: 3.5, b4: THUNDERHEART_4PC_BONUS }, 640: { b2: 40, b4: 30 } },
 			iterations: 7200,
-			measureSetBonuses: true,
 		});
 		const th2 = (r.wornSetLadder ?? []).find(e => e.setId === 676 && e.count === 2);
 		expect(th2?.dps).toBeCloseTo(3.5, 9);

@@ -79,7 +79,6 @@ export type SpecRun = {
 	computeStats?: (req: RaidSimRequest) => Promise<PlayerStatsObservation>;
 	dps?: (req: RaidSimRequest) => number;
 	store?: MemoryStore;
-	measureSetBonuses?: boolean;
 	setScreenMode?: SetScreenMode;
 	controller?: AbortController;
 	skeleton?: RaidSimRequest;
@@ -161,7 +160,6 @@ export async function runSpec(o: SpecRun) {
 			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool,
-			...(o.measureSetBonuses ? { measureSetBonuses: true } : {}),
 			...(o.setScreenMode ? { setScreenMode: o.setScreenMode } : {}),
 			...(o.controller ? { signal: o.controller.signal } : {}),
 			...(o.simDatabaseFor ? { simDatabaseFor: o.simDatabaseFor } : {}),
@@ -342,7 +340,6 @@ export async function incrementScenario(kind: 'gauntlets-in-pool' | 'gauntlets-w
 	const run = await runSpec({
 		worn,
 		pool,
-		measureSetBonuses: true,
 		dps: incrementScenarioDps(),
 		controller: new AbortController(),
 		computeStats: req => Promise.resolve(stats(req)),

@@ -206,7 +206,6 @@ describe('popoverLabelText', () => {
 			`Item stats + Lightbringer Battlegear${NBSP}4pc − Crystalforge Battlegear${NBSP}2pc`,
 		],
 		[{ kind: 'breaks', broken: [crystalforge, lightbringer] }, `Breaks Crystalforge Battlegear${NBSP}2pc and Lightbringer Battlegear${NBSP}4pc`],
-		[{ kind: 'piece_stats', name: 'Lightbringer Greaves' }, 'Lightbringer Greaves stats'],
 		[
 			{ kind: 'pieces', form: 'increment', pieces: ['A', 'B', 'C'], threshold: 4, broken: [crystalforge] },
 			`A, B and C (4pc, breaks Crystalforge Battlegear${NBSP}2pc)`,
@@ -236,9 +235,8 @@ describe('popoverSections', () => {
 });
 
 describe('popoverLabelId', () => {
-	it('names a line by the bonus, piece or set it is about', () => {
+	it('names a line by the bonuses it is about', () => {
 		expect(popoverLabelId({ kind: 'breaks', broken: [crystalforge, lightbringer] })).toBe('breaks:Crystalforge Battlegear:2+Lightbringer Battlegear:4');
-		expect(popoverLabelId({ kind: 'piece_stats', name: 'Lightbringer Greaves' })).toBe('piece:Lightbringer Greaves');
 	});
 
 	it('numbers a second line about the same thing, so every row of a popover has its own id', () => {

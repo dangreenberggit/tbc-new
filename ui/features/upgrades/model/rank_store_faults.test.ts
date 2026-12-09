@@ -35,7 +35,6 @@ async function runWithFault(faultAt?: number, stopDuringCall?: number, store = n
 	const outcome = await runScenario({
 		worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 		pool: [...TH_POOL, ...NEUTRAL_HANDS_LEGS],
-		measureSetBonuses: true,
 		setScreenMode: 'on',
 		seeds: 'engine-default',
 		store,

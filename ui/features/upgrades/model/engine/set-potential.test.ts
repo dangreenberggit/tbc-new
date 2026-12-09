@@ -2,187 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FLOOR, idsOf, MALORNE, NORDRASSIL, piece, THUNDERHEART } from '../../testing/set_bonus_scenario';
 import type { RankedItem } from './rank-types';
-import {
-	ownSwapBreaks,
-	rankableSetPotential,
-	setBonusSubLine,
-	setCreditUnmeasured,
-	setPotentialCredit,
-	setPotentialIncrements,
-	type SetPotentialTerm,
-	setPotentialTerms,
-} from './set-potential';
+import { ownSwapBreaks, rankableSetPotential, setBonusSubLine, setCreditUnmeasured, setPotentialIncrements, setPotentialTerms } from './set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 type Ctx = NonNullable<RankedItem['setContext']>;
 
 const asCtx = (ctx: object): Ctx => ctx as unknown as Ctx;
-const asRow = (ctx: object): Pick<RankedItem, 'setContext'> => ({ setContext: asCtx(ctx) });
-
-const termDps = (t: SetPotentialTerm): number => (t.kind === 'outcome' ? Number.NaN : t.dps);
-
-describe('rankableSetPotential', () => {
-	it('credit; commit-break subtraction; missing-dps fallback', () => {
-		const ctx = asRow({
-			futureBonuses: [
-				{ threshold: 2, piecesNeeded: 2, dps: 50 },
-				{ threshold: 4, piecesNeeded: 4, dps: 80 },
-			],
-		});
-		expect(rankableSetPotential(ctx, FLOOR)).toBe(130);
-
-		const withBreak = asRow({
-			futureBonuses: [
-				{
-					threshold: 4,
-					piecesNeeded: 4,
-					dps: 80,
-					breaks: [{ setId: 640, threshold: 2, dps: 40 }],
-				},
-			],
-		});
-		expect(rankableSetPotential(withBreak, FLOOR)).toBe(40);
-		const topPackageOnly = asRow({
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80 }],
-			commitBreaks: [{ setId: 640, threshold: 2, dps: 40 }],
-		});
-		expect(rankableSetPotential(topPackageOnly, FLOOR)).toBe(80);
-
-		const unmeasured = asRow({
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4 }],
-		});
-		expect(rankableSetPotential(unmeasured, FLOOR)).toBe(0);
-
-		const tiny = asRow({
-			futureBonuses: [{ threshold: 2, piecesNeeded: 2, dps: 4 }],
-		});
-		expect(rankableSetPotential(tiny, FLOOR)).toBe(0);
-	});
-
-	it('a commit break without a measured B zeroes the credit', () => {
-		const item = asRow({
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80 }],
-			commitBreaks: [{ setId: 640, threshold: 2 }],
-		});
-		expect(rankableSetPotential(item, FLOOR)).toBe(0);
-	});
-
-	it('an increment whose bonus floors to 0 is never the credited bonus, but its pieces still count', () => {
-		const allFloored = asRow({
-			futureBonuses: [
-				{
-					threshold: 2,
-					piecesNeeded: 2,
-					dps: 4,
-					pieces: [piece(1, 'A', 30)],
-				},
-				{
-					threshold: 4,
-					piecesNeeded: 4,
-					dps: 3,
-					pieces: [piece(1, 'A', 30), piece(2, 'B', 20), piece(3, 'C', 10)],
-				},
-			],
-		});
-		expect(rankableSetPotential(allFloored, FLOOR)).toBe(0);
-
-		const twoFloored = asCtx({
-			futureBonuses: [
-				{ threshold: 2, piecesNeeded: 2, dps: 4, pieces: [piece(1, 'A', 10)] },
-				{
-					threshold: 4,
-					piecesNeeded: 4,
-					dps: 80,
-					pieces: [piece(1, 'A', 10), piece(2, 'B', 20), piece(3, 'C', -5)],
-				},
-			],
-		});
-		expect(rankableSetPotential({ setContext: twoFloored }, FLOOR)).toBeCloseTo(105, 9);
-		expect(setPotentialTerms(twoFloored, FLOOR).creditedThreshold).toBe(4);
-
-		const discriminator = asCtx({
-			futureBonuses: [
-				{
-					threshold: 2,
-					piecesNeeded: 2,
-					dps: 40,
-					pieces: [piece(1, 'A', 100)],
-				},
-				{
-					threshold: 4,
-					piecesNeeded: 4,
-					dps: 30,
-					pieces: [piece(1, 'A', 100), piece(2, 'B', 0), piece(3, 'C', 0)],
-					breaks: [{ setId: 640, setName: 'M', threshold: 2, dps: 200 }],
-				},
-			],
-		});
-		expect(setPotentialCredit(discriminator, FLOOR)).toBeCloseTo(140, 9);
-		expect(setPotentialTerms(discriminator, FLOOR).creditedThreshold).toBe(2);
-	});
-});
-
-describe('setCreditUnmeasured', () => {
-	it('covers future breaks and commit breaks', () => {
-		const first = {
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80 }],
-			commitBreaks: [{ setId: 640, threshold: 2 }],
-		};
-		expect(setCreditUnmeasured(asCtx(first))).toBe(true);
-		expect(
-			setCreditUnmeasured(
-				asCtx({
-					...first,
-					commitBreaks: [{ setId: 640, threshold: 2, dps: 40 }],
-				}),
-			),
-		).toBe(false);
-		expect(
-			setCreditUnmeasured(
-				asCtx({
-					futureBonuses: [
-						{
-							threshold: 4,
-							piecesNeeded: 4,
-							dps: 80,
-							breaks: [{ setId: 640, threshold: 2 }],
-						},
-					],
-				}),
-			),
-		).toBe(true);
-		expect(setCreditUnmeasured(asCtx({ commitBreaks: [{ setId: 640, threshold: 2 }] }))).toBe(false);
-		expect(rankableSetPotential(asRow(first), FLOOR)).toBe(0);
-	});
-
-	it('a piece without a figure zeroes the credit; a future with no pieces field is credited as before', () => {
-		const noFigure = asCtx({
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80, pieces: [piece(1, 'A')] }],
-		});
-		expect(setCreditUnmeasured(noFigure)).toBe(true);
-		expect(rankableSetPotential({ setContext: noFigure }, FLOOR)).toBe(0);
-
-		const noPieces = asCtx({
-			futureBonuses: [
-				{
-					threshold: 2,
-					piecesNeeded: 2,
-					dps: 50,
-					breaks: [{ setId: 640, setName: 'M', threshold: 2, dps: 20 }],
-				},
-			],
-		});
-		expect(setCreditUnmeasured(noPieces)).toBe(false);
-		expect(rankableSetPotential({ setContext: noPieces }, FLOOR)).toBeCloseTo(30, 9);
-	});
-});
 
 describe('setBonusSubLine', () => {
 	it("the tab's sub-line choice follows the view's zero rule", () => {
 		const first = asCtx({
-			futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 80 }],
-			commitBreaks: [{ setId: 640, threshold: 2 }],
+			futureBonuses: [{ threshold: 4, piecesNeeded: 4 }],
 		});
 		expect(setBonusSubLine(first, true)).toBe('not_counted');
 		expect(setBonusSubLine(first, false)).toBe('hover_hint');
@@ -191,101 +22,11 @@ describe('setBonusSubLine', () => {
 	});
 });
 
-describe('setPotentialTerms', () => {
-	it('the terms are itemized by increment, add up to the credit and end at the credited bonus', () => {
-		const M = 'Malorne Harness';
-		const ctx = (bDps: number) =>
-			asCtx({
-				setName: 'Thunderheart Harness',
-				piecesWornBefore: 0,
-				futureBonuses: [
-					{
-						threshold: 2,
-						piecesNeeded: 2,
-						dps: 50,
-						pieces: [piece(1, 'A', 100)],
-						breaks: [{ setId: 640, setName: M, threshold: 4, dps: 70 }],
-					},
-					{
-						threshold: 4,
-						piecesNeeded: 4,
-						dps: 80,
-						pieces: [piece(1, 'A', 100), piece(2, 'B', bDps), piece(3, 'C', -10)],
-						breaks: [
-							{ setId: 640, setName: M, threshold: 4, dps: 70 },
-							{ setId: 640, setName: M, threshold: 2, dps: 40 },
-						],
-					},
-				],
-			});
-		const full = setPotentialTerms(ctx(20), FLOOR);
-		expect(full.credit).toBeCloseTo(130, 9);
-		expect(full.creditedThreshold).toBe(4);
-		expect(full.terms).toEqual([
-			{
-				kind: 'bonus',
-				setName: 'Thunderheart Harness',
-				threshold: 2,
-				worn: 0,
-				dps: 50,
-			},
-			{ kind: 'piece', itemId: 1, name: 'A', dps: 100 },
-			{ kind: 'break', setName: M, threshold: 4, dps: -70 },
-			{
-				kind: 'bonus',
-				setName: 'Thunderheart Harness',
-				threshold: 4,
-				worn: 0,
-				dps: 80,
-			},
-			{ kind: 'piece', itemId: 2, name: 'B', dps: 20 },
-			{ kind: 'piece', itemId: 3, name: 'C', dps: -10 },
-			{ kind: 'break', setName: M, threshold: 2, dps: -40 },
-		]);
-		const sum = full.terms.reduce((s, t) => s + termDps(t), 0);
-		expect(Math.abs(sum - full.credit)).toBeLessThan(1e-9);
-
-		const early = setPotentialTerms(ctx(-100), FLOOR);
-		expect(early.credit).toBeCloseTo(80, 9);
-		expect(early.creditedThreshold).toBe(2);
-		expect(early.terms.map(t => t.kind)).toEqual(['bonus', 'piece', 'break']);
-
-		const floored = setPotentialTerms(
-			asCtx({
-				setName: 'S',
-				piecesWornBefore: 0,
-				futureBonuses: [
-					{
-						threshold: 2,
-						piecesNeeded: 2,
-						dps: 4,
-						pieces: [piece(1, 'A', 10)],
-					},
-					{
-						threshold: 4,
-						piecesNeeded: 4,
-						dps: 80,
-						pieces: [piece(1, 'A', 10), piece(2, 'B', 20), piece(3, 'C', -5)],
-					},
-				],
-			}),
-			FLOOR,
-		);
-		expect(floored.terms.map(t => [t.kind, termDps(t)])).toEqual([
-			['piece', 10],
-			['bonus', 80],
-			['piece', 20],
-			['piece', -5],
-		]);
-	});
-});
-
 describe("the popover's split break lines", () => {
 	it('the view splits an increment only when the bonus-off sim names exactly its lost bonuses', () => {
 		type BonusOffFields = { bonusOffDps?: number; bonusOff?: Array<{ setId: number; threshold: number }> };
 		const ctxWith = (two: BonusOffFields = {}, four: BonusOffFields = {}) =>
 			asCtx({
-				usesBonusGear: true,
 				setId: 676,
 				setName: 'Thunderheart Harness',
 				singleDeltaDps: 6,
@@ -334,7 +75,6 @@ describe("the popover's split break lines", () => {
 		const c = setPotentialIncrements(ctxWith(), FLOOR)!;
 		expect(c).toEqual([
 			{
-				kind: 'increment',
 				threshold: 2,
 				setName: 'Thunderheart Harness',
 				pieces: [{ itemId: THUNDERHEART.legs, name: 'Leggings' }],
@@ -343,7 +83,6 @@ describe("the popover's split break lines", () => {
 				isCredited: false,
 			},
 			{
-				kind: 'increment',
 				threshold: 4,
 				setName: 'Thunderheart Harness',
 				pieces: [
@@ -588,10 +327,9 @@ describe('own-swap breaks on rows without a setContext', () => {
 	});
 });
 
-describe("a bonus-gear ranking's credit", () => {
-	it("a bonus-gear ranking's credit and disclosure do not read the top package's breaks", () => {
-		const ctx = {
-			usesBonusGear: true,
+describe('set potential credit', () => {
+	it("a row is credited its bonus gear's DPS less its own, with no break", () => {
+		const ctx = asCtx({
 			setName: 'Thunderheart Harness',
 			piecesWornBefore: 0,
 			singleDeltaDps: 30,
@@ -605,17 +343,10 @@ describe("a bonus-gear ranking's credit", () => {
 					pieces: [piece(2, 'B')],
 				},
 			],
-		};
-		const commitBreaks = [{ setId: 640, setName: 'Malorne Harness', threshold: 2 }];
-		const withCommit = { ...ctx, commitBreaks };
-		expect(setCreditUnmeasured(asCtx(withCommit))).toBe(false);
-		expect(rankableSetPotential(asRow(withCommit), FLOOR)).toBe(rankableSetPotential(asRow(ctx), FLOOR));
-		expect(rankableSetPotential(asRow(withCommit), FLOOR)).toBe(140);
-		expect(setBonusSubLine(asCtx(withCommit), true)).toBe('hover_hint');
-		expect(setBonusSubLine(asCtx({ usesBonusGear: true, commitBreaks }), true)).toBeNull();
-		const terms = setPotentialTerms(asCtx(withCommit), FLOOR).terms;
-		expect(terms.map(t => t.kind)).toEqual(['outcome']);
-		const outcome = terms[0];
-		expect(outcome?.kind === 'outcome' ? outcome.broken : undefined).toEqual([]);
+		});
+		expect(setCreditUnmeasured(ctx)).toBe(false);
+		expect(rankableSetPotential({ setContext: ctx }, FLOOR)).toBe(140);
+		expect(setBonusSubLine(ctx, true)).toBe('hover_hint');
+		expect(setPotentialTerms(ctx, FLOOR).terms.map(t => t.broken)).toEqual([[]]);
 	});
 });

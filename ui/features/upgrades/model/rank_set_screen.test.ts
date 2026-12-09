@@ -14,6 +14,7 @@ import {
 	runScenario,
 	type Scenario,
 	type ScenarioRanking,
+	type ScenarioRun,
 	SCREEN_RUN_SCENARIO,
 	screenFailedLine,
 	SET_BONUSES,
@@ -43,7 +44,6 @@ async function screenFreeParts(ranking: ScenarioRanking) {
 		brokenSetValues: ranking.brokenSetValues,
 		wornSetLadder: ranking.wornSetLadder,
 		crossingChecks: ranking.crossingChecks,
-		bonusGearSims: ranking.bonusGearSims,
 		rows: ranking.items.map(row => ({
 			itemId: row.itemId,
 			deltaDps: row.deltaDps,
@@ -52,6 +52,8 @@ async function screenFreeParts(ranking: ScenarioRanking) {
 		})),
 	};
 }
+
+const unscreenedCalls = (run: ScenarioRun) => run.calls.map((ids, i) => [ids, run.callOpts[i]!] as const).filter(([, o]) => o.saveAllValues !== true);
 
 const verdictsOf = (screen: SetScreen | undefined) => (screen?.sets ?? []).map(s => [s.setId, s.kept, s.reason]);
 
@@ -122,7 +124,6 @@ const BAND_SCENARIO: Scenario = {
 		626: { b2: 20, b4: 0 },
 		629: { b2: 20, b4: 0 },
 	},
-	measureSetBonuses: true,
 	reportsSetBonuses: true,
 };
 
@@ -149,7 +150,6 @@ const BELOW_ZERO_SCENARIO: Scenario = {
 		[PURSUIT.hands, -12.375],
 	]),
 	setBonuses: { ...SET_BONUSES, 586: { b2: 20, b4: 0 } },
-	measureSetBonuses: true,
 	reportsSetBonuses: true,
 };
 
@@ -290,6 +290,7 @@ describe("the set screen's on mode", () => {
 		expect([set.kept, set.reason]).toEqual([true, 'readings-absent']);
 		expect(setSkipLines(on.ranking)).toEqual([screenFailedLine]);
 		expect(await screenFreeParts(on.ranking)).toEqual(await screenFreeParts(off.ranking));
+		expect(unscreenedCalls(on)).toEqual(unscreenedCalls(off));
 	});
 
 	it('the screen on changes only the gain-side set list', async () => {
@@ -302,14 +303,14 @@ describe("the set screen's on mode", () => {
 		expect(onA.ranking.crossingChecks).toEqual(offA.ranking.crossingChecks);
 		const justicar = Object.values(JUSTICAR);
 		const offRest = offA.calls.map((ids, i) => [ids, offA.callOpts[i]!] as const).filter(([ids]) => !wearsCopyOf(ids, justicar));
-		const onRest = onA.calls.map((ids, i) => [ids, onA.callOpts[i]!] as const).filter(([, o]) => o.saveAllValues !== true);
-		expect(onRest).toEqual(offRest);
+		expect(unscreenedCalls(onA)).toEqual(offRest);
 		expectOnModeSims(onA, 2);
 
 		const offB = await runScenario(SCREEN_RUN_SCENARIO);
 		const onB = await runScenario({ ...SCREEN_RUN_SCENARIO, setScreenMode: 'on' });
 		expect(verdictsOf(onB.ranking.setScreen)).toEqual([[676, true, 'top-k']]);
 		expect(await screenFreeParts(onB.ranking)).toEqual(await screenFreeParts(offB.ranking));
+		expect(unscreenedCalls(onB)).toEqual(unscreenedCalls(offB));
 		expectOnModeSims(onB, 1);
 	});
 
@@ -327,7 +328,6 @@ describe("the set screen's on mode", () => {
 				chest: THUNDERHEART.chest,
 				legs: THUNDERHEART.legs,
 			}),
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 			setScreenMode: 'on',
 		});
@@ -364,7 +364,6 @@ describe("the set screen's on mode", () => {
 				...SET_BONUSES,
 				530: { b2: 10, b4: B4, b6: B6, b8: 40 },
 			},
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 			setScreenMode: 'on',
 		});
@@ -389,7 +388,6 @@ describe("the set screen's on mode", () => {
 				chest: THUNDERHEART.chest,
 				legs: THUNDERHEART.legs,
 			}),
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 			setScreenMode: 'on',
 			failWhen: (ids, opts) =>

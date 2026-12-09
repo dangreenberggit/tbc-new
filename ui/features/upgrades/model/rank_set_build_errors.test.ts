@@ -30,7 +30,6 @@ describe('set requests that cannot be built', () => {
 	const noThunderheartRows: Scenario = {
 		worn: wornGear({}),
 		pool: TH_POOL,
-		measureSetBonuses: true,
 		databaseWithout: TH_IDS,
 	};
 
@@ -85,7 +84,6 @@ describe('more set requests that cannot be built', () => {
 			const { ranking } = await runScenario({
 				worn: wornGear({}),
 				pool: TH_FOUR_POOL,
-				measureSetBonuses: true,
 				composeFailsWhen: ids => ids[SHOULDER_SLOT] === THUNDERHEART.shoulder && thSlots.filter(slot => ids[slot] !== 0).length === 2,
 			});
 			expect(setSkipLines(ranking)).toContainEqual({
@@ -107,23 +105,6 @@ describe('more set requests that cannot be built', () => {
 				field: 'Malorne Harness 2-piece set bonus',
 				detail: 'On some rows, the cost of breaking the Malorne Harness 2-piece set bonus was not measured apart from the pieces that break it, because their sim could not be built.',
 				error: noRowError(MALORNE.shoulder),
-			});
-		});
-	});
-
-	it('a worn-1 pair whose request cannot be built names the error, not a failed sim', async () => {
-		const thIds: readonly number[] = Object.values(THUNDERHEART);
-		await quiet(async () => {
-			const { ranking } = await runScenario({
-				worn: wornGear({ hands: THUNDERHEART.hands }),
-				pool: TH_POOL.filter(p => p.slot !== 'hands'),
-				composeFailsWhen: ids => ids.filter(id => thIds.includes(id)).length === 3,
-			});
-			expect(bonusOf(ranking, 676, 4)!.bonusDpsNet).toBeUndefined();
-			expect(setSkipLines(ranking)).toContainEqual({
-				field: 'Thunderheart Harness 2-piece set bonus',
-				detail: 'The Thunderheart Harness 2-piece set bonus was not measured, because the sims that measure it could not be built.',
-				error: MODEL_COMPOSE_ERROR,
 			});
 		});
 	});

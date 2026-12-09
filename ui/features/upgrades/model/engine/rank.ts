@@ -147,7 +147,6 @@ function bySimmedThenDelta(a: RankedItem, b: RankedItem): number {
 
 function dropSetFigures(ranked: RankedItem[], setPhase: SetPhaseOutcome): void {
 	setPhase.setBonusResult = emptySetPhase();
-	setPhase.bonusGearResult = undefined;
 	setPhase.setBonusNotes.length = 0;
 	setPhase.setCheckNotes.length = 0;
 	for (const item of ranked) delete item.setContext;
@@ -182,7 +181,7 @@ function assembleRanking(
 	const { blockedOffHand, blockedOneHand } = setup.pool;
 	const { hitCapNotes } = baselineHitBudget;
 	const { ranked, candidateSkips } = candidates;
-	const { setBonusResult, bonusGearResult, setBonusNotes, setCheckNotes } = setPhase;
+	const { setBonusResult, setBonusNotes, setCheckNotes } = setPhase;
 	const setBonuses = setBonusResult.bonuses;
 
 	return {
@@ -211,8 +210,6 @@ function assembleRanking(
 		...(setBonusResult.brokenSetValues.length > 0 ? { brokenSetValues: setBonusResult.brokenSetValues } : {}),
 		...(setBonusResult.wornSetLadder.length > 0 ? { wornSetLadder: setBonusResult.wornSetLadder } : {}),
 		...(setBonusResult.crossingChecks.length > 0 ? { crossingChecks: setBonusResult.crossingChecks } : {}),
-		...(bonusGearResult ? { bonusGearSims: bonusGearResult.bonusGearSims } : {}),
-		...(bonusGearResult ? { setBonusOffSims: bonusGearResult.bonusOffSims } : {}),
 		...(setBonusResult.setScreen ? { setScreen: setBonusResult.setScreen } : {}),
 	};
 }

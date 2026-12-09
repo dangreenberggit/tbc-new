@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { quiet } from '../testing/quiet';
-import { COPY_OFFSET, runScenario, type Scenario, SCREEN_RUN_SCENARIO, STOP_SCENARIOS } from '../testing/set_bonus_scenario';
+import {
+	bonusGearSimCount,
+	bonusOffSimCount,
+	COPY_OFFSET,
+	runScenario,
+	type Scenario,
+	SCREEN_RUN_SCENARIO,
+	STOP_SCENARIOS,
+} from '../testing/set_bonus_scenario';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
@@ -94,18 +102,14 @@ describe('Stop after the candidate loop', () => {
 			'worn-set counts': rankings.some(r => (r.wornSetLadder ?? []).some(e => e.dps !== undefined)),
 			'set screen': fulls.some(f => f.callOpts.some(o => o.saveAllValues === true)),
 			'same-gear check': rankings.some(r => (r.setBonuses ?? []).some(e => e.sameGearDps !== undefined)),
-			'package sim': rankings.some(r => (r.setBonuses ?? []).some(e => e.bonusDps !== undefined)),
-			'worn-1 pair sim': rankings.some(r => (r.setBonuses ?? []).some(e => e.selfConfound?.dps !== undefined)),
 			'crossing check': rankings.some(r => (r.crossingChecks ?? []).some(e => e.dps !== undefined)),
-			'bonus-gear sim': rankings.some(r => (r.bonusGearSims?.simmed ?? 0) > 0),
-			'bonus-off sim': rankings.some(r => (r.setBonusOffSims?.simmed ?? 0) > 0),
+			'bonus-gear sim': fulls.some(f => bonusGearSimCount(f) > 0),
+			'bonus-off sim': fulls.some(f => bonusOffSimCount(f) > 0),
 		};
 		expect(kinds).toEqual({
 			'worn-set counts': true,
 			'set screen': true,
 			'same-gear check': true,
-			'package sim': true,
-			'worn-1 pair sim': true,
 			'crossing check': true,
 			'bonus-gear sim': true,
 			'bonus-off sim': true,

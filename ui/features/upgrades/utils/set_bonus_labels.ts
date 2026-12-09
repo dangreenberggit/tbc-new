@@ -55,8 +55,6 @@ export function popoverLabelText(label: PopoverLabel): string {
 		}
 		case 'bonus':
 			return i18n.t('upgrades_tab.set_bonus.popover_bonus', { ns: 'upgrades', set: label.set, threshold: label.threshold, have: label.worn });
-		case 'piece_stats':
-			return i18n.t('upgrades_tab.set_bonus.popover_piece_stats', { ns: 'upgrades', name: label.name });
 		case 'pieces':
 			return piecesText(label);
 		case 'item_alone':
@@ -111,8 +109,6 @@ export function popoverLabelId(label: PopoverLabel): string {
 			return `breaks:${bonusesKey(label.broken)}`;
 		case 'bonus':
 			return `bonus:${label.set}:${label.threshold}`;
-		case 'piece_stats':
-			return `piece:${label.name}`;
 		case 'pieces':
 			return `pieces:${label.form}:${label.threshold}:${label.pieces.join('+')}`;
 		case 'reachable':

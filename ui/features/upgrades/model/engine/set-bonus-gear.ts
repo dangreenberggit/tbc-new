@@ -7,7 +7,7 @@ import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
 import { closeCalls, type PartnerChoice, type PartnerPiece, partnerPool, type PartnerQuery, pickClosest } from './partner-choice';
 import { promisePool } from './promise-pool';
-import type { BonusGearSims, Deps, RankedItem, SetBonusOffSims, SetBonusValue, SetContext } from './rank-types';
+import type { Deps, RankedItem, SetBonusValue, SetContext } from './rank-types';
 import { SET_BONUS_SKIP_REASONS, setBonusSkipNote, type SkipReason } from './run-notes';
 import { type RaidSimRequest, simCacheKey, type SimRunOpts } from './seams/sim-runner';
 import { measureBonusOff } from './set-bonus-off';
@@ -24,7 +24,7 @@ import {
 	type SetThreshold,
 } from './set-value';
 import { brokenBonusWithDps } from './set-worn-ladder';
-import { type DeltaSample, runCounted, type SimCounter, simEachOnce } from './sim-calls';
+import { type DeltaSample, simDelta, simEachOnce } from './sim-calls';
 import type { SimItemSpec } from './slots';
 
 export type FutureBonus = NonNullable<SetContext['futureBonuses']>[number];
@@ -64,7 +64,6 @@ type PartnerGears = {
 type PartnerChoiceRun = {
 	args: BonusGearArgs;
 	builders: BonusGearBuilders;
-	counter: SimCounter;
 	nameOf: ReadonlyMap<number, string>;
 	simsByKey: Map<string, Promise<DeltaSample | SimFailure>>;
 };
@@ -89,15 +88,11 @@ type PartnerRow = {
 
 const BONUS_GEAR_FAILURE = '[upgrades] set bonus gear not measured: the sim failed';
 
-export async function measureBonusGear(args: BonusGearArgs): Promise<{
-	bonusGearSims: BonusGearSims;
-	bonusOffSims: SetBonusOffSims;
-}> {
-	const bonusGearCounter: SimCounter = { simmed: 0, fromStore: 0 };
+export async function measureBonusGear(args: BonusGearArgs): Promise<void> {
 	const builders = bonusGearBuilders(args.equipment, args.gems);
-	const gears = await choosePartnerGears(args, builders, bonusGearCounter);
+	const gears = await choosePartnerGears(args, builders);
 
-	const { deltas, errors: bonusGearErrors } = await simEachOnce(args, gears.requests, bonusGearCounter, BONUS_GEAR_FAILURE);
+	const { deltas, errors: bonusGearErrors } = await simEachOnce(args, gears.requests, BONUS_GEAR_FAILURE);
 	for (const { future, key, setName } of gears.pending) {
 		const simError = bonusGearErrors.get(key);
 		if (simError !== undefined) {
@@ -109,20 +104,11 @@ export async function measureBonusGear(args: BonusGearArgs): Promise<{
 		future.bonusGearSe = delta.se;
 	}
 
-	const bonusOffSims = await measureBonusOff(args, {
+	await measureBonusOff(args, {
 		builders,
 		rowSwapOf: gears.rowSwapOf,
 		partnersOf: gears.partnersOf,
 	});
-
-	return {
-		bonusGearSims: {
-			gears: gears.requests.size,
-			simmed: bonusGearCounter.simmed,
-			fromStore: bonusGearCounter.fromStore,
-		},
-		bonusOffSims,
-	};
 }
 
 function skipOnSomeRows(bonusNotes: RunNote[], setName: string, threshold: SetThreshold, reason: SkipReason): void {
@@ -156,7 +142,7 @@ async function bonusGearRequest(args: BonusGearArgs, builders: BonusGearBuilders
 
 const isSkipReason = (value: RaidSimRequest | SkipReason): value is SkipReason => 'because' in value;
 
-async function choosePartnerGears(args: BonusGearArgs, builders: BonusGearBuilders, counter: SimCounter): Promise<PartnerGears> {
+async function choosePartnerGears(args: BonusGearArgs, builders: BonusGearBuilders): Promise<PartnerGears> {
 	const gears: PartnerGears = {
 		requests: new Map(),
 		pending: [],
@@ -166,7 +152,6 @@ async function choosePartnerGears(args: BonusGearArgs, builders: BonusGearBuilde
 	const run: PartnerChoiceRun = {
 		args,
 		builders,
-		counter,
 		nameOf: new Map(args.ranked.map(r => [r.itemId, r.name])),
 		simsByKey: new Map(),
 	};
@@ -272,12 +257,9 @@ async function simCloseCall(run: PartnerChoiceRun, row: PartnerRow, partners: re
 	const earlier = run.simsByKey.get(key);
 	if (earlier) {
 		const delta = await earlier;
-		if (!isSimFailure(delta)) {
-			run.counter.fromStore += 1;
-			return delta;
-		}
+		if (!isSimFailure(delta)) return delta;
 	}
-	const sim = runCounted(args, request, run.counter, BONUS_GEAR_FAILURE);
+	const sim = simDelta(args, request, BONUS_GEAR_FAILURE);
 	run.simsByKey.set(key, sim);
 	const delta = await sim;
 	return isSimFailure(delta) ? undefined : delta;
@@ -287,8 +269,6 @@ async function finishChoice(run: PartnerChoiceRun, { row, f, calls }: BonusChoic
 	const { args } = run;
 	const { setContext, pool, rowSwap, brokenBy } = row;
 	const choice: PartnerChoice | undefined = 'close' in calls ? pickClosest(calls.close, sims) : calls.choice;
-	delete f.pieces;
-	delete f.breaks;
 	if (choice === undefined) return undefined;
 	if ('unmeasured' in choice) {
 		f.partnerUnmeasured = choice.unmeasured;

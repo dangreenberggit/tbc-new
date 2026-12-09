@@ -218,7 +218,6 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 				source: { kind: 'badge' as const, cost: 1 },
 			})),
 			simDatabaseFor: simDatabaseResolverFor(stubPlayer(), skeleton),
-			measureSetBonuses: true,
 		},
 	);
 	return requests;

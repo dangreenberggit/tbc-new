@@ -7,7 +7,7 @@ import type { GearSource } from './seams/gear-source';
 import type { RaidSimRequest, SimRunner } from './seams/sim-runner';
 import type { Store } from './seams/store';
 import type { SetScreen, SetScreenMode } from './set-screen';
-import type { BrokenSetBonus, SelfSetConfound, SetThreshold, UnmeasuredReason } from './set-value';
+import type { BrokenSetBonus, SetThreshold, UnmeasuredReason } from './set-value';
 import type { SimItemSpec } from './slots';
 import type { CharacterRef, ContentPhase, Race, SpecId } from './types';
 
@@ -34,7 +34,6 @@ export type Deps = {
 	pool?: readonly PoolEntry[];
 	simDatabaseFor?: (equipment: readonly SimItemSpec[]) => Readonly<Record<string, unknown>> | undefined;
 	concurrency?: number;
-	measureSetBonuses?: boolean;
 	setScreenMode?: SetScreenMode;
 	signal?: AbortSignal;
 };
@@ -109,7 +108,6 @@ export type SetContext = {
 	piecesAfterSwap: number;
 	nextThreshold: SetThreshold | null;
 	crossesThreshold: boolean;
-	usesBonusGear?: true;
 	singleDeltaDps?: number;
 	singleBreaks?: Array<{
 		setId: number;
@@ -120,7 +118,6 @@ export type SetContext = {
 	futureBonuses?: Array<{
 		threshold: SetThreshold;
 		piecesNeeded: number;
-		dps?: number;
 		sameGearDps?: number;
 		sameGearSe?: number;
 		belowNoise?: true;
@@ -136,15 +133,8 @@ export type SetContext = {
 			threshold: SetThreshold;
 			dps?: number;
 		}>;
-		pieces?: Array<{ itemId: number; name: string; dps?: number }>;
+		pieces?: Array<{ itemId: number; name: string }>;
 	}>;
-	commitBreaks?: Array<{
-		setId: number;
-		setName: string;
-		threshold: SetThreshold;
-		dps?: number;
-	}>;
-	commitPackageDeltaDps?: number;
 };
 
 export type BrokenSetValue = {
@@ -175,44 +165,17 @@ export type CrossingCheck = {
 	cleared: boolean;
 };
 
-export type BonusGearSims = {
-	gears: number;
-	simmed: number;
-	fromStore: number;
-};
-
-export type SetBonusOffSims = {
-	gears: number;
-	simmed: number;
-	fromStore: number;
-	failedGears: number;
-	skippedIncrements: number;
-	beforeInStore: number;
-};
-
 export type SetBonusValue = {
 	setId: number;
 	setName: string;
 	threshold: SetThreshold;
 	piecesWorn: number;
 	packageItemIds: number[];
-	packageDeltaDps: number;
-	bonusDps?: number;
-	bonusDpsNet?: number;
-	se?: number;
 	sameGearDps?: number;
 	sameGearSe?: number;
 	belowNoise?: true;
 	unmeasured?: UnmeasuredReason;
 	breaks?: BrokenSetBonus[];
-	selfConfound?: SelfSetConfound;
-	gemSubstitutions?: Array<{
-		itemId: number;
-		itemIndex: number;
-		socketIndex: number;
-		from: number;
-		to: number;
-	}>;
 };
 
 export type Ranking = {
@@ -226,8 +189,6 @@ export type Ranking = {
 	brokenSetValues?: BrokenSetValue[];
 	wornSetLadder?: WornSetCountEntry[];
 	crossingChecks?: CrossingCheck[];
-	bonusGearSims?: BonusGearSims;
-	setBonusOffSims?: SetBonusOffSims;
 	setScreen?: SetScreen;
 	complete: true;
 };

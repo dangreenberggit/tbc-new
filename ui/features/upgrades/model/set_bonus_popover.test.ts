@@ -41,7 +41,7 @@ const future = (over: Partial<FutureBonus> = {}): FutureBonus => ({
 const bonusGearRow = (over: Partial<SetContext>): RankedItem => ({
 	...fixtureRow(10),
 	deltaDps: 4.5,
-	setContext: { ...fixtureRow(10).setContext!, singleBreaks: [], singleDeltaDps: 4.5, usesBonusGear: true, ...over },
+	setContext: { ...fixtureRow(10).setContext!, singleBreaks: [], singleDeltaDps: 4.5, ...over },
 });
 const LIGHTBRINGER = 'Lightbringer Battlegear';
 const reachable = (dps: number, broken: Array<{ setName: string; threshold: number }> = []) => ({
@@ -54,9 +54,7 @@ const totalLine = (dps: number) => ({ type: 'line', label: { kind: 'total' }, dp
 
 const screenedRanking = (reason: 'outside-band' | 'exact-zero' | 'below-zero', olderMarker = false): Ranking => ({
 	...RANKING_FIXTURE,
-	setBonuses: olderMarker
-		? [{ setId: 680, setName: LIGHTBRINGER, threshold: 2, piecesWorn: 0, packageItemIds: [], packageDeltaDps: 0, unmeasured: 'screened-out' }]
-		: [],
+	setBonuses: olderMarker ? [{ setId: 680, setName: LIGHTBRINGER, threshold: 2, piecesWorn: 0, packageItemIds: [], unmeasured: 'screened-out' }] : [],
 	setScreen: {
 		mode: 'on',
 		seed: 1,
@@ -72,12 +70,6 @@ const screenedRanking = (reason: 'outside-band' | 'exact-zero' | 'below-zero', o
 describe('setBonusPopoverLines', () => {
 	it('gives nothing for a row with no set and no break', () => {
 		expect(setBonusPopoverLines(fixtureRow(0), context)).toBeNull();
-	});
-
-	it('gives nothing for a set row whose only line would repeat the figure', () => {
-		const { usesBonusGear: _, ...withoutBonusGear } = fixtureRow(4).setContext!;
-		const row: RankedItem = { ...fixtureRow(4), setContext: withoutBonusGear };
-		expect(setBonusPopoverLines(row, context)).toBeNull();
 	});
 
 	it('itemizes a measured break of the row’s own swap above its total', () => {
@@ -167,7 +159,6 @@ describe('setBonusPopoverLines', () => {
 				crossesThreshold: true,
 				piecesWornBefore: 1,
 				piecesAfterSwap: 2,
-				usesBonusGear: true,
 			},
 		};
 		expect(lines(setBonusPopoverLines(row, context))[0]).toEqual({
@@ -241,16 +232,6 @@ describe('setBonusPopoverLines', () => {
 				{ type: 'heading', heading: 'not_counted_off' },
 				{ type: 'line', label: { kind: 'reachable', set: LIGHTBRINGER, threshold: 2, worn: 0, pieces: [], broken: [] }, dps: undefined, outcome: true },
 			]);
-		});
-
-		it('lists no reachable bonus on a ranking that did not measure bonus gear, whose figure is the bonus alone', () => {
-			const row: RankedItem = {
-				...fixtureRow(10),
-				deltaDps: 4.5,
-				setContext: { ...fixtureRow(10).setContext!, singleBreaks: [], singleDeltaDps: 4.5, futureBonuses: [future({ dps: 20 })] },
-			};
-			expect(row.setContext?.usesBonusGear).toBeUndefined();
-			expect(setBonusPopoverLines(row, context)).toBeNull();
 		});
 
 		it.each([
@@ -399,7 +380,7 @@ describe('setBonusPopoverLines', () => {
 	it('adds the measured set-potential lines so they add up to the new total', () => {
 		const row: RankedItem = {
 			...fixtureRow(10),
-			setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
+			setContext: { ...fixtureRow(10).setContext!, futureBonuses: [future({ bonusGearDps: 24.46 })] },
 		};
 		const popover = setBonusPopoverLines(row, { ...context, withSetPotential: true });
 		expect(popover?.entries).toContainEqual({ type: 'heading', heading: 'set_potential' });
