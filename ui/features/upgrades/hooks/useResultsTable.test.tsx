@@ -56,12 +56,6 @@ const renderTable = (rows: readonly RankedItem[], stored: ResultsSort, { dpsKey,
 const ids = (rows: readonly RankedItem[], sorting: ResultsSort, dpsKey?: DpsSortKey) => renderTable(rows, sorting, { dpsKey }).ids();
 
 describe('a results column click', () => {
-	it('starts a column at descending', () => {
-		const table = renderTable(ROWS, []);
-		table.click('item');
-		expect(storedSort()).toEqual([{ id: 'item', desc: true }]);
-	});
-
 	it('flips the direction on a second click of the same column, and never clears it', () => {
 		const table = renderTable(ROWS, []);
 		table.click('item');
@@ -101,24 +95,14 @@ describe('the results table sort', () => {
 		expect(ids(ROWS, [])).toEqual([32332, 32235, 30905, 33688]);
 	});
 
-	it('sorts by item name, ignoring case', () => {
-		expect(ids(ROWS, [{ id: 'item', desc: false }])).toEqual([32235, 30905, 32332, 33688]);
-		expect(ids(ROWS, [{ id: 'item', desc: true }])).toEqual([33688, 32332, 30905, 32235]);
-	});
-
-	it('sorts by ΔDPS', () => {
-		expect(ids(ROWS, [{ id: 'delta_dps', desc: false }])).toEqual([30905, 33688, 32235, 32332]);
-		expect(ids(ROWS, [{ id: 'delta_dps', desc: true }])).toEqual([32332, 32235, 33688, 30905]);
-	});
-
-	it('sorts by the slot label', () => {
-		expect(ids(ROWS, [{ id: 'slot', desc: false }])).toEqual([30905, 32235, 32332, 33688]);
-		expect(ids(ROWS, [{ id: 'slot', desc: true }])).toEqual([32332, 33688, 32235, 30905]);
-	});
-
-	it('sorts by the source its cell names, boss included', () => {
-		expect(ids(ROWS, [{ id: 'source', desc: true }])).toEqual([33688, 30905, 32332, 32235]);
-		expect(ids(ROWS, [{ id: 'source', desc: false }])).toEqual([32235, 32332, 30905, 33688]);
+	it.each([
+		{ by: 'item name, ignoring case', id: 'item', asc: [32235, 30905, 32332, 33688], desc: [33688, 32332, 30905, 32235] },
+		{ by: 'ΔDPS', id: 'delta_dps', asc: [30905, 33688, 32235, 32332], desc: [32332, 32235, 33688, 30905] },
+		{ by: 'the slot label', id: 'slot', asc: [30905, 32235, 32332, 33688], desc: [32332, 33688, 32235, 30905] },
+		{ by: 'the source its cell names, boss included', id: 'source', asc: [32235, 32332, 30905, 33688], desc: [33688, 30905, 32332, 32235] },
+	])('sorts by $by', ({ id, asc, desc }) => {
+		expect(ids(ROWS, [{ id, desc: false }])).toEqual(asc);
+		expect(ids(ROWS, [{ id, desc: true }])).toEqual(desc);
 	});
 
 	it('keeps the engine order between rows with the same source, in both directions', () => {

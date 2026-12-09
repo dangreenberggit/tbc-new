@@ -126,16 +126,10 @@
 					"properties": {
 						"arena": {
 							"type": "string"
-						},
-						"honor": {
-							"type": "string"
-						},
-						"season": {
-							"type": "string"
 						}
 					},
 					"additionalProperties": false,
-					"required": ["arena", "honor", "season"]
+					"required": ["arena"]
 				},
 				"iterations_label": {
 					"type": "string"

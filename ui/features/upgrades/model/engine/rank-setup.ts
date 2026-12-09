@@ -1,22 +1,22 @@
 import type { GemContext } from './candidate-gems';
 import { orderCandidatesByEp } from './candidate-order';
 import { type CapProfile, type HitCapBudget, targetsAtCapLevel, usesSpellHitBudget } from './cap-profile';
-import { canonicalJson, ENGINE_VERSION, type HashedGearItem } from './content-hash';
+import type { HashedGearItem } from './content-hash';
 import type { Cutoff } from './cutoff';
 import { readHitCap } from './hit-budget';
 import { isKaelTempLegendary } from './kael-temp';
 import { equipmentFromLoggedGear, socketedItemsFromLoggedGear } from './logged-gear';
-import { type GemRecolor, inactiveMeta, MetaRepairError, REPAIR_SEARCH_WORK_LIMIT, repairMetaGems, type SocketedItem } from './meta-repair';
+import { type GemRecolor, inactiveMeta, MetaRepairError, repairMetaGems, type SocketedItem } from './meta-repair';
 import { filterPoolByPhase, mainHandLeavesOffHandFree, offHandBlockedEntries, oneHandBlockedEntries, type PoolEntry } from './pool';
 import { withCandidateSuffixes } from './random-suffix';
-import { type Deps, type Progress, RankError, type RankInput, type ResolvedFight } from './rank-types';
+import { type Deps, type Progress, RankError, type RankInput } from './rank-types';
 import { assertUsableSeeds, DEFAULT_SEED_COUNT, DegenerateSeedsError, replicateSeeds } from './se';
-import type { FightSummary, LoggedGear } from './seams/gear-source';
-import type { RaidSimRequest, SimRunOpts, SpellDamageBySchool } from './seams/sim-runner';
+import type { LoggedGear } from './seams/gear-source';
+import { type RaidSimRequest, type SimRunOpts, type SpellDamageBySchool, stableStringify } from './seams/sim-runner';
 import { errorText } from './set-less-copies';
 import { StopRefusedSim } from './sim-calls';
 import { SIM_ORDER, type SimItemSpec } from './slots';
-import type { FightRef, Race, SpecId } from './types';
+import type { Race } from './types';
 
 export const DEFAULT_ITERATIONS = 5000;
 
@@ -24,51 +24,6 @@ export const DEFAULT_SEED_BASE = 11;
 
 export function defaultSeedsFor(iterations: number): number[] {
 	return replicateSeeds(DEFAULT_SEED_BASE, DEFAULT_SEED_COUNT, iterations);
-}
-
-const PRESET_ID_BY_SPEC: Record<SpecId, string> = {
-	ret: 'ret/current-page-settings',
-	feral: 'feral/current-page-settings',
-	balance: 'balance/current-page-settings',
-	hunter: 'hunter/current-page-settings',
-	mage: 'mage/current-page-settings',
-	shadow: 'shadow/current-page-settings',
-	rogue: 'rogue/current-page-settings',
-	ele: 'ele/current-page-settings',
-	enh: 'enh/current-page-settings',
-	warlock: 'warlock/current-page-settings',
-	warrior: 'warrior/current-page-settings',
-};
-
-export function presetIdFor(spec: SpecId): string {
-	return PRESET_ID_BY_SPEC[spec];
-}
-
-export function resolveFight(fights: readonly FightSummary[], requested?: FightRef): ResolvedFight | undefined {
-	if (requested) {
-		const match = fights.find(f => f.reportCode === requested.reportCode && f.fightId === requested.fightId);
-		return match
-			? summaryToResolved(match)
-			: {
-					...requested,
-					route: 'report-events',
-				};
-	}
-	const ranked = fights.find(f => f.route === 'ranked');
-	const chosen = ranked ?? fights[0];
-	return chosen ? summaryToResolved(chosen) : undefined;
-}
-
-function summaryToResolved(f: FightSummary): ResolvedFight {
-	return {
-		reportCode: f.reportCode,
-		fightId: f.fightId,
-		...(f.encounterName ? { encounterName: f.encounterName } : {}),
-		...(f.killedAt ? { killedAt: f.killedAt } : {}),
-		route: f.route,
-		confidence: f.confidence,
-		...(f.salvationUptime === undefined ? {} : { salvationUptime: f.salvationUptime }),
-	};
 }
 
 export function raceFromSkeleton(skeleton: RaidSimRequest): Race {
@@ -214,12 +169,9 @@ export function eligibleCandidates(input: RankInput, deps: Deps, equipment: read
 	return { equippedIds, mainHandIsOneHanded, blockedOffHand, blockedOneHand, ordered };
 }
 
-const RETIRED_CACHE_KEY_FIELDS = { fullPool: true, screenIterations: null, promoteTopK: null } as const;
-
 export function rankingContentHash({
 	input,
 	race,
-	fight,
 	logged,
 	ordered,
 	gems,
@@ -231,7 +183,6 @@ export function rankingContentHash({
 }: {
 	input: RankInput;
 	race: Race;
-	fight: FightRef;
 	logged: LoggedGear;
 	ordered: readonly PoolEntry[];
 	gems: GemContext;
@@ -241,7 +192,7 @@ export function rankingContentHash({
 	simVersion: string;
 	hitPercentStat: number | undefined;
 }): string {
-	return canonicalJson({
+	return stableStringify({
 		character: {
 			region: input.character.region.toLowerCase(),
 			realm: input.character.realm.toLowerCase(),
@@ -250,7 +201,6 @@ export function rankingContentHash({
 		spec: input.spec,
 		maxPhase: input.maxPhase,
 		race,
-		fight,
 		gear: [...(logged.items as readonly HashedGearItem[])]
 			.map(item => ({
 				id: item.id,
@@ -266,16 +216,12 @@ export function rankingContentHash({
 		gemPaletteIds: gems.phaseGems.map(g => g.id).sort((a, b) => a - b),
 		epWeights: deps.epWeights,
 		epPseudoWeights: deps.epPseudoWeights,
-		presetId: presetIdFor(input.spec),
 		skeleton: deps.raidSimSkeleton,
 		iterations,
 		seeds: [...seeds],
 		simVersion,
-		engineVersion: ENGINE_VERSION,
 		candidateCap: input.candidateCap ?? ordered.length,
-		...RETIRED_CACHE_KEY_FIELDS,
 		...(deps.setScreenMode !== undefined ? { setScreen: deps.setScreenMode } : {}),
 		...(hitPercentStat !== undefined ? { metaRepairHitCap: 'worn-and-candidates' } : {}),
-		metaRepair: `exact-credit-per-version;limit=${REPAIR_SEARCH_WORK_LIMIT}`,
 	});
 }

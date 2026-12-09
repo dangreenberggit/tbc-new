@@ -2,7 +2,8 @@ import { isPVPItem } from '@sim/proto/items';
 import { describe, expect, it } from 'vitest';
 
 import { dbPoolFor, testItem } from '../testing/db_pool';
-import { effectivePool, sourceKeyOf } from './settings_pool';
+import { zoneKeyOf } from './engine/view';
+import { effectivePool } from './settings_pool';
 
 const SEASON_BY_PREFIX: [string, number][] = [
 	["Merciless Gladiator's ", 2],
@@ -28,8 +29,8 @@ describe('arena gear in the ret phase-4 pool', () => {
 	});
 
 	it('files every piece under "PvP vendor", and nothing else', () => {
-		expect(new Set(arena.map(sourceKeyOf))).toEqual(new Set(['PvP vendor']));
-		expect(pool.filter(e => sourceKeyOf(e) === 'PvP vendor')).toHaveLength(arena.length);
+		expect(new Set(arena.map(zoneKeyOf))).toEqual(new Set(['PvP vendor']));
+		expect(pool.filter(e => zoneKeyOf(e) === 'PvP vendor')).toHaveLength(arena.length);
 	});
 
 	it('removes every piece when "PvP vendor" is unticked, and nothing else', () => {

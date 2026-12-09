@@ -5,15 +5,11 @@ import type { StoppedRanking } from '../model/run_state';
 export const RANKING_FIXTURE: Ranking = {
 	contentHash: 'fixture:ret-p3-p2-trimmed',
 	cutoff: { absDps: 3 },
-	fight: { reportCode: 'current-page', fightId: 0, encounterName: 'Current page settings', route: 'report-events', confidence: 1 },
 	baseline: { dps: 2084.163576929428, stdev: 120.06955354097485, metaAdjusted: false },
 	assumptions: {
 		maxPhase: 3,
 		seeds: [11, 22, 33, 44, 55],
 		iterations: 3000,
-		race: 'RaceBloodElf',
-		presetId: 'ret/current-page-settings',
-		standing: [{ id: 'race', detail: 'Race assumed RaceBloodElf from the pinned preset.' }],
 	},
 	substitutions: [
 		candidateSkipNote({

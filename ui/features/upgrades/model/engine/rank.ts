@@ -2,7 +2,7 @@ import { type GemContext, gemContext } from './candidate-gems';
 import { capProfileFor } from './cap-profile';
 import { compose } from './compose';
 import { CUTOFF } from './cutoff';
-import { buildStandingAssumptions, notesFromMetaRepair } from './disclosure';
+import { notesFromMetaRepair } from './disclosure';
 import { applyRepairedGems } from './gear-swap';
 import { gemsForPhase } from './gems';
 import { type BaselineHitBudget, makeRequestsPerLayout, readBaselineHitBudget } from './hit-budget';
@@ -10,55 +10,16 @@ import { equipmentFromLoggedGear } from './logged-gear';
 import type { GemRecolor } from './meta-repair';
 import { type CandidateResults, runCandidates } from './rank-candidates';
 import { applyReplicatedDeltas, type ReplicatedRow, replicateTopItems, type SimCounts } from './rank-replication';
-import {
-	type EligibleCandidates,
-	eligibleCandidates,
-	presetIdFor,
-	raceFromSkeleton,
-	rankingContentHash,
-	repairWornMeta,
-	resolveFight,
-	resolveSeeds,
-	type RunContext,
-} from './rank-setup';
-import {
-	byBisTagCountThenItemId,
-	type Deps,
-	type PartialRanking,
-	type Progress,
-	type RankedItem,
-	RankError,
-	type Ranking,
-	type RankInput,
-	type ResolvedFight,
-} from './rank-types';
-import { candidateSkipNote, metaPreferenceNotes, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
+import { type EligibleCandidates, eligibleCandidates, raceFromSkeleton, rankingContentHash, repairWornMeta, resolveSeeds, type RunContext } from './rank-setup';
+import { byBisTagCountThenItemId, type Deps, type PartialRanking, type Progress, type RankedItem, RankError, type Ranking, type RankInput } from './rank-types';
+import { candidateSkipNote, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
 import type { SimObservation } from './seams/sim-runner';
 import { emptySetPhase, runSetPhase, type SetPhaseOutcome } from './set-phase';
 import { asInternal, rankingCacheKey, simOrFailure, stopGuardedDeps, StopRefusedSim } from './sim-calls';
 import type { SimItemSpec } from './slots';
-export {
-	type RankInput,
-	type Deps,
-	type Progress,
-	type RankErrorKind,
-	RankError,
-	type RankedItem,
-	type SetContext,
-	type AddedPiecesContext,
-	type BrokenSetValue,
-	type WornSetCountEntry,
-	type CrossingCheck,
-	type BonusGearSims,
-	type SetBonusOffSims,
-	type SetBonusValue,
-	type ResolvedFight,
-	type Ranking,
-	type PartialRanking,
-} from './rank-types';
+export { type RankInput, type Deps, type Progress, RankError, type RankedItem, type SetContext, type Ranking, type PartialRanking } from './rank-types';
 
 type RunSetup = {
-	resolved: ResolvedFight;
 	contentHash: string;
 	gems: GemContext;
 	metaAdjusted: boolean;
@@ -69,16 +30,9 @@ type RunSetup = {
 export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p: Progress) => void): Promise<Ranking | PartialRanking> {
 	onProgress?.({ stage: 'resolving' });
 	const cutoff = CUTOFF;
-	const fights = await deps.gear.findFights(input.character, input.spec);
-	const maybeResolved = resolveFight(fights, input.fight);
-	if (!maybeResolved) {
-		throw new RankError('no-qualifying-fight', `no qualifying fights for ${input.character.name}`);
-	}
-	const resolved: ResolvedFight = maybeResolved;
-	const fight = { reportCode: resolved.reportCode, fightId: resolved.fightId };
 
 	onProgress?.({ stage: 'reading-gear' });
-	const logged = await deps.gear.readGear(fight);
+	const logged = await deps.gear.readGear();
 
 	onProgress?.({ stage: 'composing' });
 	const race = input.race ?? raceFromSkeleton(deps.raidSimSkeleton);
@@ -110,7 +64,7 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 
 	const simVersion = await deps.sim.version();
 
-	const contentHash = rankingContentHash({ input, race, fight, logged, ordered: pool.ordered, gems, deps, iterations, seeds, simVersion, hitPercentStat });
+	const contentHash = rankingContentHash({ input, race, logged, ordered: pool.ordered, gems, deps, iterations, seeds, simVersion, hitPercentStat });
 
 	const cached = await asInternal(() => deps.store.get<Ranking>(rankingCacheKey(contentHash)));
 	if (cached) {
@@ -136,7 +90,7 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 		request,
 	};
 
-	return runRanking(ctx, { resolved, contentHash, gems, metaAdjusted, metaRecolors, pool });
+	return runRanking(ctx, { contentHash, gems, metaAdjusted, metaRecolors, pool });
 }
 
 async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | PartialRanking> {
@@ -223,10 +177,10 @@ function assembleRanking(
 	candidates: CandidateResults,
 	setPhase: SetPhaseOutcome,
 ): Omit<Ranking, 'complete'> {
-	const { input, cutoff, race, iterations, seeds } = ctx;
-	const { resolved, contentHash, metaAdjusted, metaRecolors } = setup;
+	const { input, cutoff, iterations, seeds } = ctx;
+	const { contentHash, metaAdjusted, metaRecolors } = setup;
 	const { blockedOffHand, blockedOneHand } = setup.pool;
-	const { gems, hitCapNotes } = baselineHitBudget;
+	const { hitCapNotes } = baselineHitBudget;
 	const { ranked, candidateSkips } = candidates;
 	const { setBonusResult, bonusGearResult, setBonusNotes, setCheckNotes } = setPhase;
 	const setBonuses = setBonusResult.bonuses;
@@ -234,7 +188,6 @@ function assembleRanking(
 	return {
 		contentHash,
 		cutoff,
-		fight: resolved,
 		baseline: {
 			dps: observation.dps,
 			stdev: observation.stdev,
@@ -244,14 +197,10 @@ function assembleRanking(
 			maxPhase: input.maxPhase,
 			seeds,
 			iterations,
-			race,
-			presetId: presetIdFor(input.spec),
-			standing: buildStandingAssumptions(race),
 		},
 		substitutions: [
 			...notesFromMetaRepair(metaRecolors),
 			...hitCapNotes,
-			...metaPreferenceNotes(gems.spec),
 			...offHandBlockedNotes(blockedOffHand.length),
 			...oneHandBlockedNotes(blockedOneHand.length),
 			...candidateSkips.map(candidateSkipNote),

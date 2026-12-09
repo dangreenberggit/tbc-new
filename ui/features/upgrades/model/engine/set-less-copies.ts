@@ -67,30 +67,17 @@ export const isBuildFailure = <T extends object>(value: T | BuildFailure | undef
 
 export async function measureSameGearBonus(
 	runSim: (request: RaidSimRequest) => Promise<DpsSample | SimFailure>,
-	composedRequest: RaidSimRequest,
 	setPieceSlots: readonly number[],
 	lowerCount: number,
-	requestsFor?: (copiesList: Array<{ setKept: number[]; setLess: number[] }>) => Promise<Array<RaidSimRequest | BuildFailure>>,
+	requestsFor: (copiesList: Array<{ setKept: number[]; setLess: number[] }>) => Promise<Array<RaidSimRequest | BuildFailure>>,
 ): Promise<DpsSample | SimFailure | BuildFailure | undefined> {
 	const inSlotOrder = [...setPieceSlots].sort((a, b) => a - b);
 	const toCopy = inSlotOrder.slice(0, inSlotOrder.length - lowerCount);
 	if (toCopy.length === 0) return undefined;
-	const requests = await requestsFor?.([
+	const [onRequest, offRequest] = await requestsFor([
 		{ setKept: toCopy, setLess: [] },
 		{ setKept: [], setLess: toCopy },
 	]);
-	let onRequest: RaidSimRequest | BuildFailure | undefined;
-	let offRequest: RaidSimRequest | BuildFailure | undefined;
-	if (requests) {
-		[onRequest, offRequest] = requests;
-	} else {
-		try {
-			onRequest = applyCopies(composedRequest, { setKept: toCopy });
-			offRequest = applyCopies(composedRequest, { setLess: toCopy });
-		} catch (err) {
-			return { buildError: errorText(err) };
-		}
-	}
 	if (!onRequest || !offRequest) return undefined;
 	if (isBuildFailure(onRequest)) return onRequest;
 	if (isBuildFailure(offRequest)) return offRequest;

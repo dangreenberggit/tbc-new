@@ -10,6 +10,7 @@ import type { RunState } from '../../model/run_state';
 import type { GearSetOption } from '../../model/settings_pool';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
+import { activePane, clickTab, tabLabels } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span />, BatchToggle: () => <span /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -40,8 +41,6 @@ const show = (run: RunState) =>
 	);
 const done = (result: Ranking): RunState => ({ status: 'done', runId: 1, result });
 
-const activePane = (container: HTMLElement) =>
-	[...container.querySelectorAll<HTMLElement>('[data-testid="tab-pane"]')].find(pane => !pane.hidden && !pane.hasAttribute('inert'))!;
 const rowIds = (container: HTMLElement) =>
 	within(activePane(container))
 		.getAllByTestId('upgrades-result-row')
@@ -141,13 +140,7 @@ describe('UpgradesResults view toggles', () => {
 	});
 });
 
-const tabLabels = (container: HTMLElement) =>
-	within(within(container).getByTestId('upgrades-results-subtabs'))
-		.getAllByRole('tab')
-		.map(tab => tab.textContent);
 const tabNames = (container: HTMLElement) => tabLabels(container).map(label => label?.replace(/ \(\d+\)$/, ''));
-const clickTab = (container: HTMLElement, label: string) =>
-	fireEvent.click(within(within(container).getByTestId('upgrades-results-subtabs')).getByRole('tab', { name: new RegExp(`^${label}`) }));
 const openSourcesDialog = (container: HTMLElement) => fireEvent.click(within(container).getByRole('button', { name: 'Filter by source' }));
 const closeSourcesDialog = () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter by source' })).getByRole('button', { name: 'Close' }));
 const untickSource = (key: string) =>

@@ -6,6 +6,7 @@ import { SAVED_VERSION } from '@features/upgrades/model/saved_entry';
 import { fakeTabHost, flushPromises, memoryStorage } from '@features/upgrades/testing/fake_tab_host';
 import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { fixtureRow, RANKING_FIXTURE } from '@features/upgrades/testing/ranking_fixture';
+import { headEntry, phasePoolData } from '@features/upgrades/testing/ui_phase_pools';
 import { Raid as RaidProto } from '@generated/proto/api';
 import { Encounter as EncounterProto, EquipmentSpec, Spec } from '@generated/proto/common';
 import { SimHostProvider } from '@sim/context/SimHostContext';
@@ -27,23 +28,13 @@ vi.mock('@features/upgrades/model/run', () => ({
 	specIdFor: () => 'ret',
 }));
 
-const entry = (itemId: number, zone: string, bis = false, phase = 3): PoolEntry => ({
-	itemId,
-	name: `item ${itemId}`,
-	slot: 'head',
-	phase,
-	source: { kind: 'raid', zone },
-	...(bis ? { bisTags: ['BiS'] } : {}),
-});
 const POOLS: Record<number, PoolEntry[]> = {
-	3: [entry(1, 'Black Temple', true), entry(2, 'Hyjal Summit'), entry(3, 'Black Temple')],
-	4: [entry(1, 'Black Temple'), entry(4, 'Zul’Aman', true, 4)],
+	3: [headEntry(1, 'Black Temple', 3, true), headEntry(2, 'Hyjal Summit', 3), headEntry(3, 'Black Temple', 3)],
+	4: [headEntry(1, 'Black Temple', 3), headEntry(4, 'Zul’Aman', 4, true)],
 };
 vi.mock('@features/upgrades/model/data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('@features/upgrades/model/data/data')>()),
-	poolFor: (_host: unknown, _presets: unknown, phase: number) => POOLS[phase] ?? [],
-	presetsWithPhase: (_host: unknown, presets: unknown) => presets,
-	bisTagPhaseFor: (_host: unknown, _presets: unknown, phase: number) => ({ tagsFromPhase: phase, requestedPhase: phase }),
+	...phasePoolData(POOLS),
 	twinIdsFor: () => new Map(),
 }));
 
@@ -308,7 +299,7 @@ describe('UpgradesTabBody', () => {
 });
 
 describe('UpgradesTabBody before its tab is first opened', () => {
-	it('renders the tab body only once its panel stops being hidden', async () => {
+	const renderClosed = () =>
 		render(
 			<SimHostProvider host={current.host}>
 				<div role="tabpanel" hidden data-testid="closed-panel">
@@ -316,6 +307,9 @@ describe('UpgradesTabBody before its tab is first opened', () => {
 				</div>
 			</SimHostProvider>,
 		);
+
+	it('renders the tab body only once its panel stops being hidden', async () => {
+		renderClosed();
 		await act(() => new Promise(resolve => setTimeout(resolve, 50)));
 		expect(screen.queryByTestId('upgrades-tab-root')).toBeNull();
 
@@ -326,14 +320,6 @@ describe('UpgradesTabBody before its tab is first opened', () => {
 	const SAVED_KEY = '__upgrades_test__upgradesSettings__';
 	const clearedAt3 = () =>
 		memoryStorage({ [SAVED_KEY]: JSON.stringify({ version: SAVED_VERSION, settings: { selectedSetKeys: [], defaultsFor: 'ret:3' } }) });
-	const renderClosed = () =>
-		render(
-			<SimHostProvider host={current.host}>
-				<div role="tabpanel" hidden data-testid="closed-panel">
-					<UpgradesTabBody />
-				</div>
-			</SimHostProvider>,
-		);
 	const roundTripThroughPhase4 = async () => {
 		await act(flushPromises);
 		act(() => {

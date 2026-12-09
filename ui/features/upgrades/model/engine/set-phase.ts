@@ -75,16 +75,7 @@ export async function buildSetBonuses(ctx: SetPhaseContext): Promise<SetPhaseRes
 	const screenedOut = new Set(setScreen ? setScreen.sets.filter(s => !s.kept).map(s => s.setId) : []);
 
 	if (setIdsWithCandidates.size === 0) {
-		return {
-			bonuses: [],
-			brokenSetValues,
-			brokenBonusDpsByKey,
-			wornSetLadder,
-			crossingChecks: [],
-			firstSlotIndexByItemId: new Map(),
-			setIdsNotValued: [],
-			...(setScreen ? { setScreen } : {}),
-		};
+		return { ...emptySetPhase(), brokenSetValues, brokenBonusDpsByKey, wornSetLadder, ...(setScreen ? { setScreen } : {}) };
 	}
 
 	const { results, setIdsNotValued } = await measureSetBonusValues(
@@ -123,7 +114,7 @@ function cachedSampleRun(ctx: SetPhaseContext, what: string): (request: RaidSimR
 }
 
 function setScreenInputFor(ctx: SetPhaseContext, reach: SetReach, nameOfSet: (setId: number) => string): SetScreenInput | undefined {
-	const { deps, composeFor, simVersion, runOpts, setCheckNotes, measureSetBonuses, requestsPerLayout } = ctx;
+	const { deps, simVersion, runOpts, setCheckNotes, measureSetBonuses, requestsPerLayout } = ctx;
 	const { setIdsWithCandidates, wornCounts, selectFor, reachableCounts } = reach;
 	return measureSetBonuses && deps.setScreenMode === 'on'
 		? {
@@ -145,7 +136,6 @@ function setScreenInputFor(ctx: SetPhaseContext, reach: SetReach, nameOfSet: (se
 					const gear = buildAddedGear(ctx, pieces);
 					if (gear instanceof MetaRepairError) return undefined;
 					return {
-						request: composeFor(gear.builtGear.equipment),
 						added: pieces,
 						requestsFor: async copiesList =>
 							(await requestsPerLayout(gear.rebuildGear, gear.builtGear, copiesList)).map(entry =>

@@ -9,6 +9,7 @@ import { applyView } from '../../model/engine/view';
 import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model/results_view';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { numberedUpgradeRows, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
+import { activePane, clickTab, exportedIds, namesIn, tabLabels, tabStrip } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -36,28 +37,6 @@ const panes = (view: ResultsViewResult) => (
 );
 
 const BELOW_CUTOFF = /^\d+ (more )?items?\b/;
-const tabStrip = (container: HTMLElement) => within(within(container).getByTestId('upgrades-results-subtabs'));
-const tabLabels = (container: HTMLElement) =>
-	tabStrip(container)
-		.getAllByRole('tab')
-		.map(tab => tab.textContent);
-const clickTab = (container: HTMLElement, label: string) => fireEvent.click(tabStrip(container).getByRole('tab', { name: new RegExp(`^${label}`) }));
-const activePane = (container: HTMLElement) => {
-	const panes = [...container.querySelectorAll<HTMLElement>('[data-testid="tab-pane"]')].filter(pane => !pane.hidden && !pane.hasAttribute('inert'));
-	expect(panes).toHaveLength(1);
-	return panes[0]!;
-};
-const exportedIds = (container: HTMLElement) => {
-	const payload: { items: Array<{ id: number }> } = JSON.parse(
-		container.querySelector<HTMLTextAreaElement>('[data-testid="upgrades-export-area"]')?.value ?? '',
-	);
-	return payload.items.map(item => item.id);
-};
-const namesIn = (pane: HTMLElement) =>
-	within(pane)
-		.queryAllByTestId('upgrades-item-name')
-		.map(name => name.textContent);
-
 describe('ResultsPanes', () => {
 	it('offers the Upgrades list and one tab per slot with a row, in slot order, counting each slot’s shortlist', () => {
 		const { container } = render(panes(VIEW));

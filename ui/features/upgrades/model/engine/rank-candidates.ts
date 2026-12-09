@@ -1,4 +1,4 @@
-import { type GemContext, metaSocketUnpriced } from './candidate-gems';
+import type { GemContext } from './candidate-gems';
 import { type Cutoff, meetsCutoff } from './cutoff';
 import { candidateSwapWithRepairs } from './gear-swap';
 import { type BaselineHitBudget, CandidateHitReadFailed, candidateRepairGems } from './hit-budget';
@@ -11,7 +11,6 @@ import type { Deps, RankedItem } from './rank-types';
 import type { CandidateSkip } from './run-notes';
 import { PAIRED_REPLICATE_TOP_N, usesPairedReplication } from './se';
 import type { RaidSimRequest } from './seams/sim-runner';
-import { setBreakNote } from './set-bonus';
 import { type OwnDelta, sampleOf } from './set-value';
 import { simOrFailure, StopRefusedSim } from './sim-calls';
 import { SIM_ORDER, type SimItemSpec } from './slots';
@@ -22,10 +21,8 @@ type BestSwap = {
 	request: RaidSimRequest;
 	slotChoice?: SimSlotName;
 	slotIndex: number;
-	setBonusNote?: string;
 	repairRecolors: readonly GemRecolor[];
 	removed: readonly { slotIndex: number; itemId: number }[];
-	candidateGems: readonly number[];
 };
 
 export type CandidateResults = {
@@ -55,7 +52,6 @@ export async function runCandidates(
 ): Promise<CandidateResults> {
 	const { input, deps, onProgress, cutoff, seeds } = ctx;
 	const { equippedIds, ordered } = pool;
-	const { gems } = baselineHitBudget;
 	const ranked: RankedItem[] = [];
 	const winningRequests = new Map<number, RaidSimRequest>();
 	const candidateSkips: CandidateSkip[] = [];
@@ -80,7 +76,7 @@ export async function runCandidates(
 			se: best.se,
 		});
 
-		const item = rankedRow(entry, best, worn, baselineDps, cutoff, gems);
+		const item = rankedRow(entry, best, worn, baselineDps, cutoff);
 		ranked.push(item);
 		winningRequests.set(entry.itemId, best.request);
 		onProgress?.({ kind: 'row', row: item });
@@ -110,28 +106,17 @@ export async function runCandidates(
 }
 
 async function dispatchUntilStop(deps: Deps, simCandidates: readonly PoolEntry[], runCandidate: (entry: PoolEntry) => Promise<void>): Promise<boolean> {
-	const signal = deps.signal;
-
-	const dispatchedCandidates = signal?.aborted ? [] : simCandidates;
-	const tasks = dispatchedCandidates.map(entry => () => runCandidate(entry));
-	const concurrency = deps.concurrency ?? 1;
-	let aborted = signal?.aborted ?? false;
-	if (tasks.length > 0) {
-		if (signal !== undefined) {
-			await promisePool(
-				tasks.map(task => async () => {
-					if (signal.aborted) {
-						aborted = true;
-						return;
-					}
-					await task();
-				}),
-				concurrency,
-			);
-		} else {
-			await promisePool(tasks, concurrency);
-		}
-	}
+	let aborted = deps.signal?.aborted ?? false;
+	await promisePool(
+		simCandidates.map(entry => async () => {
+			if (deps.signal?.aborted) {
+				aborted = true;
+				return;
+			}
+			await runCandidate(entry);
+		}),
+		deps.concurrency ?? 1,
+	);
 	return aborted;
 }
 
@@ -201,7 +186,6 @@ async function bestSwapFor(loop: CandidateLoop, entry: PoolEntry): Promise<BestS
 		}
 		const candObs = candOutcome.observation;
 		const deltaDps = candObs.dps - baselineDps;
-		const note = setBreakNote(equipment, slotIndex, entry.itemId);
 		if (!best || deltaDps > best.deltaDps) {
 			const next: BestSwap = {
 				deltaDps,
@@ -210,19 +194,17 @@ async function bestSwapFor(loop: CandidateLoop, entry: PoolEntry): Promise<BestS
 				slotIndex,
 				repairRecolors,
 				removed,
-				candidateGems: swapped[slotIndex]?.gems ?? [],
 			};
 			if (slotNames.length > 1 || entry.slot === 'weapon') {
 				next.slotChoice = slotName;
 			}
-			if (note) next.setBonusNote = note;
 			best = next;
 		}
 	}
 	return best;
 }
 
-function rankedRow(entry: PoolEntry, best: BestSwap, worn: boolean, baselineDps: number, cutoff: Cutoff, gems: GemContext): RankedItem {
+function rankedRow(entry: PoolEntry, best: BestSwap, worn: boolean, baselineDps: number, cutoff: Cutoff): RankedItem {
 	const deltaPct = baselineDps === 0 ? 0 : (best.deltaDps / baselineDps) * 100;
 	const belowCutoff = !meetsCutoff(best.deltaDps, cutoff);
 	const item: RankedItem = {
@@ -243,7 +225,6 @@ function rankedRow(entry: PoolEntry, best: BestSwap, worn: boolean, baselineDps:
 	if (entry.randomSuffix) item.randomSuffix = entry.randomSuffix;
 	if (entry.sources) item.sources = entry.sources;
 	if (best.slotChoice) item.slotChoice = best.slotChoice;
-	if (best.setBonusNote) item.setBonusNote = best.setBonusNote;
 	if (best.repairRecolors.length > 0) {
 		item.gemSubstitutions = best.repairRecolors.map(s => ({
 			itemId: s.itemId,
@@ -259,9 +240,6 @@ function rankedRow(entry: PoolEntry, best: BestSwap, worn: boolean, baselineDps:
 		}));
 	}
 	if (worn) item.owned = true;
-	if (metaSocketUnpriced(entry.itemId, best.candidateGems, gems.spec)) {
-		item.emptyMetaSocket = true;
-	}
 	return item;
 }
 

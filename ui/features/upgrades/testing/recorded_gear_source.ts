@@ -1,31 +1,13 @@
-import type { FightSummary, GearSource, LoggedGear } from '../model/engine/seams/gear-source';
-import type { CharacterRef, FightRef, SpecId } from '../model/engine/types';
-
-export type RecordedGearSourceData = {
-	fights: ReadonlyMap<string, FightSummary[]>;
-	gear: ReadonlyMap<string, LoggedGear>;
-};
-
-export function characterFightKey(c: CharacterRef, spec: SpecId): string {
-	return `${c.region}|${c.realm.toLowerCase()}|${c.name.toLowerCase()}|${spec}`;
-}
-
-export function fightGearKey(f: FightRef): string {
-	return `${f.reportCode}|${f.fightId}`;
-}
+import type { GearSource, LoggedGear } from '../model/engine/seams/gear-source';
 
 export class RecordedGearSource implements GearSource {
-	constructor(private readonly data: RecordedGearSourceData) {}
+	constructor(private readonly data: { gear: ReadonlyMap<string, LoggedGear> }) {}
 
-	async findFights(c: CharacterRef, spec: SpecId): Promise<FightSummary[]> {
-		return this.data.fights.get(characterFightKey(c, spec)) ?? [];
-	}
-
-	async readGear(f: FightRef): Promise<LoggedGear> {
-		const hit = this.data.gear.get(fightGearKey(f));
-		if (!hit) {
-			throw new Error(`no recording for fight ${fightGearKey(f)}`);
+	async readGear(): Promise<LoggedGear> {
+		const [gear, ...rest] = this.data.gear.values();
+		if (!gear || rest.length > 0) {
+			throw new Error(`expected one recorded gear, got ${this.data.gear.size}`);
 		}
-		return hit;
+		return gear;
 	}
 }

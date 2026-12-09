@@ -2,21 +2,19 @@ import type { ItemEp } from './candidate-order';
 import type { Cutoff } from './cutoff';
 import type { Assumptions, RunNote } from './disclosure';
 import type { GemEntry } from './gems';
-import type { PartnerRule } from './partner-choice';
 import type { ItemSource, PoolEntry, SimSlotName } from './pool';
-import type { FightSummary, GearSource } from './seams/gear-source';
+import type { GearSource } from './seams/gear-source';
 import type { RaidSimRequest, SimRunner } from './seams/sim-runner';
 import type { Store } from './seams/store';
 import type { SetScreen, SetScreenMode } from './set-screen';
 import type { BrokenSetBonus, SelfSetConfound, SetThreshold, UnmeasuredReason } from './set-value';
 import type { SimItemSpec } from './slots';
-import type { CharacterRef, ContentPhase, FightRef, Race, SpecId } from './types';
+import type { CharacterRef, ContentPhase, Race, SpecId } from './types';
 
 export type RankInput = {
 	character: CharacterRef;
 	spec: SpecId;
 	maxPhase: ContentPhase;
-	fight?: FightRef;
 	race?: Race;
 	iterations?: number;
 	seeds?: number[];
@@ -52,7 +50,6 @@ export type Progress =
 
 export type RankErrorKind =
 	| 'character-not-found'
-	| 'no-qualifying-fight'
 	| 'gear-unreadable'
 	| 'meta-unsolvable'
 	| 'sim-failed'
@@ -86,7 +83,6 @@ export type RankedItem = {
 	bisTags: Array<'BiS' | 'Alt' | 'Realistic'>;
 	curatedSets?: string[];
 	bisSets?: string[];
-	setBonusNote?: string;
 	gemSubstitutions?: Array<{
 		itemId: number;
 		socketIndex: number;
@@ -94,7 +90,6 @@ export type RankedItem = {
 		to: number;
 	}>;
 	removedItems?: Array<{ itemId: number; slot: SimSlotName }>;
-	emptyMetaSocket?: boolean;
 	owned?: boolean;
 	simmed?: false;
 	belowCutoff: boolean;
@@ -135,7 +130,6 @@ export type SetContext = {
 		bonusOffSe?: number;
 		bonusOff?: Array<{ setId: number; threshold: SetThreshold }>;
 		partnerUnmeasured?: 'break-unmeasured';
-		partnerRule?: PartnerRule;
 		breaks?: Array<{
 			setId: number;
 			setName: string;
@@ -151,14 +145,6 @@ export type SetContext = {
 		dps?: number;
 	}>;
 	commitPackageDeltaDps?: number;
-	packages?: AddedPiecesContext[];
-};
-
-export type AddedPiecesContext = {
-	threshold: SetThreshold;
-	deltaDps: number;
-	itemIds: number[];
-	piecesNeeded: number;
 };
 
 export type BrokenSetValue = {
@@ -190,7 +176,6 @@ export type CrossingCheck = {
 };
 
 export type BonusGearSims = {
-	partnerRule: PartnerRule;
 	gears: number;
 	simmed: number;
 	fromStore: number;
@@ -230,20 +215,9 @@ export type SetBonusValue = {
 	}>;
 };
 
-export type ResolvedFight = {
-	reportCode: string;
-	fightId: number;
-	encounterName?: string;
-	killedAt?: string;
-	route: FightSummary['route'];
-	confidence?: number;
-	salvationUptime?: number;
-};
-
 export type Ranking = {
 	contentHash: string;
 	cutoff: Cutoff;
-	fight: ResolvedFight;
 	baseline: { dps: number; stdev: number; metaAdjusted: boolean };
 	assumptions: Assumptions;
 	substitutions: RunNote[];

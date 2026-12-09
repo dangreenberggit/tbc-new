@@ -12,7 +12,7 @@ import type { PagePoolHost } from '../model/data/data';
 import tierExchange from '../model/data/tier-exchange.json';
 import type { PoolEntry } from '../model/engine/pool';
 import type { SpecId } from '../model/engine/types';
-import { HEROIC_FIVE_MAN_POLICY, type HeroicFiveManPolicy, type PresetGearSet, selectPool } from '../model/pool_source';
+import { type PresetGearSet, selectPool } from '../model/pool_source';
 import presetsFixture from '../model/pool_source.presets.fixture.json';
 import { specIdFor } from '../model/run';
 import { indexExchange, itemSourcesFromDb, type SourceDb, type TierExchange } from '../utils/item_sources';
@@ -52,8 +52,8 @@ const canEquipFor = (spec: SpecId) => {
 	return (item: UIItem) => canEquipItem(item, playerSpec, undefined);
 };
 
-export const dbPoolFor = (spec: SpecId, phase: number, policy: HeroicFiveManPolicy = HEROIC_FIVE_MAN_POLICY): PoolEntry[] =>
-	selectPool(TEST_DB.items, canEquipFor(spec), TEST_PRESETS[spec]!, TEST_MISSING_IDS, phase, policy, testSourcesOf);
+export const dbPoolFor = (spec: SpecId, phase: number): PoolEntry[] =>
+	selectPool(TEST_DB.items, canEquipFor(spec), TEST_PRESETS[spec]!, TEST_MISSING_IDS, phase, testSourcesOf);
 
 export const dbPoolHost = (spec: SpecId) =>
 	({

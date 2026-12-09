@@ -10,6 +10,7 @@ import type { ContentPhase, SpecId } from '../../model/engine/types';
 import type { RunState } from '../../model/run_state';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
+import { activePane, namesIn } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -54,16 +55,6 @@ const show = (run: RunState, specId?: SpecId) =>
 			<UpgradesResults run={run} bisHeadingsOf={() => []} specId={specId} />
 		</SimHostProvider>,
 	);
-
-const activePane = (container: HTMLElement) => {
-	const panes = [...container.querySelectorAll<HTMLElement>('[data-testid="tab-pane"]')].filter(pane => !pane.hidden && !pane.hasAttribute('inert'));
-	expect(panes).toHaveLength(1);
-	return panes[0]!;
-};
-const namesIn = (root: HTMLElement) =>
-	within(root)
-		.queryAllByTestId('upgrades-item-name')
-		.map(name => name.textContent);
 
 describe('UpgradesResults', () => {
 	it('shows a running run’s rows best first, in a table with nothing to sort', () => {
@@ -137,14 +128,11 @@ describe('UpgradesResults', () => {
 			expect(text).not.toContain('No items to show');
 		});
 
-		it('says it has no items to show when the phase has a list', () => {
-			const { getByTestId } = show(emptyAt(3), 'ret');
-			expect(getByTestId('upgrades-empty-state').textContent).toBe('No items to showTry widening your filters.');
-		});
-
-		it('says it has no items to show when the spec is not known', () => {
-			const { getByTestId } = show(emptyAt(1));
-			expect(getByTestId('upgrades-empty-state').textContent).toBe('No items to showTry widening your filters.');
+		it.each<{ when: string; phase: ContentPhase; specId?: SpecId }>([
+			{ when: 'the phase has a list', phase: 3, specId: 'ret' },
+			{ when: 'the spec is not known', phase: 1 },
+		])('says it has no items to show when $when', ({ phase, specId }) => {
+			expect(show(emptyAt(phase), specId).getByTestId('upgrades-empty-state').textContent).toBe('No items to showTry widening your filters.');
 		});
 	});
 

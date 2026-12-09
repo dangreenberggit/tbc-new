@@ -183,18 +183,19 @@ describe('createRunContext', () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	const ENV = { storageRead: () => null, hardwareConcurrency: 3, deviceMemoryGiB: undefined };
+	const ENV = { hardwareConcurrency: 3, deviceMemoryGiB: undefined };
+	const SIM = { getWasmConcurrency: () => 4 };
 
 	it('builds one worker pool and one store', () => {
-		const context = createRunContext(ENV);
+		const context = createRunContext(ENV, SIM);
 		expect(FakeWorker.instances).toHaveLength(3);
 		expect(context.store).toBeInstanceOf(MemoryStore);
 		expect(context.simRunner.concurrency).toBe(3);
 	});
 
 	it('shares one worker pool between run contexts on the same page', () => {
-		const first = createRunContext(ENV);
-		const second = createRunContext(ENV);
+		const first = createRunContext(ENV, SIM);
+		const second = createRunContext(ENV, SIM);
 		expect(FakeWorker.instances).toHaveLength(3);
 		expect(second.store).not.toBe(first.store);
 	});

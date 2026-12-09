@@ -1,55 +1,16 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
+import { MAGE_CHAR, mageEntry, mageGearSource, mageSkeleton } from '../testing/mage_scenario';
 import { specEpWeights, specWeightRecords } from '../testing/spec_ep_weights';
-import type { PoolEntry } from './engine/pool';
 import { simSlotsForPoolSlot } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
-import type { FightSummary, LoggedGear } from './engine/seams/gear-source';
 import type { PlayerStatsObservation, RaidSimRequest, SimObservation, SimRunner } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
-import { SIM_ORDER } from './engine/slots';
 import { itemEpFor } from './item_ep';
 
-vi.mock('@sim/proto/database', async importOriginal => {
-	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	const { UIDatabase } = await import('@generated/proto/ui');
-	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/database/db.json');
-	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
-	const db = new (actual.Database as unknown as new (proto: UIDatabase) => unknown)(proto);
-	return { ...actual, Database: { getSync: () => db } };
-});
+vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gear_sets/p3ArcaneSword.gear.json'), 'utf8')) as {
-	items: Array<{ id?: number; enchant?: number; gems?: number[] }>;
-};
 const WORN = { 29305: 'finger1', 32527: 'finger2', 30720: 'trinket1', 29370: 'trinket2' } as const;
-
-const ref = { region: 'US' as const, realm: 'synthetic', name: 'syn-mage' };
-const summary: FightSummary = { reportCode: 'synthetic-mage', fightId: 1, encounterName: 'Synthetic mage', route: 'ranked', confidence: 1 };
-const logged: LoggedGear = {
-	items: GEAR.items.map((item, i) => ({
-		id: item.id ?? 0,
-		slot: SIM_ORDER[i]!,
-		gems: item.gems ?? [],
-		...(item.enchant ? { enchant: item.enchant } : {}),
-	})),
-	talentPointsByTree: [51, 0, 0],
-	provenance: { reportCode: summary.reportCode, fightId: summary.fightId, sourceID: -1 },
-};
-
-const skeleton = {
-	raid: {
-		parties: [{ players: [{ name: 'synthetic', class: 'ClassMage', talentsString: '0-0-0', equipment: { items: GEAR.items.map(i => ({ ...i })) } }] }],
-	},
-	encounter: { duration: 180, targets: [{ level: 73 }] },
-} as unknown as RaidSimRequest;
 
 class SyntheticSimRunner implements SimRunner {
 	calls = 0;
@@ -71,39 +32,28 @@ class SyntheticSimRunner implements SimRunner {
 	}
 }
 
-const entry = (itemId: number, slot: 'finger' | 'trinket'): PoolEntry => ({
-	itemId,
-	name: `item ${itemId}`,
-	slot,
-	phase: 3,
-	source: { kind: 'raid', zone: 'Black Temple' },
-});
-
 describe('rankUpgrades: Stop placeholders for rings and trinkets', () => {
 	it('name the slot the item is worn in, as its simmed row would', async () => {
 		const controller = new AbortController();
 		const ranking = await rankUpgrades(
-			{ spec: 'mage', character: ref, maxPhase: 3 },
+			{ spec: 'mage', character: MAGE_CHAR, maxPhase: 3 },
 			{
-				gear: new RecordedGearSource({
-					fights: new Map([[characterFightKey(ref, 'mage'), [summary]]]),
-					gear: new Map([[fightGearKey(summary), logged]]),
-				}),
+				gear: mageGearSource(),
 				sim: new SyntheticSimRunner(calls => {
 					if (calls === 2) controller.abort();
 				}),
 				store: new MemoryStore(),
 				clock: () => new Date('2026-10-20T00:00:00Z'),
-				raidSimSkeleton: skeleton,
+				raidSimSkeleton: mageSkeleton(),
 				epWeights: specWeightRecords('mage').weights,
 				epPseudoWeights: specWeightRecords('mage').pseudoWeights,
 				itemEp: itemEpFor(specEpWeights('mage')),
 				pool: [
-					entry(29305, 'finger'),
-					entry(32527, 'finger'),
-					entry(30720, 'trinket'),
-					entry(29370, 'trinket'),
-					{ ...entry(32349, 'finger'), slot: 'neck' },
+					mageEntry(29305, 'finger'),
+					mageEntry(32527, 'finger'),
+					mageEntry(30720, 'trinket'),
+					mageEntry(29370, 'trinket'),
+					mageEntry(32349, 'neck'),
 				],
 				concurrency: 1,
 				signal: controller.signal,

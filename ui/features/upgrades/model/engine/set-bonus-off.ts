@@ -8,7 +8,7 @@ import { type RaidSimRequest, simCacheKey, stableStringify } from './seams/sim-r
 import type { BonusGearArgs, BonusGearBuilders, FutureBonus } from './set-bonus-gear';
 import { isBuildFailure } from './set-less-copies';
 import { setCreditUnmeasured, setPotentialIncrements } from './set-potential';
-import { type PlacedItem, setNameOf, type SetThreshold } from './set-value';
+import { type PlacedItem, setCounts, setNameOf, type SetThreshold } from './set-value';
 import { readCachedSim, type SimCounter, simEachOnce } from './sim-calls';
 import type { SimItemSpec } from './slots';
 
@@ -168,7 +168,7 @@ function copiesLeaveEachLostSetAtCountAfter(
 ): boolean {
 	for (const setId of brokenSets) {
 		const copied = replaced.filter(slot => setIdAt(before, slot) === setId).length;
-		if (countOf(before, setId) - copied !== countOf(after, setId)) {
+		if ((setCounts(before).get(setId) ?? 0) - copied !== (setCounts(after).get(setId) ?? 0)) {
 			return false;
 		}
 	}
@@ -178,10 +178,6 @@ function copiesLeaveEachLostSetAtCountAfter(
 function setIdAt(gear: readonly SimItemSpec[], slot: number): number | undefined {
 	const id = gear[slot]?.id;
 	return (id ? getItem(id)?.setId : undefined) ?? undefined;
-}
-
-function countOf(gear: readonly SimItemSpec[], setId: number): number {
-	return gear.filter((_, slot) => setIdAt(gear, slot) === setId).length;
 }
 
 function pushBreakSplitNotes(

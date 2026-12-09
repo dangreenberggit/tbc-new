@@ -5,10 +5,10 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { RunDeps, RunFn } from '../model/run';
-import type { RunOutcome } from '../model/run_state';
+import type { RunFn } from '../model/run';
 import { fakeTabHost } from '../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
+import { controllableRun } from '../testing/ui_controllable_run';
 
 const contexts: Array<object> = [];
 vi.mock('../model/run', async importOriginal => ({
@@ -26,17 +26,6 @@ const { upgradesStoreFor } = await import('./useUpgradesStore');
 const rowA = fixtureRow(0);
 const SETTINGS = { iterations: 500 };
 const SIGNATURE = 'page and settings';
-
-const controllableRun = () => {
-	const calls: Array<{ deps: RunDeps; settle: (result: RunOutcome) => void }> = [];
-	const runFn: RunFn = (_host, _settings, deps) => new Promise(resolve => calls.push({ deps, settle: resolve }));
-	const call = (index: number) => {
-		const found = calls[index];
-		if (!found) throw new Error(`run ${index} never started`);
-		return found;
-	};
-	return { runFn, call };
-};
 
 const mount = (runFn: RunFn) => {
 	const host = fakeTabHost({

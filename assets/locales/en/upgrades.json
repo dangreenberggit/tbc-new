@@ -34,9 +34,7 @@
 			"unknown": "Source not recorded"
 		},
 		"source_detail": {
-			"arena": "Arena",
-			"honor": "Honor",
-			"season": "season {{n}}"
+			"arena": "Arena"
 		},
 		"iterations_label": "Iterations",
 		"candidates_label": "Candidates",

@@ -36,13 +36,11 @@ describe('the close-calls partner rule', () => {
 	it('two partner sets within the margin are both simmed, and the better sim wins', async () => {
 		const { ranking: r } = await runScenario(PARTNER_CHOICE_SCENARIO);
 		const hands = thRow(r, THUNDERHEART.hands);
-		expect(futureOf(hands, 2)?.partnerRule).toBe('close-calls');
 		expect(futureOf(hands, 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.legs]);
 		expect(futureOf(hands, 2)?.bonusGearDps).toBeCloseTo(270, 9);
 		expect(rankableSetPotential(hands, FLOOR)).toBeCloseTo(170, 9);
 		expect(futureOf(thRow(r, THUNDERHEART.chest), 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.hands]);
 		expect(r.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
 			gears: 2,
 			simmed: 2,
 			fromStore: 6,

@@ -8,26 +8,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PoolEntry } from '../model/engine/pool';
 import { fakeTabHost, flushPromises } from '../testing/fake_tab_host';
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
+import { headEntry, phasePoolData } from '../testing/ui_phase_pools';
 import type { UpgradesSettings } from './useUpgradesSettings';
 
-const entry = (itemId: number, zone: string, phase: number, bis = false): PoolEntry => ({
-	itemId,
-	name: `item ${itemId}`,
-	slot: 'head',
-	phase,
-	source: { kind: 'raid', zone },
-	...(bis ? { bisTags: ['BiS'] } : {}),
-});
-
 const POOLS: Record<number, PoolEntry[]> = {
-	3: [entry(1, 'Black Temple', 3, true), entry(2, 'Hyjal Summit', 3), entry(3, 'Black Temple', 3)],
-	4: [entry(1, 'Black Temple', 3), entry(4, 'Zul’Aman', 4, true), entry(5, 'Zul’Aman', 4)],
+	3: [headEntry(1, 'Black Temple', 3, true), headEntry(2, 'Hyjal Summit', 3), headEntry(3, 'Black Temple', 3)],
+	4: [headEntry(1, 'Black Temple', 3), headEntry(4, 'Zul’Aman', 4, true), headEntry(5, 'Zul’Aman', 4)],
 };
 vi.mock('../model/data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('../model/data/data')>()),
-	poolFor: (_host: unknown, _presets: unknown, phase: number) => POOLS[phase] ?? [],
-	presetsWithPhase: (_host: unknown, presets: unknown) => presets,
-	bisTagPhaseFor: (_host: unknown, _presets: unknown, phase: number) => ({ tagsFromPhase: phase, requestedPhase: phase }),
+	...phasePoolData(POOLS),
 }));
 vi.mock('@sim/hooks/useSimReady', () => ({ useSimReady: () => true }));
 
@@ -67,12 +57,13 @@ const selectedKeys = (settings: { selectedGearSets: readonly { key: string }[] }
 
 describe('useUpgradesSettings', () => {
 	it('selects the new phase’s defaults when the phase changes, and drops an exclusion the new pool lacks', async () => {
-		const { view, setPhase } = mount();
+		const { view, setPhase, tabStore } = mount();
 		act(() => view.result.current.toggleExcludedSource('Hyjal Summit'));
 		expect(view.result.current.runSettings.excludedSources).toEqual(['Hyjal Summit']);
 
 		await setPhase(4);
 		expect(selectedKeys(view.result.current)).toEqual(['preset:4:P4']);
+		expect(tabStore.getState().settings.defaultsFor).toBeUndefined();
 		expect(view.result.current.runSettings.excludedSources).toEqual([]);
 		expect(view.result.current.sources.raids.map(o => o.key)).toEqual(['Black Temple', 'Zul’Aman']);
 	});
@@ -106,13 +97,6 @@ describe('useUpgradesSettings', () => {
 		expect(selectedKeys(view.result.current)).toEqual(['preset:3:P3']);
 		expect(view.result.current.runSettings.selectedGearSetKeys).toEqual(['preset:3:P3']);
 		expect(tabStore.getState().settings.selectedSetKeys).toEqual([]);
-		expect(tabStore.getState().settings.defaultsFor).toBeUndefined();
-	});
-
-	it('shows the new phase’s defaults right after a phase change, before the tab writes them', async () => {
-		const { view, setPhase, tabStore } = mount();
-		await setPhase(4);
-		expect(selectedKeys(view.result.current)).toEqual(['preset:4:P4']);
 		expect(tabStore.getState().settings.defaultsFor).toBeUndefined();
 	});
 

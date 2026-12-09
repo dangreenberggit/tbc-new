@@ -12,7 +12,7 @@ import type { SetScreenMode } from '../model/engine/set-screen';
 import { SIM_ORDER, type SimItemSpec, type SimOrderName } from '../model/engine/slots';
 import { statsOnlyItemEp, zeroHitStats } from './engine_fakes';
 import feralSkeletonJson from './feral_p2.skeleton.json';
-import { characterFightKey, fightGearKey, RecordedGearSource } from './recorded_gear_source';
+import { RecordedGearSource } from './recorded_gear_source';
 import { specWeightRecords } from './spec_ep_weights';
 
 export const SIM_VERSION = 'v0.0.101';
@@ -132,6 +132,18 @@ export type Interaction = { ids: readonly number[]; dps: number };
 
 type SetIdOf = (id: number) => number | null | undefined;
 
+const originalOf = (id: number) => (id >= SET_KEPT_OFFSET ? id - SET_KEPT_OFFSET : id >= COPY_OFFSET ? id - COPY_OFFSET : id);
+
+function setCountsOf(ids: readonly number[], getSetId: SetIdOf): Map<number, number> {
+	const setCounts = new Map<number, number>();
+	for (const id of ids) {
+		if (!id || (id >= COPY_OFFSET && id < SET_KEPT_OFFSET)) continue;
+		const setId = getSetId(originalOf(id));
+		if (setId != null) setCounts.set(setId, (setCounts.get(setId) ?? 0) + 1);
+	}
+	return setCounts;
+}
+
 export function modelDps(
 	ids: readonly number[],
 	getSetId: SetIdOf,
@@ -141,20 +153,15 @@ export function modelDps(
 	idEffects: ReadonlyMap<number, number> = new Map(),
 ): number {
 	let dps = BASE_DPS;
-	const setCounts = new Map<number, number>();
 	const worn = new Set<number>();
 	for (const id of ids) {
 		if (!id) continue;
-		const setKept = id >= SET_KEPT_OFFSET;
-		const setLess = !setKept && id >= COPY_OFFSET;
-		const original = setKept ? id - SET_KEPT_OFFSET : setLess ? id - COPY_OFFSET : id;
+		const original = originalOf(id);
 		worn.add(original);
 		dps += itemValue.get(original) ?? 0;
-		if (!setKept && !setLess) dps += idEffects.get(id) ?? 0;
-		const setId = setLess ? undefined : getSetId(original);
-		if (setId != null) setCounts.set(setId, (setCounts.get(setId) ?? 0) + 1);
+		if (original === id) dps += idEffects.get(id) ?? 0;
 	}
-	for (const [setId, count] of setCounts) {
+	for (const [setId, count] of setCountsOf(ids, getSetId)) {
 		const bonus = setBonuses[setId];
 		if (!bonus) continue;
 		if (count >= 2) dps += bonus.b2;
@@ -170,16 +177,8 @@ export function modelDps(
 }
 
 export function modelSetBonusNames(ids: readonly number[], getSetId: SetIdOf, setBonuses: SetBonusTable = SET_BONUSES): string[] {
-	const setCounts = new Map<number, number>();
-	for (const id of ids) {
-		if (!id) continue;
-		const setKept = id >= SET_KEPT_OFFSET;
-		if (!setKept && id >= COPY_OFFSET) continue;
-		const setId = getSetId(setKept ? id - SET_KEPT_OFFSET : id);
-		if (setId != null) setCounts.set(setId, (setCounts.get(setId) ?? 0) + 1);
-	}
 	const names: string[] = [];
-	for (const [setId, count] of [...setCounts].sort((a, b) => a[0] - b[0])) {
+	for (const [setId, count] of [...setCountsOf(ids, getSetId)].sort((a, b) => a[0] - b[0])) {
 		const bonus = setBonuses[setId];
 		if (!bonus) continue;
 		for (const [n, value] of [
@@ -196,14 +195,6 @@ export function modelSetBonusNames(ids: readonly number[], getSetId: SetIdOf, se
 }
 
 export const FERAL_CHAR = { region: 'US' as const, realm: 'test', name: 'netcase' };
-export const FERAL_SUMMARY = {
-	reportCode: 'net001',
-	fightId: 1,
-	encounterName: 'Test Dummy',
-	killedAt: '2026-09-20T00:00:00.000Z',
-	route: 'ranked' as const,
-	confidence: 1,
-};
 
 export type WornSpec = { id: number; slot: SimOrderName; gems?: number[] };
 export type PoolSpec = { itemId: number; slot: ItemSlot };
@@ -255,20 +246,8 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 	const loggedGear = {
 		items: scenario.worn.map(w => ({ id: w.id, slot: w.slot, gems: w.gems ?? [] })),
 		talentPointsByTree: [0, 45, 16] as [number, number, number],
-		provenance: {
-			reportCode: FERAL_SUMMARY.reportCode,
-			fightId: FERAL_SUMMARY.fightId,
-			sourceID: 1,
-		},
 	};
-	const fightRef = {
-		reportCode: FERAL_SUMMARY.reportCode,
-		fightId: FERAL_SUMMARY.fightId,
-	};
-	const gearSource = new RecordedGearSource({
-		fights: new Map([[characterFightKey(FERAL_CHAR, 'feral'), [FERAL_SUMMARY]]]),
-		gear: new Map([[fightGearKey(fightRef), loggedGear]]),
-	});
+	const gearSource = new RecordedGearSource({ gear: new Map([['feral', loggedGear]]) });
 
 	const pool = scenario.pool.map(p => ({
 		itemId: p.itemId,
@@ -354,7 +333,6 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		character: FERAL_CHAR,
 		spec: 'feral' as const,
 		maxPhase: 5 as const,
-		fight: fightRef,
 		iterations: scenario.iterations ?? ITERATIONS,
 		...(scenario.seeds === 'engine-default' ? {} : { seeds: scenario.seeds ?? [11] }),
 		candidateCap: 100,

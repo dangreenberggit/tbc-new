@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dbPoolHost } from '../testing/db_pool';
 import { flushPromises } from '../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
+import { controllableRun } from '../testing/ui_controllable_run';
 import type { RunnerEnv } from './adapters/worker_pool_sim_runner';
 import { type PartialRanking, RankError } from './engine/rank';
 import { candidateSkipNote, hitCapUnknownNote, SET_BONUS_SKIP_REASONS, setBonusSkipNote } from './engine/run-notes';
-import type { RunDeps, RunFn } from './run';
-import type { RunOutcome, RunResult } from './run_state';
+import type { RunResult } from './run_state';
 import type { GearSetOption } from './settings_pool';
 import { createUpgradesStore } from './upgrades_store';
 
@@ -31,20 +31,6 @@ const rowB = fixtureRow(1);
 const SETTINGS = { iterations: 500 };
 const SIGNATURE = 'page and settings';
 const ENV = { runner: {} as RunnerEnv, describeError: (error: unknown) => `failed: ${error instanceof Error ? error.message : String(error)}` };
-
-const controllableRun = () => {
-	const calls: Array<{ deps: RunDeps; settle: (result: RunOutcome) => void; fail: (error: unknown) => void }> = [];
-	const runFn: RunFn = (_host, _settings, deps) =>
-		new Promise((resolve, reject) => {
-			calls.push({ deps, settle: resolve, fail: reject });
-		});
-	const call = (index: number) => {
-		const found = calls[index];
-		if (!found) throw new Error(`run ${index} never started`);
-		return found;
-	};
-	return { runFn, call };
-};
 
 const partialOf = (rows = [rowA]): RunResult =>
 	({ ...RANKING_FIXTURE, items: rows, complete: false, durationMs: 9 }) satisfies PartialRanking & { durationMs: number };

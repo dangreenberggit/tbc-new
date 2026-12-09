@@ -1,9 +1,10 @@
 import { GemColor } from '@generated/proto/common';
+import { gemColorMatchesSocket } from '@sim/proto/gems';
 
 import { capProfileFor, type HitCapGroup } from './cap-profile';
 import { fillEligibleGems, type GemEntry, getGem } from './gems';
 import { getItem, socketsFor } from './items';
-import { gemColorCounts, gemColorMatchesSocket, metaDeficit, socketBonusActive } from './meta';
+import { gemColorCounts, metaDeficit, socketBonusActive } from './meta';
 import { epScore, type EpWeights, Stat } from './stats';
 import type { DetectedSpecId, SpecId } from './types';
 
@@ -37,7 +38,7 @@ export function gemContext(phaseGems: readonly GemEntry[], weights: EpWeights, s
 	};
 }
 
-function toWeightRecord(weights: EpWeights): EpWeightRecord {
+export function toWeightRecord(weights: EpWeights): EpWeightRecord {
 	if (!Array.isArray(weights)) return weights as EpWeightRecord;
 	const out: Record<string, number> = {};
 	for (let i = 0; i < weights.length; i++) out[String(i)] = weights[i] ?? 0;
@@ -52,7 +53,7 @@ const MYSTICAL_SKYFIRE_DIAMOND = 25893;
 
 const PREFERRED_META_IDS: readonly number[] = [RELENTLESS_EARTHSTORM_DIAMOND];
 
-export const SPEC_PREFERRED_METAS: Readonly<Record<SpecId, readonly number[]> & Partial<Record<DetectedSpecId, readonly number[]>>> = {
+export const SPEC_PREFERRED_METAS: Readonly<Record<DetectedSpecId, readonly number[]>> = {
 	ret: PREFERRED_META_IDS,
 	feral: PREFERRED_META_IDS,
 	'feral-tank': PREFERRED_META_IDS,
@@ -69,18 +70,6 @@ export const SPEC_PREFERRED_METAS: Readonly<Record<SpecId, readonly number[]> & 
 	enh: PREFERRED_META_IDS,
 	warrior: PREFERRED_META_IDS,
 };
-
-export function missingMetaPreferenceNote(spec: DetectedSpecId | undefined): string | undefined {
-	if (spec === undefined || SPEC_PREFERRED_METAS[spec]) return undefined;
-	return `The ranking does not know which meta gem your spec uses, so new items with a meta socket got the meta gem you wear, or an empty socket and no socket bonus if you wear none.\nspec: ${spec}`;
-}
-
-export function metaSocketUnpriced(itemId: number, gems: readonly number[], spec: DetectedSpecId | undefined): boolean {
-	if (spec === undefined || SPEC_PREFERRED_METAS[spec]) return false;
-	const metaIdx = socketsFor(itemId).indexOf(GemColor.GemColorMeta);
-	if (metaIdx < 0) return false;
-	return !gems[metaIdx];
-}
 
 export type FillEmptyOpts = {
 	usedUnique?: ReadonlySet<number>;
@@ -185,7 +174,6 @@ function bestGemForSocket(
 
 	if (socket === GemColor.GemColorMeta) {
 		const preferredIds = spec === undefined ? PREFERRED_META_IDS : SPEC_PREFERRED_METAS[spec];
-		if (!preferredIds) return undefined;
 		for (const preferred of preferredIds) {
 			const hit = eligible.find(e => e.gem.id === preferred);
 			if (hit) return hit.gem;
@@ -228,9 +216,4 @@ function layoutScore(itemId: number, sockets: readonly number[], gemIds: readonl
 	}
 
 	return score;
-}
-
-export function gemEp(gemId: number, epWeights: EpWeightRecord): number {
-	const gem = getGem(gemId);
-	return gem ? epScore(gem.stats, epWeights) : 0;
 }

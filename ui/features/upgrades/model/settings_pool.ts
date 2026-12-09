@@ -3,7 +3,6 @@ import { isKaelTempLegendary } from './engine/kael-temp';
 import { filterPoolByPhase, type ItemSource, offHandBlockedEntries, oneHandBlockedEntries, type PoolEntry } from './engine/pool';
 import type { SpecId } from './engine/types';
 import { zoneKeyOf, ZONELESS_SOURCE_KEYS } from './engine/view';
-import { HEROIC_FIVE_MAN_POLICY } from './pool_source';
 import type { RunSettings } from './run_state';
 import { type SettingsState, toRunSettings } from './settings_state';
 
@@ -40,22 +39,20 @@ export const sourcesOf = (entry: SourcedEntry): readonly ItemSource[] => entry.s
 
 export const zonelessSourceKey = (kind: string): string => ZONELESS_SOURCE_KEYS[kind] ?? kind;
 
-export const sourceKeyOf: (entry: SourcedEntry) => string = zoneKeyOf;
-
 export function sourceMatches(entry: SourcedEntry, key: string): boolean {
 	const sources = sourcesOf(entry);
 	if (sources.some(s => 'zone' in s && s.zone === key)) return true;
-	return sourceKeyOf(entry) === key && !sources.some(s => 'zone' in s);
+	return zoneKeyOf(entry) === key && !sources.some(s => 'zone' in s);
 }
 
 export function sourceKeysMatching(entry: SourcedEntry): string[] {
 	const zones = sourcesOf(entry).flatMap(s => ('zone' in s ? [s.zone] : []));
-	return zones.length > 0 ? [...new Set(zones)] : [sourceKeyOf(entry)];
+	return zones.length > 0 ? [...new Set(zones)] : [zoneKeyOf(entry)];
 }
 
 const ZONELESS_KEYS = new Set(Object.values(ZONELESS_SOURCE_KEYS));
 
-export const DEFAULT_OFF_SOURCE_KEYS: readonly string[] = HEROIC_FIVE_MAN_POLICY === 'include-unticked' ? [zonelessSourceKey('heroic')] : [];
+export const DEFAULT_OFF_SOURCE_KEYS: readonly string[] = [zonelessSourceKey('heroic')];
 
 export function effectiveExcludedSources(
 	stored: readonly string[],
@@ -67,7 +64,7 @@ export function effectiveExcludedSources(
 }
 
 export function sourceKeysInPool(pool: readonly SourcedEntry[]): string[] {
-	const keys = [...new Set([...pool.map(sourceKeyOf), ...pool.flatMap(sourceKeysMatching)])];
+	const keys = [...new Set([...pool.map(zoneKeyOf), ...pool.flatMap(sourceKeysMatching)])];
 	return [...keys.filter(k => !ZONELESS_KEYS.has(k)), ...keys.filter(k => ZONELESS_KEYS.has(k))];
 }
 

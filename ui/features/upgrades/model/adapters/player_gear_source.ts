@@ -1,22 +1,8 @@
 import type { Spec } from '@generated/proto/common';
 import type { IndividualSimHost } from '@sim/sim_host';
 
-import type { FightSummary, GearSource, LoggedGear, LoggedItem } from '../engine/seams/gear-source';
+import type { GearSource, LoggedGear, LoggedItem } from '../engine/seams/gear-source';
 import { SIM_ORDER } from '../engine/slots';
-import type { CharacterRef, FightRef, SpecId } from '../engine/types';
-
-export const CURRENT_PAGE_FIGHT: FightRef = {
-	reportCode: 'current-page',
-	fightId: 0,
-};
-
-const CURRENT_PAGE_FIGHT_SUMMARY: FightSummary = {
-	reportCode: CURRENT_PAGE_FIGHT.reportCode,
-	fightId: CURRENT_PAGE_FIGHT.fightId,
-	encounterName: 'Current page settings',
-	route: 'report-events',
-	confidence: 1,
-};
 
 export function equippedItemIds(player: IndividualSimHost<Spec>['player']): number[] {
 	const equipped = player.getGear().getEquippedItems();
@@ -24,19 +10,12 @@ export function equippedItemIds(player: IndividualSimHost<Spec>['player']): numb
 }
 
 export class PlayerGearSource implements GearSource {
-	lastItemIds: readonly number[] | undefined;
-
 	constructor(private readonly simUI: IndividualSimHost<Spec>) {}
 
-	async findFights(_character: CharacterRef, _spec: SpecId): Promise<FightSummary[]> {
-		return [CURRENT_PAGE_FIGHT_SUMMARY];
-	}
-
-	async readGear(_fight: FightRef): Promise<LoggedGear> {
+	async readGear(): Promise<LoggedGear> {
 		const player = this.simUI.player;
 		const equipped = player.getGear().getEquippedItems();
 		const ids = equippedItemIds(player);
-		this.lastItemIds = ids;
 
 		const items: LoggedItem[] = SIM_ORDER.map((slot, i) => {
 			const eq = equipped[i];
@@ -53,11 +32,6 @@ export class PlayerGearSource implements GearSource {
 		return {
 			items,
 			talentPointsByTree: talentPointsByTree(player.getTalentTreePoints()),
-			provenance: {
-				reportCode: CURRENT_PAGE_FIGHT.reportCode,
-				fightId: CURRENT_PAGE_FIGHT.fightId,
-				sourceID: 0,
-			},
 		};
 	}
 }

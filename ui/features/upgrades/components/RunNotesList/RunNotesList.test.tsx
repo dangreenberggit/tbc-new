@@ -9,7 +9,6 @@ import {
 	hitCapFullWeightNote,
 	hitCapPerSpellTalentNote,
 	hitCapUnknownNote,
-	metaPreferenceNotes,
 	offHandBlockedNotes,
 	oneHandBlockedNotes,
 	SET_BONUS_SKIP_REASONS,
@@ -19,7 +18,6 @@ import {
 	uniqueNotes,
 	wornSetSkipNote,
 } from '../../model/engine/run-notes';
-import type { DetectedSpecId } from '../../model/engine/types';
 import { RANKING_FIXTURE } from '../../testing/ranking_fixture';
 import { RunNotesList } from './RunNotesList';
 
@@ -97,7 +95,6 @@ describe('RunNotesList', () => {
 					hitCapUnknownNote(),
 					hitCapFullWeightNote(),
 					hitCapPerSpellTalentNote('Suppression'),
-					...metaPreferenceNotes('unlisted-spec' as DetectedSpecId),
 					...oneHandBlockedNotes(2),
 					...offHandBlockedNotes(1),
 					candidateSkipNote({ ...ring, kind: 'sim', slot: 'finger1' }),
@@ -142,7 +139,6 @@ describe('RunNotesList', () => {
 			'Meta gem swaps and the hit cap',
 			'Meta gem swaps and the hit cap',
 			'Meta gem swaps and the hit cap',
-			'Meta gem for your spec',
 			'One-handed weapons',
 			'Off-hand items',
 			'Violet Signet of the Master Assassin (Ring 1)',
@@ -169,7 +165,6 @@ describe('RunNotesList', () => {
 			'If gems were swapped to turn your meta gem on, hit rating was treated as always useful, because this tab works out the hit cap only when every target is level 73.',
 			'If gems were swapped to turn your meta gem on, hit rating was counted at full value, with no hit cap applied for this spec.',
 			'If gems were swapped to turn your meta gem on, hit rating was valued as if your Suppression talent added no hit, so it may be valued too high.',
-			'The ranking does not know which meta gem your spec uses, so new items with a meta socket got the meta gem you wear, or an empty socket and no socket bonus if you wear none.',
 			'2 one-handed weapons were not ranked, because you wear a two-handed weapon.',
 			'1 off-hand item was not ranked, because you wear a two-handed weapon.',
 			'This item was not ranked in this slot, because its sim failed.',

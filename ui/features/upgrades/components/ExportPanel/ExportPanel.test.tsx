@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { upgradesStoreFor } from '../../hooks/useUpgradesStore';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow } from '../../testing/ranking_fixture';
+import { exportedIds } from '../../testing/ui_results_dom';
 import { ExportPanel } from './ExportPanel';
 
 loadEnglishBundles();
@@ -20,12 +21,6 @@ beforeEach(() => {
 	host = fakeTabHost({ player: { getSpec: () => undefined } });
 });
 const render = (panel: ReactNode) => renderInPage(<SimHostProvider host={host}>{panel}</SimHostProvider>);
-
-const exportedIds = () => {
-	const area = screen.getByTestId<HTMLTextAreaElement>('upgrades-export-area');
-	const payload: { items: Array<{ id: number }> } = JSON.parse(area.value);
-	return payload.items.map(item => item.id);
-};
 
 describe('ExportPanel', () => {
 	it('exports the tier token a tier piece drops from, skips worn rows, and keeps the order it is given', () => {

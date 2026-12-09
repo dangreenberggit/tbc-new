@@ -115,7 +115,7 @@ type CreditBreakdown = {
 	terms: SetPotentialTerm[];
 };
 
-function creditBreakdown(ctx: SetContextLike | undefined, cutoff: Cutoff): CreditBreakdown {
+export function setPotentialTerms(ctx: SetContextLike | undefined, cutoff: Cutoff): CreditBreakdown {
 	if (ctx?.usesBonusGear) return bonusGearCredit(ctx, cutoff);
 	const noiseFloorDps = setBonusNoiseFloorDps(cutoff);
 	const future = [...(ctx?.futureBonuses ?? [])].sort((a, b) => a.threshold - b.threshold);
@@ -222,10 +222,6 @@ export function crossingLabelCount(
 	return nextImplementedThreshold(ctx.setId, ctx.piecesWornBefore) ?? ctx.piecesAfterSwap;
 }
 
-export function setPotentialTerms(ctx: SetContextLike | undefined, cutoff: Cutoff): { credit: number; creditedThreshold: number; terms: SetPotentialTerm[] } {
-	return creditBreakdown(ctx, cutoff);
-}
-
 export type SetPotentialIncrement = {
 	kind: 'increment';
 	threshold: number;
@@ -283,7 +279,7 @@ export function setPotentialIncrements(ctx: SetContextLike | undefined, cutoff: 
 }
 
 export function setPotentialCredit(ctx: SetContextLike | undefined, cutoff: Cutoff): number {
-	return creditBreakdown(ctx, cutoff).credit;
+	return setPotentialTerms(ctx, cutoff).credit;
 }
 
 export function rankableSetPotential(item: Pick<RankedItem, 'setContext'>, cutoff: Cutoff): number {

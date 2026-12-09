@@ -1,4 +1,5 @@
 import { PseudoStat } from '@generated/proto/common';
+import { BOSS_LEVEL, PHYSICAL_HIT_RATING_PER_HIT_PERCENT, SPELL_HIT_RATING_PER_HIT_PERCENT } from '@sim/constants/mechanics';
 
 import type { SpellDamageBySchool } from './seams/sim-runner';
 import { Stat } from './stats';
@@ -64,109 +65,49 @@ const FULL_WEIGHT: RepairPolicy = { kind: 'fullWeight' };
 
 export const IMPROVED_FAERIE_FIRE_HIT_PERCENT = 3;
 
-export const RAID_BOSS_LEVEL = 73;
-
-export const PHYSICAL_HIT_RATING_PER_HIT_PERCENT = 15.769233;
-export const SPELL_HIT_RATING_PER_HIT_PERCENT = 12.615385;
-
 export const PHYSICAL_HIT_CAP_PERCENT = 9;
 
 export const SPELL_HIT_CAP_PERCENT = 16;
 
+function melee(hasExpertiseCap: boolean, repair: RepairPolicy): CapProfile {
+	return {
+		hitStat: Stat.StatMeleeHitRating,
+		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
+		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
+		hasExpertiseCap,
+		repair,
+	};
+}
+
+function spell(repair: RepairPolicy): CapProfile {
+	return {
+		hitStat: Stat.StatSpellHitRating,
+		hitCapPercent: SPELL_HIT_CAP_PERCENT,
+		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
+		hasExpertiseCap: false,
+		repair,
+	};
+}
+
 export const CAP_PROFILE_BY_SPEC: Readonly<Record<SpecId, CapProfile>> = {
-	ret: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: true,
-		repair: MELEE_HIT_BUDGET,
-	},
-	feral: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: true,
-		repair: MELEE_HIT_BUDGET,
-	},
-
-	balance: {
-		hitStat: Stat.StatSpellHitRating,
-		hitCapPercent: SPELL_HIT_CAP_PERCENT,
-		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: FULL_WEIGHT,
-	},
-
-	hunter: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: FULL_WEIGHT,
-	},
-
-	mage: {
-		hitStat: Stat.StatSpellHitRating,
-		hitCapPercent: SPELL_HIT_CAP_PERCENT,
-		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: SPELL_HIT_BUDGET,
-	},
-
-	shadow: {
-		hitStat: Stat.StatSpellHitRating,
-		hitCapPercent: SPELL_HIT_CAP_PERCENT,
-		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: SHADOW_SPELL_HIT_BUDGET,
-	},
-
-	rogue: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: true,
-		repair: FULL_WEIGHT,
-	},
-
-	ele: {
-		hitStat: Stat.StatSpellHitRating,
-		hitCapPercent: SPELL_HIT_CAP_PERCENT,
-		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: FULL_WEIGHT,
-	},
-
-	enh: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: true,
-		repair: FULL_WEIGHT,
-	},
-
-	warlock: {
-		hitStat: Stat.StatSpellHitRating,
-		hitCapPercent: SPELL_HIT_CAP_PERCENT,
-		ratingPerPercent: SPELL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: false,
-		repair: WARLOCK_SPELL_HIT_BUDGET,
-	},
-
-	warrior: {
-		hitStat: Stat.StatMeleeHitRating,
-		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
-		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap: true,
-		repair: FULL_WEIGHT,
-	},
+	ret: melee(true, MELEE_HIT_BUDGET),
+	feral: melee(true, MELEE_HIT_BUDGET),
+	balance: spell(FULL_WEIGHT),
+	hunter: melee(false, FULL_WEIGHT),
+	mage: spell(SPELL_HIT_BUDGET),
+	shadow: spell(SHADOW_SPELL_HIT_BUDGET),
+	rogue: melee(true, FULL_WEIGHT),
+	ele: spell(FULL_WEIGHT),
+	enh: melee(true, FULL_WEIGHT),
+	warlock: spell(WARLOCK_SPELL_HIT_BUDGET),
+	warrior: melee(true, FULL_WEIGHT),
 };
 
 export const DEFAULT_CAP_PROFILE: CapProfile = CAP_PROFILE_BY_SPEC.ret;
 
 export function capProfileFor(spec: SpecId | undefined): CapProfile {
 	if (spec === undefined) return DEFAULT_CAP_PROFILE;
-	return CAP_PROFILE_BY_SPEC[spec] ?? DEFAULT_CAP_PROFILE;
+	return CAP_PROFILE_BY_SPEC[spec];
 }
 
 export function hitCapBudgetFrom(
@@ -202,7 +143,7 @@ export function hitCapBudgetFrom(
 
 export function targetsAtCapLevel(request: unknown): boolean {
 	const targets = (request as { encounter?: { targets?: ReadonlyArray<{ level?: unknown }> } }).encounter?.targets ?? [];
-	return targets.length > 0 && targets.every(t => t.level === RAID_BOSS_LEVEL);
+	return targets.length > 0 && targets.every(t => t.level === BOSS_LEVEL);
 }
 
 export function usesSpellHitBudget(profile: CapProfile): boolean {

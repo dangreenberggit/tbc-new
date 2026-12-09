@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { quiet } from '../testing/quiet';
 import { COPY_OFFSET, runScenario, type Scenario, SCREEN_RUN_SCENARIO, STOP_SCENARIOS } from '../testing/set_bonus_scenario';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
@@ -9,8 +10,7 @@ const firstSetPhaseCall = (calls: readonly number[][]) => calls.findIndex(ids =>
 describe('Stop after the candidate loop', () => {
 	for (const [name, scenario] of STOP_SCENARIOS) {
 		it(`${name}: a Stop during any set-phase sim sends no further sim, writes no sim-failure warning, and returns the last-candidate Stop result`, async () => {
-			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			try {
+			await quiet(async warn => {
 				const full = await runScenario(scenario);
 				expect(full.ranking.complete).toBe(true);
 				expect(warn).not.toHaveBeenCalled();
@@ -29,15 +29,12 @@ describe('Stop after the candidate loop', () => {
 					expect(stopped.ranking, `Stop during call ${i}`).toEqual(before.ranking);
 					expect(warn, `Stop during call ${i}`).not.toHaveBeenCalled();
 				}
-			} finally {
-				warn.mockRestore();
-			}
+			});
 		});
 	}
 
 	it('a Stop during any set-bonus read sends no further sim, writes no warning, and returns the last-candidate Stop result', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
+		await quiet(async warn => {
 			for (const [name, scenario] of STOP_SCENARIOS) {
 				const full = await runScenario(scenario);
 				expect(full.setBonusReadRuns.length, name).toBeGreaterThan(1);
@@ -57,9 +54,7 @@ describe('Stop after the candidate loop', () => {
 					expect(warn, at).not.toHaveBeenCalled();
 				}
 			}
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 
 	it('a Stop during any replication sim sends no further sim and returns the last-candidate Stop result', async () => {
@@ -68,8 +63,7 @@ describe('Stop after the candidate loop', () => {
 			setScreenMode: 'on',
 			seeds: [11, 5011, 10011],
 		};
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
+		await quiet(async warn => {
 			const full = await runScenario(scenario);
 			expect(full.ranking.complete).toBe(true);
 			expect(warn).not.toHaveBeenCalled();
@@ -90,9 +84,7 @@ describe('Stop after the candidate loop', () => {
 				expect(stopped.ranking, `Stop during call ${i}`).toEqual(before.ranking);
 				expect(warn, `Stop during call ${i}`).not.toHaveBeenCalled();
 			}
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 
 	it('the full runs send every kind of set-phase sim, so the Stop cases stop inside each', async () => {

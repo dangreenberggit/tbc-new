@@ -1,5 +1,6 @@
 import { GemColor } from '@generated/proto/common';
 
+import { toWeightRecord } from './candidate-gems';
 import type { HitCapBudget } from './cap-profile';
 import { type GemEntry, getGem } from './gems';
 import { getItem } from './items';
@@ -52,17 +53,11 @@ type ValueModel = {
 };
 
 function weightOf(weights: EpWeights, stat: Stat): number {
-	if (Array.isArray(weights)) return (weights as readonly number[])[stat] ?? 0;
-	return (weights as Readonly<Record<string, number>>)[String(stat)] ?? 0;
+	return toWeightRecord(weights)[String(stat)] ?? 0;
 }
 
 function withoutStat(weights: EpWeights, stat: Stat): EpWeights {
-	if (Array.isArray(weights)) {
-		const out = [...(weights as readonly number[])];
-		out[stat] = 0;
-		return out;
-	}
-	return { ...(weights as Readonly<Record<string, number>>), [String(stat)]: 0 };
+	return { ...toWeightRecord(weights), [String(stat)]: 0 };
 }
 
 function valueModel(weights: EpWeights, hitBudget?: HitCapBudget): ValueModel {

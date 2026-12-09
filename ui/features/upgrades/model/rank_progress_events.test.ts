@@ -1,9 +1,20 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { statsOnlyItemEp, zeroHitStats } from '../testing/engine_fakes';
-import feralSkeleton from '../testing/feral_p2.skeleton.json';
-import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { specWeightRecords } from '../testing/spec_ep_weights';
+import { RecordedGearSource } from '../testing/recorded_gear_source';
+import {
+	BASE_DPS,
+	equippedIds,
+	FERAL_CHAR,
+	feralSkeleton,
+	feralWeights,
+	MALORNE,
+	NEUTRAL,
+	SET_BONUSES,
+	SIM_VERSION,
+	THUNDERHEART,
+	withValues,
+} from '../testing/set_bonus_scenario';
 import { getItem } from './engine/items';
 import type { ItemSlot, PoolEntry } from './engine/pool';
 import { type Deps, type Progress, type RankInput, rankUpgrades } from './engine/rank';
@@ -15,19 +26,8 @@ import { doneAtLastCandidateFor, type RunActivity, RunProgressTracker, TAB_REPLI
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-const SIM_VERSION = 'v0.0.101';
-const BASE_DPS = 3000;
 const topN = PAIRED_REPLICATE_TOP_N;
 
-const THUNDERHEART = {
-	head: 31039,
-	shoulder: 31048,
-	chest: 31042,
-	hands: 31034,
-	legs: 31044,
-} as const;
-const MALORNE = { hands: 29097, legs: 29099 } as const;
-const NEUTRAL = { hands: 10140, legs: 8289 } as const;
 const EXTRA = [
 	{ itemId: 34444, slot: 'wrist' },
 	{ itemId: 34556, slot: 'waist' },
@@ -36,12 +36,7 @@ const EXTRA = [
 	{ itemId: 29526, slot: 'waist' },
 ] as const;
 
-const ITEM_VALUE = new Map<number, number>([
-	...Object.values(THUNDERHEART).map(id => [id, 100] as const),
-	[NEUTRAL.hands, 120],
-	[NEUTRAL.legs, 120],
-	...EXTRA.map(p => [p.itemId, 100] as const),
-]);
+const ITEM_VALUE = withValues(EXTRA.map(p => [p.itemId, 100] as const));
 
 type PoolSlot = { itemId: number; slot: ItemSlot };
 
@@ -50,8 +45,8 @@ const SMALL_POOL: readonly PoolSlot[] = [
 		itemId: THUNDERHEART[slot],
 		slot,
 	})),
-	{ itemId: NEUTRAL.hands, slot: 'hands' },
-	{ itemId: NEUTRAL.legs, slot: 'legs' },
+	{ itemId: NEUTRAL.hands[0], slot: 'hands' },
+	{ itemId: NEUTRAL.legs[0], slot: 'legs' },
 ];
 const LARGE_POOL: readonly PoolSlot[] = [...SMALL_POOL, ...EXTRA];
 const TWO_SLOT: readonly PoolSlot[] = [
@@ -62,29 +57,6 @@ const TWO_SLOT: readonly PoolSlot[] = [
 ];
 const MIXED_POOL: readonly PoolSlot[] = [...TWO_SLOT, ...SMALL_POOL];
 const MIXED_VALUE = new Map<number, number>([...ITEM_VALUE, ...TWO_SLOT.map(p => [p.itemId, 100] as const)]);
-const SET_BONUSES: Record<number, { b2: number; b4: number }> = {
-	676: { b2: 50, b4: 80 },
-	640: { b2: 40, b4: 70 },
-};
-
-const feralWeights = specWeightRecords('feral').weights;
-
-function equippedIds(req: RaidSimRequest): number[] {
-	const raid = (req as { raid?: { parties?: unknown[] } }).raid;
-	const party = raid?.parties?.[0] as { players?: unknown[] } | undefined;
-	const player = party?.players?.[0] as { equipment?: { items?: Array<{ id?: number }> } } | undefined;
-	return (player?.equipment?.items ?? []).map(i => i?.id ?? 0);
-}
-
-const FERAL_CHAR = { region: 'US' as const, realm: 'test', name: 'progress' };
-const FERAL_SUMMARY = {
-	reportCode: 'prog001',
-	fightId: 1,
-	encounterName: 'Test Dummy',
-	killedAt: '2026-10-03T00:00:00.000Z',
-	route: 'ranked' as const,
-	confidence: 1,
-};
 
 type RecordedEvent = { progress: Progress; simCallsSoFar: number };
 
@@ -100,15 +72,10 @@ function feralRun(
 		hands: MALORNE.hands,
 		legs: MALORNE.legs,
 	};
-	const fightRef = {
-		reportCode: FERAL_SUMMARY.reportCode,
-		fightId: FERAL_SUMMARY.fightId,
-	};
 	const gearSource = new RecordedGearSource({
-		fights: new Map([[characterFightKey(FERAL_CHAR, 'feral'), [FERAL_SUMMARY]]]),
 		gear: new Map([
 			[
-				fightGearKey(fightRef),
+				'feral',
 				{
 					items: SIM_ORDER.map(slot => ({
 						id: worn[slot] ?? 0,
@@ -116,7 +83,6 @@ function feralRun(
 						gems: [],
 					})),
 					talentPointsByTree: [0, 45, 16] as [number, number, number],
-					provenance: { ...fightRef, sourceID: 1 },
 				},
 			],
 		]),
@@ -152,14 +118,13 @@ function feralRun(
 			character: FERAL_CHAR,
 			spec: 'feral',
 			maxPhase: 5,
-			fight: fightRef,
 			iterations: 3000,
 			candidateCap,
 		},
 		deps: {
 			gear: gearSource,
 			clock: () => new Date('2026-10-03T12:00:00.000Z'),
-			raidSimSkeleton: feralSkeleton as RaidSimRequest,
+			raidSimSkeleton: feralSkeleton(),
 			epWeights: feralWeights,
 			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(feralWeights),

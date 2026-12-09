@@ -1,4 +1,5 @@
 import { Spec } from '@generated/proto/common';
+import type { Sim } from '@sim/sim';
 import type { IndividualSimHost } from '@sim/sim_host';
 
 import { PlayerGearSource } from './adapters/player_gear_source';
@@ -45,8 +46,8 @@ const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
 
 export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_PROTO_SPEC[spec];
 
-export function createRunContext(env: RunnerEnv): RunContext {
-	const simRunner = new WorkerPoolSimRunner(workerCountFor(env), env.deviceMemoryGiB);
+export function createRunContext(env: RunnerEnv, sim: Pick<Sim, 'getWasmConcurrency'>): RunContext {
+	const simRunner = new WorkerPoolSimRunner(workerCountFor(sim.getWasmConcurrency(), env), env.deviceMemoryGiB);
 	return { simRunner, store: new MemoryStore() };
 }
 

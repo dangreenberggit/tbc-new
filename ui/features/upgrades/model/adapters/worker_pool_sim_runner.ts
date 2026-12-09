@@ -26,27 +26,11 @@ export function memoryCapFromDeviceMemory(deviceMemoryGiB: number | undefined): 
 }
 
 export type RunnerEnv = {
-	storageRead: (key: string) => string | null;
 	hardwareConcurrency: number | undefined;
 	deviceMemoryGiB: number | undefined;
 };
 
-const WASM_CONCURRENCY_KEY = '__tbc_new_wasmconcurrency';
-
-function readWasmConcurrency(storageRead: RunnerEnv['storageRead']): number | undefined {
-	try {
-		const raw = storageRead(WASM_CONCURRENCY_KEY);
-		if (raw === null) return DEFAULT_WORKER_COUNT;
-		const parsed = Number(JSON.parse(raw));
-		return Number.isFinite(parsed) ? parsed : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
-export function workerCountFor(env: RunnerEnv): number {
-	const setting = readWasmConcurrency(env.storageRead);
-	if (setting === undefined) return DEFAULT_WORKER_COUNT;
+export function workerCountFor(setting: number, env: RunnerEnv): number {
 	if (setting <= 1) return 1;
 	const cores = env.hardwareConcurrency || DEFAULT_WORKER_COUNT;
 	return Math.max(2, Math.min(setting, cores, memoryCapFromDeviceMemory(env.deviceMemoryGiB)));
@@ -133,13 +117,17 @@ export class WorkerPoolSimRunner implements SimRunner {
 		}
 	}
 
-	async computeStats(req: RaidSimRequest): Promise<PlayerStatsObservation> {
+	private async computeRaidStats(req: RaidSimRequest) {
 		const proto = ComputeStatsRequest.fromJson({ raid: req.raid, encounter: req.encounter } as JsonValue, { ignoreUnknownFields: true });
 		const result = await this.pool.computeStats(proto);
 		if (result.errorResult !== '') {
 			throw new Error(`computeStats error: ${result.errorResult}`);
 		}
-		const finalStats = result.raidStats?.parties[0]?.players[0]?.finalStats;
+		return result.raidStats;
+	}
+
+	async computeStats(req: RaidSimRequest): Promise<PlayerStatsObservation> {
+		const finalStats = (await this.computeRaidStats(req))?.parties[0]?.players[0]?.finalStats;
 		if (!finalStats) {
 			throw new Error('computeStats result has no first player finalStats');
 		}
@@ -147,12 +135,7 @@ export class WorkerPoolSimRunner implements SimRunner {
 	}
 
 	async activeSetBonuses(req: RaidSimRequest): Promise<readonly string[]> {
-		const proto = ComputeStatsRequest.fromJson({ raid: req.raid, encounter: req.encounter } as JsonValue, { ignoreUnknownFields: true });
-		const result = await this.pool.computeStats(proto);
-		if (result.errorResult !== '') {
-			throw new Error(`computeStats error: ${result.errorResult}`);
-		}
-		const player = result.raidStats?.parties[0]?.players[0];
+		const player = (await this.computeRaidStats(req))?.parties[0]?.players[0];
 		if (!player) {
 			throw new Error('computeStats result has no first player');
 		}

@@ -1,21 +1,10 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PoolEntry } from './pool';
 import { withCandidateSuffixes } from './random-suffix';
 import { SIM_ORDER, type SimItemSpec } from './slots';
 
-vi.mock('@sim/proto/database', async importOriginal => {
-	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	const { UIDatabase } = await import('@generated/proto/ui');
-	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../assets/database/db.json');
-	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
-	const db = new (actual.Database as unknown as new (proto: unknown) => unknown)(proto);
-	return { ...actual, Database: { getSync: () => db } };
-});
+vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const RAVAGERS_BRACERS = 30687;
 const LURKERS_CORD_WITH_ONLY_CASTER_SUFFIXES = 30675;

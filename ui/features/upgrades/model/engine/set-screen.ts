@@ -1,6 +1,7 @@
 import { promisePool } from './promise-pool';
 import type { RaidSimRequest, SimObservation, SimRunOpts } from './seams/sim-runner';
-import { applyCopies, type BuildFailure, errorText, isBuildFailure } from './set-less-copies';
+import { type BuildFailure, errorText, isBuildFailure } from './set-less-copies';
+import type { SimCounter } from './sim-calls';
 
 export type SetScreenMode = 'off' | 'on';
 
@@ -36,7 +37,7 @@ export type SetScreenOnSet = {
 	reason: ScreenReason;
 };
 
-export type SetScreenOn = {
+export type SetScreen = {
 	mode: 'on';
 	seed: number;
 	iterations: number;
@@ -47,12 +48,9 @@ export type SetScreenOn = {
 	fromStore: number;
 };
 
-export type SetScreen = SetScreenOn;
-
 export type ScreenGear = {
-	request: RaidSimRequest;
 	added: ReadonlyArray<{ slotIndex: number; itemId: number }>;
-	requestsFor?: (copiesList: Array<{ setKept: number[]; setLess: number[] }>) => Promise<Array<RaidSimRequest | BuildFailure | undefined>>;
+	requestsFor: (copiesList: Array<{ setKept: number[]; setLess: number[] }>) => Promise<Array<RaidSimRequest | BuildFailure | undefined>>;
 };
 
 export type SetScreenInput = {
@@ -71,8 +69,6 @@ export type SetScreenOnInput = SetScreenInput & {
 	baselineStdev: number;
 };
 
-type ScreenCounter = { simmed: number; fromStore: number };
-
 function screenGear(input: Pick<SetScreenInput, 'gearAt'>, setId: number, reach: number) {
 	const gear = input.gearAt(setId, reach);
 	const added = gear ? [...gear.added].sort((a, b) => a.slotIndex - b.slotIndex) : [];
@@ -85,7 +81,7 @@ function countSimmer(
 	worn: number,
 	gear: ScreenGear | undefined,
 	slots: readonly number[],
-	counter: ScreenCounter,
+	counter: SimCounter,
 	counts: readonly number[],
 ): (k: number, iterations: number) => Promise<SimObservation | undefined> {
 	const copiesAt = (k: number) => ({
@@ -96,29 +92,17 @@ function countSimmer(
 	return async (k, iterations) => {
 		if (!gear) return undefined;
 		const what = `[upgrades] set screen: set ${setId} at ${worn + k} pieces, ${iterations} iterations, not measured`;
-		let request: RaidSimRequest | undefined;
-		if (gear.requestsFor) {
-			requests ??= gear.requestsFor(counts.map(copiesAt));
-			const index = counts.indexOf(k);
-			if (index < 0) throw new Error(`${what}: count ${k} is not a screened count`);
-			const built = (await requests)[index];
-			if (built === undefined) return undefined;
-			if (isBuildFailure(built)) {
-				if (!input.signal?.aborted) {
-					console.warn(what, built.buildError);
-					input.onRequestNotBuilt?.(setId, built.buildError);
-				}
-				return undefined;
+		requests ??= gear.requestsFor(counts.map(copiesAt));
+		const index = counts.indexOf(k);
+		if (index < 0) throw new Error(`${what}: count ${k} is not a screened count`);
+		const request = (await requests)[index];
+		if (request === undefined) return undefined;
+		if (isBuildFailure(request)) {
+			if (!input.signal?.aborted) {
+				console.warn(what, request.buildError);
+				input.onRequestNotBuilt?.(setId, request.buildError);
 			}
-			request = built;
-		} else {
-			try {
-				request = applyCopies(gear.request, copiesAt(k));
-			} catch (err) {
-				console.warn(what, err);
-				input.onRequestNotBuilt?.(setId, errorText(err));
-				return undefined;
-			}
+			return undefined;
 		}
 		const outcome = await input.runSimAt(request, {
 			seed: input.seed,
@@ -139,10 +123,10 @@ function countSimmer(
 	};
 }
 
-export async function runSetScreenOn(input: SetScreenOnInput): Promise<SetScreenOn> {
+export async function runSetScreenOn(input: SetScreenOnInput): Promise<SetScreen> {
 	const rule = SCREEN_ON_RULE;
 	const iterations = rule.iterations;
-	const counter: ScreenCounter = { simmed: 0, fromStore: 0 };
+	const counter: SimCounter = { simmed: 0, fromStore: 0 };
 	const sets = [...input.sets].sort((a, b) => a.setId - b.setId).filter(({ worn, reach }) => reach - worn >= 2);
 	const screened = await promisePool(
 		sets.map(set => async () => {
@@ -192,7 +176,7 @@ export async function runSetScreenOn(input: SetScreenOnInput): Promise<SetScreen
 async function screenOneSet(
 	input: SetScreenOnInput,
 	{ setId, worn, reach }: { setId: number; worn: number; reach: number },
-	counter: ScreenCounter,
+	counter: SimCounter,
 	iterations: number,
 ): Promise<Omit<SetScreenOnSet, 'kept' | 'reason'>> {
 	const { gear, added, slots } = screenGear(input, setId, reach);

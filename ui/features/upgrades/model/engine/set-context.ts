@@ -1,5 +1,5 @@
 import { getItem } from './items';
-import type { AddedPiecesContext, CrossingCheck, RankedItem, SetBonusValue, SetContext } from './rank-types';
+import type { CrossingCheck, RankedItem, SetBonusValue, SetContext } from './rank-types';
 import {
 	bonusKey,
 	type BrokenSetBonus,
@@ -69,22 +69,6 @@ function pathToThreshold(
 function nextClearedThreshold(bonusesForSet: readonly SetBonusValue[], after: number): SetThreshold | null {
 	const counts = bonusesForSet.filter(b => b.threshold > after && b.sameGearDps !== undefined && !b.belowNoise).map(b => b.threshold);
 	return counts.length > 0 ? Math.min(...counts) : null;
-}
-
-export function bonusesWithItem(itemId: number, bonusesForSet: readonly SetBonusValue[]): AddedPiecesContext[] | undefined {
-	const measured = bonusesForSet.filter(addedPiecesWereSimmed);
-	if (!measured.some(b => b.packageItemIds.includes(itemId))) {
-		return undefined;
-	}
-	return measured
-		.slice()
-		.sort((a, b) => a.threshold - b.threshold)
-		.map(b => ({
-			threshold: b.threshold,
-			deltaDps: b.packageDeltaDps,
-			itemIds: b.packageItemIds,
-			piecesNeeded: b.packageItemIds.length,
-		}));
 }
 
 export type SetContextArgs = {
@@ -159,7 +143,6 @@ export function applySetContext(args: SetContextArgs): void {
 		const singleBreaks = ownBreaksFor(run, row);
 		const ownBreakKeys = new Set((singleBreaks ?? []).map(bonusKey));
 		const futureBonuses = futureBonusesFor(run, row, ownBreakKeys);
-		const bonuses = bonusesWithItem(item.itemId, bonusesForSet);
 		item.setContext = {
 			setId,
 			setName: bonusesForSet[0]?.setName ?? setNameOf(equipment, setId, [item.itemId]),
@@ -171,7 +154,6 @@ export function applySetContext(args: SetContextArgs): void {
 			...(singleBreaks ? { singleBreaks } : {}),
 			...(futureBonuses.length > 0 ? { futureBonuses } : {}),
 			...commitFieldsFor(run, row, ownBreakKeys),
-			...(bonuses ? { packages: bonuses } : {}),
 		};
 	}
 }

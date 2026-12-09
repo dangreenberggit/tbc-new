@@ -1,14 +1,13 @@
 import i18n from '@i18n/config';
 
 import type { BonusRef, PopoverEntry, PopoverLabel, ScreenedReason, SetBonusPopoverContent } from '../model/set_bonus_popover';
+import { NO_BREAK_SPACE } from './format';
 
 export type PopoverTextRow =
 	| { type: 'heading'; id: string; text: string }
 	| { type: 'line'; id: string; label: string; value: string; marker?: string; total: boolean; muted?: boolean };
 
 const joinNames = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-
-const NO_BREAK_SPACE = '\u00a0';
 
 const brokenNames = (broken: readonly BonusRef[]): string => joinNames(broken.map(b => `${b.setName}${NO_BREAK_SPACE}${b.threshold}pc`));
 
@@ -81,20 +80,15 @@ export function popoverLabelText(label: PopoverLabel): string {
 	}
 }
 
-const screenedValueText = (reason: ScreenedReason): string => {
-	switch (reason) {
-		case 'outside-band':
-			return i18n.t('upgrades_tab.set_bonus.popover_screened_unmeasured', { ns: 'upgrades' });
-		case 'exact-zero':
-			return i18n.t('upgrades_tab.set_bonus.popover_screened_no_effect', { ns: 'upgrades' });
-		case 'below-zero':
-			return i18n.t('upgrades_tab.set_bonus.popover_screened_loss', { ns: 'upgrades' });
-	}
-};
+const SCREENED_VALUE_KEYS = {
+	'outside-band': 'upgrades_tab.set_bonus.popover_screened_unmeasured',
+	'exact-zero': 'upgrades_tab.set_bonus.popover_screened_no_effect',
+	'below-zero': 'upgrades_tab.set_bonus.popover_screened_loss',
+} as const satisfies Record<ScreenedReason, string>;
 
 const valueText = (kind: SetBonusPopoverContent['kind'], entry: Extract<PopoverEntry, { type: 'line' }>): string => {
 	const { dps } = entry;
-	if (entry.label.kind === 'screened') return screenedValueText(entry.label.reason);
+	if (entry.label.kind === 'screened') return i18n.t(SCREENED_VALUE_KEYS[entry.label.reason], { ns: 'upgrades' });
 	if (entry.label.kind === 'noise' || entry.belowNoise) return i18n.t('upgrades_tab.set_bonus.popover_too_small', { ns: 'upgrades' });
 	if (dps === undefined) return i18n.t('upgrades_tab.set_bonus.popover_couldnt_measure', { ns: 'upgrades' });
 	if ((kind === 'receipt' && !entry.outcome) || entry.againstCreditedGear) return `${dps > 0 ? '+' : ''}${dps.toFixed(1)}`;

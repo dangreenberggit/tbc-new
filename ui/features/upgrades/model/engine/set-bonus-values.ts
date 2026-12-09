@@ -24,6 +24,7 @@ import {
 	type SetThreshold,
 } from './set-value';
 import { simOrFailure } from './sim-calls';
+import type { SimItemSpec } from './slots';
 
 export type BonusTools = {
 	readonly countsAsBreak: CountsAsBreak;
@@ -220,15 +221,19 @@ type AddedGear = {
 	layoutRepairError?: MetaRepairError;
 };
 
-export function buildAddedGear(ctx: SetPhaseContext, addedPieces: readonly PlacedItem[]): AddedGear | MetaRepairError {
-	const { equipment, gems } = ctx;
-	let gearBuild: ChainBuild;
+export function chainOrRepairError(equipment: readonly SimItemSpec[], pieces: readonly PlacedItem[], gems: GemContext): ChainBuild | MetaRepairError {
 	try {
-		gearBuild = chainSwapsWithRepairs(equipment, addedPieces, gems);
+		return chainSwapsWithRepairs(equipment, pieces, gems);
 	} catch (err) {
 		if (!(err instanceof MetaRepairError)) throw err;
 		return err;
 	}
+}
+
+export function buildAddedGear(ctx: SetPhaseContext, addedPieces: readonly PlacedItem[]): AddedGear | MetaRepairError {
+	const { equipment, gems } = ctx;
+	const gearBuild = chainOrRepairError(equipment, addedPieces, gems);
+	if (gearBuild instanceof MetaRepairError) return gearBuild;
 	return { builtGear: gearBuild, rebuildGear: g => chainSwapsWithRepairs(equipment, addedPieces, g) };
 }
 
@@ -254,7 +259,6 @@ async function checkSameGear(
 
 	const measured = await measureSameGearBonus(
 		tools.cachedSampleRun(`${label} ${threshold}pc same-gear bonus`),
-		ctx.composeFor(gear.builtGear.equipment),
 		setPieceSlots(gear.builtGear.equipment, setId),
 		threshold - 1,
 		addedRequestsFor,

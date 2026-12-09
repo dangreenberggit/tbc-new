@@ -1,9 +1,5 @@
 import { bonusKey, type BrokenSetBonus, type PlacedItem } from './set-value';
 
-export type PartnerRule = 'close-calls';
-
-export const PARTNER_RULE: PartnerRule = 'close-calls';
-
 export const CLOSE_CALL_MARGIN_DPS = 31.866872635956497;
 
 export type PartnerPiece = {

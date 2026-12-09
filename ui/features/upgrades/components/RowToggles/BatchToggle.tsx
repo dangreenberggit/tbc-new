@@ -1,5 +1,5 @@
 import { useBulkState } from '@features/bulk/hooks/useBulkState';
-import { addBulkItem, removeBulkItem } from '@features/bulk/model/items';
+import { addBulkItem, hasBulkItem, removeBulkItem } from '@features/bulk/model/items';
 import { ItemSpec } from '@generated/proto/common';
 import i18n from '@i18n/config';
 import { useSimHost } from '@sim/context/SimHostContext';
@@ -9,7 +9,7 @@ import { Icon } from '@ui-kit/Icon';
 export const BatchToggle = ({ itemId, randomSuffix }: { itemId: number; randomSuffix?: number }) => {
 	const { player } = useSimHost();
 	const spec = ItemSpec.create({ id: itemId, ...(randomSuffix ? { randomSuffix } : {}) });
-	const inBatch = useBulkState(slice => slice.items.some(item => !!item && ItemSpec.equals(item, spec)));
+	const inBatch = useBulkState(() => hasBulkItem(player, spec));
 
 	return (
 		<Button

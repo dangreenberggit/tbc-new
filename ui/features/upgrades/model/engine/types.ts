@@ -12,11 +12,6 @@ export type DetectedSpecId = SpecId | 'feral-tank';
 
 export type ContentPhase = 1 | 2 | 3 | 4 | 5;
 
-export type FightRef = {
-	reportCode: string;
-	fightId: number;
-};
-
 export type Race =
 	| 'RaceHuman'
 	| 'RaceDwarf'

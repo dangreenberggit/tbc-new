@@ -5,12 +5,13 @@ import { type ChainBuild, chainSwapsWithRepairs } from './gear-swap';
 import { isRepairFailure, type RequestsPerCopyLayout } from './hit-budget';
 import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
-import { closeCalls, PARTNER_RULE, type PartnerChoice, type PartnerPiece, partnerPool, type PartnerQuery, pickClosest } from './partner-choice';
+import { closeCalls, type PartnerChoice, type PartnerPiece, partnerPool, type PartnerQuery, pickClosest } from './partner-choice';
 import { promisePool } from './promise-pool';
 import type { BonusGearSims, Deps, RankedItem, SetBonusOffSims, SetBonusValue, SetContext } from './rank-types';
 import { SET_BONUS_SKIP_REASONS, setBonusSkipNote, type SkipReason } from './run-notes';
 import { type RaidSimRequest, simCacheKey, type SimRunOpts } from './seams/sim-runner';
 import { measureBonusOff } from './set-bonus-off';
+import { chainOrRepairError } from './set-bonus-values';
 import { clearsSameGearNoise, isBuildFailure, isSimFailure, type SimFailure } from './set-less-copies';
 import {
 	type BrokenSetBonus,
@@ -116,7 +117,6 @@ export async function measureBonusGear(args: BonusGearArgs): Promise<{
 
 	return {
 		bonusGearSims: {
-			partnerRule: PARTNER_RULE,
 			gears: gears.requests.size,
 			simmed: bonusGearCounter.simmed,
 			fromStore: bonusGearCounter.fromStore,
@@ -131,14 +131,7 @@ function skipOnSomeRows(bonusNotes: RunNote[], setName: string, threshold: SetTh
 
 function bonusGearBuilders(equipment: readonly SimItemSpec[], gems: GemContext): BonusGearBuilders {
 	const inSlotOrder = (swaps: readonly PlacedItem[]) => [...swaps].sort((a, b) => a.slotIndex - b.slotIndex);
-	const chain = (swaps: readonly PlacedItem[]): ChainBuild | MetaRepairError => {
-		try {
-			return chainSwapsWithRepairs(equipment, inSlotOrder(swaps), gems);
-		} catch (err) {
-			if (!(err instanceof MetaRepairError)) throw err;
-			return err;
-		}
-	};
+	const chain = (swaps: readonly PlacedItem[]) => chainOrRepairError(equipment, inSlotOrder(swaps), gems);
 	return {
 		chain,
 		build: swaps => {
@@ -306,7 +299,6 @@ async function finishChoice(run: PartnerChoiceRun, { row, f, calls }: BonusChoic
 		slotOf.set(p.itemId, p.slotIndex);
 	}
 	const partners: PlacedItem[] = choice.itemIds.map(itemId => ({ itemId, slotIndex: slotOf.get(itemId)! })).sort((a, b) => a.slotIndex - b.slotIndex);
-	f.partnerRule = PARTNER_RULE;
 	f.pieces = partners.map(p => ({
 		itemId: p.itemId,
 		name: run.nameOf.get(p.itemId) ?? String(p.itemId),

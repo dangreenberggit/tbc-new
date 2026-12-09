@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dbPoolHost, TEST_DB, TEST_MISSING_IDS, testItem } from '../testing/db_pool';
 import { bisTagPhaseFor, poolFor, presetsWithPhase } from './data/data';
 import type { PoolEntry } from './engine/pool';
+import { zoneKeyOf } from './engine/view';
 import { type PresetGearSet, presetGearSetOf, selectPool, twinIdsOf } from './pool_source';
 import {
 	bisHeadingIndex,
@@ -19,7 +20,6 @@ import {
 	runSettingsOf,
 	selectedGearSetItemIds,
 	settingsOffer,
-	sourceKeyOf,
 	sourceKeysInPool,
 	sourceOptions,
 	splitGearSetChips,
@@ -59,9 +59,9 @@ const gear = (...ids: number[]) => ({ items: ids.map(id => ({ id })) });
 
 const NO_WEAPON = { spec: undefined, wornMainHandId: undefined };
 
-describe('sourceKeyOf', () => {
+describe('zoneKeyOf', () => {
 	it('files an entry under its first zone, else under its source bucket', () => {
-		expect(POOL.map(sourceKeyOf)).toEqual(['Black Temple', 'Black Temple', 'Hyjal Summit', 'Badge vendor', 'Crafted', 'Tempest Keep', 'Black Temple']);
+		expect(POOL.map(zoneKeyOf)).toEqual(['Black Temple', 'Black Temple', 'Hyjal Summit', 'Badge vendor', 'Crafted', 'Tempest Keep', 'Black Temple']);
 	});
 });
 
@@ -314,7 +314,7 @@ describe('a set that names the other id of an item the pool offers once', () => 
 	const twins = twinIdsOf(TEST_DB.items);
 	const cloaks = [testItem(28377)!, testItem(28380)!];
 	const poolWearing = (worn: number[], presets: PresetGearSet[] = []) =>
-		selectPool(cloaks, () => true, presets, TEST_MISSING_IDS, 5, 'include', undefined, new Set(worn));
+		selectPool(cloaks, () => true, presets, TEST_MISSING_IDS, 5, undefined, new Set(worn));
 
 	it.each([
 		{ named: 28380, worn: [], offered: 28377 },

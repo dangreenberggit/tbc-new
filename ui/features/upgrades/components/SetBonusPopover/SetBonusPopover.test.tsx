@@ -103,32 +103,16 @@ describe('SetBonusPopover', () => {
 		};
 		const side = () => screen.getByTestId('sim-popover-positioner').getAttribute('data-side');
 
-		it('right, with room for the widest popup', () => {
+		it.each([
+			{ when: 'right, with room for the widest popup', room: 600, opens: 'right' },
+			{ when: 'above, when the widest popup would not fit to the right', room: 300, opens: 'top' },
+			{ when: 'right, at exactly the room the widest popup needs past Base UI’s collision margin', room: 496, opens: 'right' },
+			{ when: 'above, one pixel short of that room, where Base UI would flip a right-side popup to the left', room: 495, opens: 'top' },
+		])('$when', ({ room, opens }) => {
 			const trigger = show(FACEGUARD_POPOVER);
-			withRoom(trigger, 600);
+			withRoom(trigger, room);
 			hover(trigger);
-			expect(side()).toBe('right');
-		});
-
-		it('above, when the widest popup would not fit to the right', () => {
-			const trigger = show(FACEGUARD_POPOVER);
-			withRoom(trigger, 300);
-			hover(trigger);
-			expect(side()).toBe('top');
-		});
-
-		it('right, at exactly the room the widest popup needs past Base UI’s collision margin', () => {
-			const trigger = show(FACEGUARD_POPOVER);
-			withRoom(trigger, 496);
-			hover(trigger);
-			expect(side()).toBe('right');
-		});
-
-		it('above, one pixel short of that room, where Base UI would flip a right-side popup to the left', () => {
-			const trigger = show(FACEGUARD_POPOVER);
-			withRoom(trigger, 495);
-			hover(trigger);
-			expect(side()).toBe('top');
+			expect(side()).toBe(opens);
 		});
 
 		it('measures from the keyboard too: right when opened with Enter and there is room', () => {

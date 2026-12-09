@@ -91,7 +91,7 @@ export const sourceDetail = (source: ItemSource): string => {
 	}
 };
 
-const NO_BREAK_SPACE = '\u00a0';
+export const NO_BREAK_SPACE = '\u00a0';
 
 const DIFFICULTY_MARKS = [...new Set(difficultyNames.values())].map(name => ` (${name})`);
 
@@ -139,26 +139,18 @@ export const progressStageOf = (view: RunProgressView | null): ProgressStage => 
 	return view.stage === 'simming' ? 'candidates' : view.stage;
 };
 
-export const progressLabel = (stage: ProgressStage): string => {
-	switch (stage) {
-		case 'resolving':
-			return i18n.t('upgrades_tab.progress.resolving', { ns: 'upgrades' });
-		case 'reading-gear':
-			return i18n.t('upgrades_tab.progress.reading_gear', { ns: 'upgrades' });
-		case 'composing':
-			return i18n.t('upgrades_tab.progress.composing', { ns: 'upgrades' });
-		case 'building-pool':
-			return i18n.t('upgrades_tab.progress.building_pool', { ns: 'upgrades' });
-		case 'candidates':
-			return i18n.t('upgrades_tab.run_progress.phase_candidates', { ns: 'upgrades' });
-		case 'set-bonuses':
-			return i18n.t('upgrades_tab.run_progress.phase_set_bonuses', { ns: 'upgrades' });
-		case 'replication':
-			return i18n.t('upgrades_tab.run_progress.phase_replication', { ns: 'upgrades' });
-		case 'ranking':
-			return i18n.t('upgrades_tab.progress.ranking', { ns: 'upgrades' });
-	}
-};
+const PROGRESS_KEYS = {
+	resolving: 'upgrades_tab.progress.resolving',
+	'reading-gear': 'upgrades_tab.progress.reading_gear',
+	composing: 'upgrades_tab.progress.composing',
+	'building-pool': 'upgrades_tab.progress.building_pool',
+	candidates: 'upgrades_tab.run_progress.phase_candidates',
+	'set-bonuses': 'upgrades_tab.run_progress.phase_set_bonuses',
+	replication: 'upgrades_tab.run_progress.phase_replication',
+	ranking: 'upgrades_tab.progress.ranking',
+} as const satisfies Record<ProgressStage, string>;
+
+export const progressLabel = (stage: ProgressStage): string => i18n.t(PROGRESS_KEYS[stage], { ns: 'upgrades' });
 
 export const progressBarOf = (view: RunProgressView): ProgressTrackerProgress =>
 	view.activity === 'set-bonuses' ? {} : { current: view.done, total: view.total };

@@ -92,7 +92,6 @@ describe('set rows valued by simmed gear', () => {
 		const justicarIds = new Set<number>(Object.values(JUSTICAR));
 		expect(on.calls.filter(ids => !ids.some(id => id >= COPY_OFFSET) && ids.filter(id => justicarIds.has(id)).length >= 2)).toEqual([]);
 		expect(on.ranking.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
 			gears: 0,
 			simmed: 0,
 			fromStore: 0,
@@ -245,7 +244,6 @@ describe('set rows valued by simmed gear', () => {
 		for (const id of [THUNDERHEART.shoulder, THUNDERHEART.chest, THUNDERHEART.wrist, THUNDERHEART.hands]) {
 			const row = thRow(r, id);
 			expect(row.setContext?.commitPackageDeltaDps).toBeCloseTo(490, 9);
-			expect((row.setContext?.packages ?? []).map(p => p.threshold)).toEqual([2, 4]);
 			expect(outcomeTerms(row).map(t => t.threshold)).toEqual([2, 4]);
 		}
 	});

@@ -1,8 +1,8 @@
 import { GemColor } from '@generated/proto/common';
+import { gemColorMatchesSocket } from '@sim/proto/gems';
 
 import { getGem } from './gems';
 import { socketsFor } from './items';
-import { gemColorMatchesSocket } from './meta';
 
 export function migrateGemsToItem(wornGems: readonly number[], wornItemId: number, newItemId: number): number[] {
 	const newSockets = socketsFor(newItemId);
@@ -17,9 +17,7 @@ export function migrateGemsToItem(wornGems: readonly number[], wornItemId: numbe
 		const gem = getGem(gemId);
 		if (!gem) continue;
 
-		const matchIdx = newSockets.findIndex(
-			(socket, i) => out[i] === 0 && gemEligibleForSocket(gem.color, socket) && gemColorMatchesSocket(gem.color, socket),
-		);
+		const matchIdx = newSockets.findIndex((socket, i) => out[i] === 0 && gemColorMatchesSocket(gem.color, socket));
 		if (matchIdx >= 0) {
 			out[matchIdx] = gemId;
 			continue;

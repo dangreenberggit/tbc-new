@@ -36,12 +36,9 @@ describe('clearsSameGearNoise', () => {
 describe('measureSameGearBonus', () => {
 	it('returns the error of a request it cannot build', async () => {
 		const runSim = () => Promise.resolve({ dps: 1, se: 0 });
-		const request = composedRequest({ hands: THUNDERHEART.hands, legs: THUNDERHEART.legs }, { items: [] });
-		expect(await measureSameGearBonus(runSim, request, [HANDS_SLOT, LEGS_SLOT], 1)).toEqual({
-			buildError: `the request database has no row for item ${THUNDERHEART.hands}`,
-		});
+		const request = composedRequest({ hands: THUNDERHEART.hands, legs: THUNDERHEART.legs });
 		expect(
-			await measureSameGearBonus(runSim, request, [HANDS_SLOT, LEGS_SLOT], 1, () => Promise.resolve([request, { buildError: 'the off request failed' }])),
+			await measureSameGearBonus(runSim, [HANDS_SLOT, LEGS_SLOT], 1, () => Promise.resolve([request, { buildError: 'the off request failed' }])),
 		).toEqual({ buildError: 'the off request failed' });
 	});
 });
