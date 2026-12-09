@@ -38,7 +38,6 @@ const cellsOf = (row: HTMLElement | undefined) =>
 
 const rowsOf = (table: HTMLElement) => within(table).getAllByTestId('upgrades-result-row');
 const namesOf = (table: HTMLElement) => rowsOf(table).map(row => within(row).getByTestId('upgrades-item-name').textContent);
-const positionsOf = (table: HTMLElement) => rowsOf(table).map(row => cellsOf(row)[0]);
 const placesOf = (table: HTMLElement) => rowsOf(table).map(row => [row.dataset.index, row.dataset.itemId, cellsOf(row)[0]]);
 const ID_BY_NAME = new Map(FOUR.map(row => [row.name, String(row.itemId)]));
 const placesFor = (names: readonly string[]) => names.map((name, index) => [String(index), ID_BY_NAME.get(name), String(index + 1)]);
@@ -80,10 +79,7 @@ const UnderAnotherHead = ({ rows }: { rows: readonly RankedItem[] }) => {
 	);
 };
 
-const bare = (rows: readonly RankedItem[], sorting?: SortingState) => {
-	if (sorting) storeSort(sorting);
-	return onPage(<Bare rows={rows} />);
-};
+const bare = (rows: readonly RankedItem[]) => onPage(<Bare rows={rows} />);
 
 describe('ResultsTable', () => {
 	it('keeps each row’s element when rows arrive ahead of it, because rows are keyed by item', () => {
@@ -96,17 +92,9 @@ describe('ResultsTable', () => {
 		expect(placesOf(getByTestId('upgrades-results-table'))).toEqual(placesFor([first.name, second.name]));
 	});
 
-	it('orders rows by the sort it is given and numbers them in the order shown', () => {
-		const { getByTestId } = render(bare(FOUR, [{ id: 'item', desc: false }]));
-		const table = getByTestId('upgrades-results-table');
-
-		expect(namesOf(table)).toEqual(["Cataclysm's Edge", 'Cursed Vision of Sargeras', 'Torch of the Damned', "Vengeful Gladiator's Greatsword"]);
-		expect(positionsOf(table)).toEqual(['1', '2', '3', '4']);
-	});
-
 	it('marks the sorted column for assistive tech, and stores the sort of the header clicked', () => {
 		storeSort([{ id: 'delta_dps', desc: true }]);
-		const { getByRole, getByTestId, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
+		const { getByRole, getAllByRole } = render(onPage(<Sortable rows={FOUR} />));
 
 		const ariaSorts = getAllByRole('columnheader').map(th => th.getAttribute('aria-sort'));
 		expect(ariaSorts).toEqual([null, 'none', 'descending', 'none', 'none', null, null]);
@@ -119,12 +107,6 @@ describe('ResultsTable', () => {
 		fireEvent.click(getByRole('button', { name: /^Item/ }));
 		expect(storedSort()).toEqual([{ id: 'item', desc: false }]);
 		expect(getByRole('button', { name: /^Item/ }).textContent).toBe('Item▲sorted ascending');
-		expect(namesOf(getByTestId('upgrades-results-table'))).toEqual([
-			"Cataclysm's Edge",
-			'Cursed Vision of Sargeras',
-			'Torch of the Damned',
-			"Vengeful Gladiator's Greatsword",
-		]);
 	});
 
 	it('renumbers the rows it moves when a header is clicked on a table already shown', () => {

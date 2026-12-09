@@ -5,7 +5,7 @@ import { gearHitRating } from './caps';
 import { enchantAppliesToItem } from './enchants';
 import { findMetaGemId, getGem } from './gems';
 import { getItem } from './items';
-import { type GemRecolor, repairMetaGems, type SocketedItem } from './meta-repair';
+import { type GemRecolor, MetaRepairError, repairMetaGems, type SocketedItem } from './meta-repair';
 import { migrateGemsToItem } from './migrate-gems';
 import { emptySlot, SIM_ORDER, type SimItemSpec } from './slots';
 import type { DetectedSpecId } from './types';
@@ -88,6 +88,19 @@ export function chainSwapsWithRepairs(
 		recolors.push(...outcome.recolors);
 	}
 	return { equipment: gear, repaired, recolors };
+}
+
+export function chainOrRepairError(
+	equipment: readonly SimItemSpec[],
+	pieces: readonly { slotIndex: number; itemId: number }[],
+	gems: GemContext,
+): ChainBuild | MetaRepairError {
+	try {
+		return chainSwapsWithRepairs(equipment, pieces, gems);
+	} catch (err) {
+		if (!(err instanceof MetaRepairError)) throw err;
+		return err;
+	}
 }
 
 function clearOffHandForTwoHander(

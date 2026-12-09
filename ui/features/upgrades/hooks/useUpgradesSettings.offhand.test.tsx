@@ -5,26 +5,17 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PoolEntry } from '../model/engine/pool';
 import { testItem } from '../testing/db_pool';
 import { fakeTabHost } from '../testing/fake_tab_host';
+import { EMERALD_RIPPER_ONE_HANDER, NEXUS_KEY_TWO_HANDER, OFF_HAND_ONLY, OFFHAND_POOL } from '../testing/ui_offhand_pool';
 
 vi.mock('@sim/proto/database', () => ({ Database: { getSync: () => ({ getItemById: (id: number) => testItem(id) }) } }));
 
-const weapon = (itemId: number): PoolEntry => ({ itemId, name: `item ${itemId}`, slot: 'weapon', phase: 3, source: { kind: 'raid', zone: 'Black Temple' } });
-
-const BLIND_SEERS_ICON = 32361;
-const JEWEL_OF_INFINITE_POSSIBILITIES = 28734;
-const SCEPTER_OF_PURIFICATION = 30911;
-const OFF_HAND_ONLY = [BLIND_SEERS_ICON, JEWEL_OF_INFINITE_POSSIBILITIES, SCEPTER_OF_PURIFICATION];
-const EMERALD_RIPPER_ONE_HANDER = 28524;
-const NEXUS_KEY_TWO_HANDER = 29988;
-const POOL = [...OFF_HAND_ONLY, EMERALD_RIPPER_ONE_HANDER, NEXUS_KEY_TWO_HANDER].map(weapon);
 const LEFT_OUT_BY_TWO_HANDER = OFF_HAND_ONLY.length + 1;
 
 vi.mock('../model/data/data', async importOriginal => ({
 	...(await importOriginal<typeof import('../model/data/data')>()),
-	poolFor: () => POOL,
+	poolFor: () => OFFHAND_POOL,
 	presetsWithPhase: (_host: unknown, presets: unknown) => presets,
 	bisTagPhaseFor: () => undefined,
 }));
@@ -56,12 +47,12 @@ const mount = (mainHandId: number) => {
 describe('useUpgradesSettings and the worn main hand', () => {
 	it('counts the off-hand-only items and one-handers again when a two-hander is swapped for a one-hander', () => {
 		const { view, wear } = mount(NEXUS_KEY_TWO_HANDER);
-		expect(view.result.current.eligibleCount).toBe(POOL.length - LEFT_OUT_BY_TWO_HANDER);
+		expect(view.result.current.eligibleCount).toBe(OFFHAND_POOL.length - LEFT_OUT_BY_TWO_HANDER);
 
 		wear(EMERALD_RIPPER_ONE_HANDER);
-		expect(view.result.current.eligibleCount).toBe(POOL.length);
+		expect(view.result.current.eligibleCount).toBe(OFFHAND_POOL.length);
 
 		wear(NEXUS_KEY_TWO_HANDER);
-		expect(view.result.current.eligibleCount).toBe(POOL.length - LEFT_OUT_BY_TWO_HANDER);
+		expect(view.result.current.eligibleCount).toBe(OFFHAND_POOL.length - LEFT_OUT_BY_TWO_HANDER);
 	});
 });

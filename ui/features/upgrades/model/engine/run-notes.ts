@@ -1,13 +1,6 @@
-import { missingMetaPreferenceNote } from './candidate-gems';
 import type { RunNote } from './disclosure';
 import type { SimSlotName } from './pool';
 import type { SetThreshold } from './set-value';
-import type { DetectedSpecId } from './types';
-
-export function metaPreferenceNotes(spec: DetectedSpecId | undefined): RunNote[] {
-	const note = missingMetaPreferenceNote(spec);
-	return note ? [{ field: 'Meta gem for your spec', detail: note }] : [];
-}
 
 export function oneHandBlockedNotes(count: number): RunNote[] {
 	if (count === 0) return [];

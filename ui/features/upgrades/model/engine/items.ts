@@ -36,5 +36,3 @@ export function getItem(itemId: number): ItemEntry | undefined {
 export function socketsFor(itemId: number): number[] {
 	return getItem(itemId)?.sockets ?? [];
 }
-
-export { GemColor };

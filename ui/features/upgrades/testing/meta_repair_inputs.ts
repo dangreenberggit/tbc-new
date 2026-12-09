@@ -6,7 +6,7 @@ import { metaDeficit, metaStatus } from '../model/engine/meta';
 import type { SocketedItem } from '../model/engine/meta-repair';
 import { SIM_ORDER, type SimItemSpec } from '../model/engine/slots';
 import { Stat } from '../model/engine/stats';
-import { specWeightRecords } from './spec_ep_weights';
+import { specWeightRecord } from './spec_ep_weights';
 
 export const SCHOOL = {
 	holy: 2,
@@ -60,7 +60,7 @@ export function retP3Worn(): SimItemSpec[] {
 	}));
 }
 
-export const retWeights = specWeightRecords('ret').weights;
+export const retWeights = specWeightRecord('ret');
 
 export const HEAD = SIM_ORDER.indexOf('head');
 export const SHOULDER = SIM_ORDER.indexOf('shoulder');

@@ -4,14 +4,10 @@ import { MISSING_ITEM_EFFECTS } from '@sim/constants/missing_effects_auto_gen';
 import { canEquipItem } from '@sim/proto/items';
 import type { IndividualSimHost } from '@sim/sim_host';
 
-import { type ExchangeIndex, indexExchange, isHeroicFiveManDrop, itemSourcesFromDb, type TierExchange } from '../utils/item_sources';
+import { type ExchangeIndex, indexExchange, itemSourcesFromDb, type TierExchange } from '../utils/item_sources';
 import tierExchange from './data/tier-exchange.json';
 import { isKaelTempLegendary } from './engine/kael-temp';
 import type { ItemSlot, ItemSource, PoolEntry } from './engine/pool';
-
-export type HeroicFiveManPolicy = 'exclude' | 'include' | 'include-unticked';
-
-export const HEROIC_FIVE_MAN_POLICY: HeroicFiveManPolicy = 'include-unticked';
 
 export type PresetGearSet = { name: string; phase?: number; group?: string; itemIds: readonly number[] };
 
@@ -46,10 +42,6 @@ export const ilvlOf = (item: Pick<UIItem, 'scalingOptions' | 'ilvl'>): number =>
 export const hasEffectRecord = (item: Pick<UIItem, 'id' | 'itemEffects'>, missingIds: ReadonlySet<number>): boolean =>
 	item.itemEffects.length > 0 && !missingIds.has(item.id);
 
-export function isHeroicFiveManOnly(item: Pick<UIItem, 'sources'>): boolean {
-	return item.sources.length > 0 && item.sources.every(s => s.source.oneofKind === 'drop' && isHeroicFiveManDrop(s.source.drop));
-}
-
 export function presetPhase(preset: Pick<PresetGearSet, 'phase' | 'itemIds'>, itemPhaseOf: (id: number) => number | undefined): number | undefined {
 	if (preset.phase !== undefined) return preset.phase;
 	const phases = preset.itemIds.map(itemPhaseOf).filter((p): p is number => p !== undefined);
@@ -75,7 +67,6 @@ export function selectPool(
 	presets: readonly PresetGearSet[],
 	missingIds: ReadonlySet<number>,
 	maxPhase: number,
-	policy: HeroicFiveManPolicy,
 	sourcesFor: (item: UIItem) => ItemSource[] = () => [{ kind: 'unknown' }],
 	wornIds: ReadonlySet<number> = new Set(),
 ): PoolEntry[] {
@@ -96,7 +87,6 @@ export function selectPool(
 		const slot = poolSlotOf(item);
 		if (slot === undefined || isKaelTempLegendary(item.id) || missingIds.has(item.id) || !canEquip(item)) continue;
 		if (!meetsMinimum(item) && !presetIds.has(item.id)) continue;
-		if (policy === 'exclude' && isHeroicFiveManOnly(item)) continue;
 		const bisSets = bis ? gearSetNamesHolding(bis.gearSets, item.id) : [];
 		const curatedSets = gearSetNamesHolding(presets, item.id);
 		const sources = sourcesFor(item);
@@ -211,7 +201,6 @@ export function buildPool(host: PoolHost, presets: readonly PresetGearSet[], max
 		presets,
 		missingIds(),
 		maxPhase,
-		HEROIC_FIVE_MAN_POLICY,
 		item => itemSourcesFromDb(item, db, exchange()),
 		wornIds,
 	);

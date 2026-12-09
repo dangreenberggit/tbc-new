@@ -12,7 +12,7 @@ export type SourceDb = {
 };
 
 export type TierExchange = {
-	tokens: readonly { pieceId: number; tokenId: number; tokenName: string; zone: string; boss: string }[];
+	tokens: readonly { tokenId: number; tokenName: string; zone: string; boss: string; pieceIds: readonly number[] }[];
 	sunmote: readonly { baseId: number; upgradeId: number }[];
 };
 
@@ -22,7 +22,7 @@ export type ExchangeIndex = {
 };
 
 export const indexExchange = (exchange: TierExchange): ExchangeIndex => ({
-	tokenByPiece: new Map(exchange.tokens.map(row => [row.pieceId, row])),
+	tokenByPiece: new Map(exchange.tokens.flatMap(token => token.pieceIds.map(pieceId => [pieceId, token] as const))),
 	baseByUpgrade: new Map(exchange.sunmote.map(row => [row.upgradeId, row.baseId])),
 });
 

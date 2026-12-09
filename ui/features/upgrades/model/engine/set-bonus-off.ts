@@ -2,14 +2,14 @@ import type { RunNote } from './disclosure';
 import { repairErrorOr } from './hit-budget';
 import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
-import type { RankedItem, SetBonusOffSims } from './rank-types';
+import type { RankedItem } from './rank-types';
 import { breakSplitSkipNote } from './run-notes';
 import { type RaidSimRequest, simCacheKey, stableStringify } from './seams/sim-runner';
 import type { BonusGearArgs, BonusGearBuilders, FutureBonus } from './set-bonus-gear';
 import { isBuildFailure } from './set-less-copies';
 import { setCreditUnmeasured, setPotentialIncrements } from './set-potential';
-import { type PlacedItem, setNameOf, type SetThreshold } from './set-value';
-import { readCachedSim, type SimCounter, simEachOnce } from './sim-calls';
+import { type PlacedItem, setCounts, setNameOf, type SetThreshold } from './set-value';
+import { readCachedSim, simEachOnce } from './sim-calls';
 import type { SimItemSpec } from './slots';
 
 type BrokenBonus = { setId: number; threshold: SetThreshold };
@@ -29,10 +29,9 @@ type BonusOffQueue = {
 	}>;
 };
 
-export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartners): Promise<SetBonusOffSims> {
-	const offCounter: SimCounter = { simmed: 0, fromStore: 0 };
+export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartners): Promise<void> {
 	const queue: BonusOffQueue = { requests: new Map(), pending: [] };
-	let skippedIncrements = await queueShownBonuses(args, chosen, queue);
+	await queueShownBonuses(args, chosen, queue);
 
 	const paired = new Map<string, RaidSimRequest>();
 	for (const [key, { request, beforeRequest }] of queue.requests) {
@@ -40,17 +39,8 @@ export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartner
 			paired.set(key, request);
 		}
 	}
-	const { deltas: offDeltas, errors: offErrors } = await simEachOnce(
-		args,
-		paired,
-		offCounter,
-		'[upgrades] increment not split into breaks and pieces: the sim failed',
-	);
+	const { deltas: offDeltas, errors: offErrors } = await simEachOnce(args, paired, '[upgrades] increment not split into breaks and pieces: the sim failed');
 	for (const { future, key, broken } of queue.pending) {
-		if (!paired.has(key)) {
-			skippedIncrements += 1;
-			continue;
-		}
 		const simError = offErrors.get(key);
 		if (simError !== undefined) {
 			pushBreakSplitNotes(args.bonusNotes, args.equipment, broken, { error: simError });
@@ -61,23 +51,13 @@ export async function measureBonusOff(args: BonusGearArgs, chosen: ChosenPartner
 		future.bonusOffSe = delta.se;
 		future.bonusOff = broken;
 	}
-
-	return {
-		gears: queue.requests.size,
-		simmed: offCounter.simmed,
-		fromStore: offCounter.fromStore,
-		failedGears: offErrors.size,
-		skippedIncrements,
-		beforeInStore: paired.size,
-	};
 }
 
-async function queueShownBonuses(args: BonusGearArgs, chosen: ChosenPartners, queue: BonusOffQueue): Promise<number> {
-	let skippedIncrements = 0;
+async function queueShownBonuses(args: BonusGearArgs, chosen: ChosenPartners, queue: BonusOffQueue): Promise<void> {
 	for (const item of args.ranked) {
 		const setContext = item.setContext;
 		const rowSwap = chosen.rowSwapOf.get(item);
-		if (!setContext?.usesBonusGear || !rowSwap || setCreditUnmeasured(setContext)) continue;
+		if (!setContext || !rowSwap || setCreditUnmeasured(setContext)) continue;
 		const increments = setPotentialIncrements(setContext, args.cutoff);
 		if (!increments) continue;
 		let prevSwaps: PlacedItem[] | undefined = [rowSwap];
@@ -86,23 +66,17 @@ async function queueShownBonuses(args: BonusGearArgs, chosen: ChosenPartners, qu
 			const f = (setContext.futureBonuses ?? []).find(x => x.threshold === increment.threshold);
 			const partners = f ? chosen.partnersOf.get(f) : undefined;
 			const swaps = partners ? [rowSwap, ...partners] : undefined;
-			if (increment.broken.length > 0) {
+			if (increment.broken.length > 0 && f !== undefined && swaps !== undefined && prevSwaps !== undefined) {
 				const broken = increment.broken.map(b => ({
 					setId: b.setId,
 					threshold: b.threshold as SetThreshold,
 				}));
-				const queued =
-					f !== undefined &&
-					swaps !== undefined &&
-					prevSwaps !== undefined &&
-					(await queueBonusOff(args, chosen.builders, queue, { future: f, prevSwaps, swaps, broken, firstIncrement }));
-				if (!queued) skippedIncrements += 1;
+				await queueBonusOff(args, chosen.builders, queue, { future: f, prevSwaps, swaps, broken, firstIncrement });
 			}
 			prevSwaps = swaps;
 			firstIncrement = false;
 		}
 	}
-	return skippedIncrements;
 }
 
 async function queueBonusOff(
@@ -116,12 +90,12 @@ async function queueBonusOff(
 		broken: BrokenBonus[];
 		firstIncrement: boolean;
 	},
-): Promise<boolean> {
+): Promise<void> {
 	const { future, prevSwaps, swaps, broken, firstIncrement } = shown;
 	const beforeBuild = builders.build(prevSwaps);
 	const before = beforeBuild?.equipment;
 	const after = builders.build(swaps)?.equipment;
-	if (!beforeBuild || !before || !after) return false;
+	if (!beforeBuild || !before || !after) return;
 	const brokenSets = new Set(broken.map(b => b.setId));
 	const prevIds = new Set(prevSwaps.map(p => p.itemId));
 	const replaced = [...new Set(swaps.filter(p => !prevIds.has(p.itemId)).map(p => p.slotIndex))]
@@ -130,15 +104,15 @@ async function queueBonusOff(
 			return setId !== undefined && brokenSets.has(setId);
 		})
 		.sort((a, b) => a - b);
-	if (replaced.length === 0) return false;
-	if (!copiesLeaveEachLostSetAtCountAfter(before, after, replaced, brokenSets)) return false;
+	if (replaced.length === 0) return;
+	if (!copiesLeaveEachLostSetAtCountAfter(before, after, replaced, brokenSets)) return;
 	const beforeAndOffEntries = repairErrorOr(await args.requestsPerLayout(builders.rebuild(prevSwaps), beforeBuild, [{}, { setLess: replaced }]));
 	if (beforeAndOffEntries instanceof MetaRepairError) {
 		console.warn(
 			'[upgrades] increment not split into breaks and pieces: the gem repair of the gear before or the bonus-off gear failed',
 			beforeAndOffEntries,
 		);
-		return false;
+		return;
 	}
 	const [beforeEntry, offEntry] = beforeAndOffEntries;
 	if (!beforeEntry || !offEntry || isBuildFailure(beforeEntry) || isBuildFailure(offEntry)) {
@@ -147,17 +121,16 @@ async function queueBonusOff(
 		if (error !== undefined) {
 			pushBreakSplitNotes(args.bonusNotes, args.equipment, broken, { error, notBuilt: true });
 		}
-		return false;
+		return;
 	}
 	const beforeRequest = beforeEntry.request;
 	const request = offEntry.request;
 	if (firstIncrement && stableStringify(beforeRequest) !== stableStringify(args.composeFor(before))) {
-		return false;
+		return;
 	}
 	const key = simCacheKey(request, args.simVersion, args.runOpts);
 	if (!queue.requests.has(key)) queue.requests.set(key, { request, beforeRequest });
 	queue.pending.push({ future, key, broken });
-	return true;
 }
 
 function copiesLeaveEachLostSetAtCountAfter(
@@ -168,7 +141,7 @@ function copiesLeaveEachLostSetAtCountAfter(
 ): boolean {
 	for (const setId of brokenSets) {
 		const copied = replaced.filter(slot => setIdAt(before, slot) === setId).length;
-		if (countOf(before, setId) - copied !== countOf(after, setId)) {
+		if ((setCounts(before).get(setId) ?? 0) - copied !== (setCounts(after).get(setId) ?? 0)) {
 			return false;
 		}
 	}
@@ -178,10 +151,6 @@ function copiesLeaveEachLostSetAtCountAfter(
 function setIdAt(gear: readonly SimItemSpec[], slot: number): number | undefined {
 	const id = gear[slot]?.id;
 	return (id ? getItem(id)?.setId : undefined) ?? undefined;
-}
-
-function countOf(gear: readonly SimItemSpec[], setId: number): number {
-	return gear.filter((_, slot) => setIdAt(gear, slot) === setId).length;
 }
 
 function pushBreakSplitNotes(

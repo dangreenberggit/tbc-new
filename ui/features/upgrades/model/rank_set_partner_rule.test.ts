@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+	bonusGearSimCount,
 	CHEST_SLOT,
 	COPY_OFFSET,
 	FLOOR,
@@ -29,24 +30,28 @@ const PARTNER_CHOICE_SCENARIO: Scenario = {
 	],
 	itemValue: withValues([[THUNDERHEART.chest, 110]]),
 	interactions: [{ ids: [THUNDERHEART.hands, THUNDERHEART.legs], dps: 20 }],
-	measureSetBonuses: true,
 };
 
 describe('the close-calls partner rule', () => {
 	it('two partner sets within the margin are both simmed, and the better sim wins', async () => {
-		const { ranking: r } = await runScenario(PARTNER_CHOICE_SCENARIO);
+		const run = await runScenario(PARTNER_CHOICE_SCENARIO);
+		const r = run.ranking;
 		const hands = thRow(r, THUNDERHEART.hands);
-		expect(futureOf(hands, 2)?.partnerRule).toBe('close-calls');
 		expect(futureOf(hands, 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.legs]);
 		expect(futureOf(hands, 2)?.bonusGearDps).toBeCloseTo(270, 9);
 		expect(rankableSetPotential(hands, FLOOR)).toBeCloseTo(170, 9);
 		expect(futureOf(thRow(r, THUNDERHEART.chest), 2)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.hands]);
-		expect(r.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
-			gears: 2,
-			simmed: 2,
-			fromStore: 6,
-		});
+		const thIds = new Set<number>(Object.values(THUNDERHEART));
+		const pairSims = run.calls
+			.filter(ids => !ids.some(id => id >= COPY_OFFSET))
+			.map(ids => ids.filter(id => thIds.has(id)))
+			.filter(ids => ids.length >= 2);
+		expect(pairSims).toEqual([
+			[THUNDERHEART.chest, THUNDERHEART.legs],
+			[THUNDERHEART.hands, THUNDERHEART.legs],
+			[THUNDERHEART.chest, THUNDERHEART.hands],
+		]);
+		expect(bonusGearSimCount(run)).toBe(3);
 	});
 
 	it('only a set within 31.87 of the best estimate is simmed', async () => {

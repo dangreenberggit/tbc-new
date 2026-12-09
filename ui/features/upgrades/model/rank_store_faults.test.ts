@@ -1,103 +1,10 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { specEpWeights, specWeightRecords } from '../testing/spec_ep_weights';
-import { getItem } from './engine/items';
-import type { PoolEntry } from './engine/pool';
-import { rankUpgrades } from './engine/rank';
-import { RankError } from './engine/rank-types';
-import type { FightSummary } from './engine/seams/gear-source';
-import type { PlayerStatsObservation, RaidSimRequest, SimObservation, SimRunner, SimRunOpts } from './engine/seams/sim-runner';
+import { MALORNE, NEUTRAL_HANDS_LEGS, runScenario, type Scenario, TH_POOL, wornGear } from '../testing/set_bonus_scenario';
+import { type PartialRanking, RankError, type Ranking } from './engine/rank-types';
 import { MemoryStore, type Store } from './engine/seams/store';
-import { SET_KEPT_ID_OFFSET, SET_LESS_ID_OFFSET } from './engine/set-less-copies';
-import { SIM_ORDER, type SimOrderName } from './engine/slots';
-import { itemEpFor } from './item_ep';
 
-vi.mock('@sim/proto/database', async importOriginal => {
-	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	const { UIDatabase } = await import('@generated/proto/ui');
-	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/database/db.json');
-	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
-	const db = new (actual.Database as unknown as new (proto: UIDatabase) => unknown)(proto);
-	return { ...actual, Database: { getSync: () => db } };
-});
-
-const MALORNE = { hands: 29097, legs: 29099 } as const;
-const THUNDERHEART = { head: 31039, shoulder: 31048, chest: 31042, hands: 31034, legs: 31044 } as const;
-const NEUTRAL = { hands: 10140, legs: 8289 } as const;
-const ITEM_DPS = new Map<number, number>([...Object.values(THUNDERHEART).map(id => [id, 100] as const), [NEUTRAL.hands, 120], [NEUTRAL.legs, 120]]);
-const SET_BONUS_DPS: Record<number, { two: number; four: number }> = { 640: { two: 40, four: 70 }, 676: { two: 50, four: 80 } };
-
-const ref = { region: 'US' as const, realm: 'synthetic', name: 'syn-feral' };
-const summary: FightSummary = { reportCode: 'synthetic-feral', fightId: 1, encounterName: 'Synthetic feral', route: 'ranked', confidence: 1 };
-const worn: Partial<Record<SimOrderName, number>> = { hands: MALORNE.hands, legs: MALORNE.legs };
-
-const skeleton = {
-	raid: {
-		parties: [
-			{
-				players: [
-					{
-						name: 'synthetic',
-						race: 'RaceNightElf',
-						class: 'ClassDruid',
-						talentsString: '-503032132322105301251-05503301',
-						equipment: { items: [] },
-						feralCatDruid: { options: { classOptions: {} } },
-					},
-				],
-			},
-		],
-	},
-	encounter: { duration: 180, targets: [{ level: 73 }] },
-} as unknown as RaidSimRequest;
-
-const pool: PoolEntry[] = [
-	...(Object.entries(THUNDERHEART) as Array<[PoolEntry['slot'], number]>).map(([slot, itemId]) => ({ itemId, slot })),
-	{ itemId: NEUTRAL.hands, slot: 'hands' as const },
-	{ itemId: NEUTRAL.legs, slot: 'legs' as const },
-].map(({ itemId, slot }) => ({ itemId, name: `item ${itemId}`, slot, phase: 1, source: { kind: 'badge' as const, cost: 1 } }));
-
-function equippedIds(req: RaidSimRequest): number[] {
-	const player = (req as { raid?: { parties?: Array<{ players?: Array<{ equipment?: { items?: Array<{ id?: number }> } }> }> } }).raid?.parties?.[0]
-		?.players?.[0];
-	return (player?.equipment?.items ?? []).map(item => item?.id ?? 0);
-}
-
-class SyntheticSimRunner implements SimRunner {
-	private calls = 0;
-	constructor(private readonly onRun: (calls: number) => void = () => {}) {}
-	async version(): Promise<string> {
-		return 'synthetic-1';
-	}
-	async run(req: RaidSimRequest, opts: SimRunOpts): Promise<SimObservation> {
-		this.onRun(++this.calls);
-		let dps = 3000;
-		const setCounts = new Map<number, number>();
-		for (const sentId of equippedIds(req)) {
-			if (!sentId) continue;
-			const setLess = sentId >= SET_LESS_ID_OFFSET && sentId < SET_KEPT_ID_OFFSET;
-			const id = sentId >= SET_KEPT_ID_OFFSET ? sentId - SET_KEPT_ID_OFFSET : setLess ? sentId - SET_LESS_ID_OFFSET : sentId;
-			dps += ITEM_DPS.get(id) ?? 0;
-			const setId = setLess ? undefined : getItem(id)?.setId;
-			if (setId) setCounts.set(setId, (setCounts.get(setId) ?? 0) + 1);
-		}
-		for (const [setId, count] of setCounts) {
-			const bonus = SET_BONUS_DPS[setId];
-			if (bonus && count >= 2) dps += bonus.two;
-			if (bonus && count >= 4) dps += bonus.four;
-		}
-		return { dps, stdev: 30, iterationsDone: opts.iterations, simVersion: 'synthetic-1' };
-	}
-	async computeStats(): Promise<PlayerStatsObservation> {
-		return { stats: [], pseudoStats: new Array<number>(25).fill(0) };
-	}
-}
+vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 type StoreCall = {
 	method: 'get' | 'put';
@@ -124,42 +31,20 @@ class FaultingStore implements Store {
 	}
 }
 
-async function runWithFault(faultAt?: number, stopAtSim?: number, store = new FaultingStore(faultAt)) {
-	const controller = new AbortController();
-	const weights = specWeightRecords('feral');
-	const outcome = await rankUpgrades(
-		{ spec: 'feral', character: ref, maxPhase: 5, iterations: 3000 },
-		{
-			gear: new RecordedGearSource({
-				fights: new Map([[characterFightKey(ref, 'feral'), [summary]]]),
-				gear: new Map([
-					[
-						fightGearKey(summary),
-						{
-							items: SIM_ORDER.map(slot => ({ id: worn[slot] ?? 0, slot, gems: [] })),
-							talentPointsByTree: [0, 44, 17],
-							provenance: { reportCode: summary.reportCode, fightId: summary.fightId, sourceID: 1 },
-						},
-					],
-				]),
-			}),
-			sim: new SyntheticSimRunner(calls => {
-				if (calls === stopAtSim) controller.abort();
-			}),
-			store,
-			clock: () => new Date('2026-11-22T00:00:00Z'),
-			raidSimSkeleton: skeleton,
-			epWeights: weights.weights,
-			epPseudoWeights: weights.pseudoWeights,
-			itemEp: itemEpFor(specEpWeights('feral')),
-			pool,
-			concurrency: 1,
-			measureSetBonuses: true,
-			setScreenMode: 'on',
-			signal: controller.signal,
-		},
-	).then(
-		ranking => ({ ranking }),
+const SCREENED_MALORNE_RUN: Scenario = {
+	worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
+	pool: [...TH_POOL, ...NEUTRAL_HANDS_LEGS],
+	setScreenMode: 'on',
+	seeds: 'engine-default',
+};
+
+async function runWithFault(faultAt?: number, stopDuringCall?: number, store = new FaultingStore(faultAt)) {
+	const outcome = await runScenario({
+		...SCREENED_MALORNE_RUN,
+		store,
+		...(stopDuringCall === undefined ? {} : { stopDuringCall }),
+	}).then(
+		({ ranking }) => ({ ranking }),
 		(error: unknown) => ({ error }),
 	);
 	return { calls: store.calls, outcome };
@@ -191,24 +76,36 @@ describe('rankUpgrades: a store read or write that fails', () => {
 	});
 });
 
-describe('rankUpgrades: a run Stop cut short', () => {
-	it('writes no saved ranking', async () => {
-		const stopped = await runWithFault(undefined, 3);
+const withoutScreenSimCounts = (ranking: Ranking | PartialRanking) => {
+	if (!ranking.setScreen) return ranking;
+	const { simmed: _simmed, fromStore: _fromStore, ...screen } = ranking.setScreen;
+	return { ...ranking, setScreen: screen };
+};
+
+describe('rankUpgrades: a run after a Stop cut the last one short', () => {
+	it('ranks as a run on an empty store does', async () => {
+		const store = new FaultingStore(undefined);
+		const stopped = await runWithFault(undefined, 2, store);
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);
-		expect(stopped.calls.filter(call => call.method === 'put' && call.key?.startsWith('ranking:'))).toEqual([]);
+		const after = await runWithFault(undefined, undefined, store);
+		if (!('ranking' in after.outcome) || !('ranking' in cleanRun.outcome)) throw new Error('a run with no fault failed');
+		expect(withoutScreenSimCounts(after.outcome.ranking)).toEqual(withoutScreenSimCounts(cleanRun.outcome.ranking));
 	});
 });
 
 describe('rankUpgrades: a second run with nothing changed', () => {
-	it('is answered from the ranking the first run saved, reading no sim', async () => {
+	it('reads every sim back from the store, runs none, writes nothing, and ranks as the first run did', async () => {
 		const store = new FaultingStore(undefined);
-		const first = await runWithFault(undefined, undefined, store);
+		const first = await runScenario({ ...SCREENED_MALORNE_RUN, store });
 		const firstCalls = store.calls.length;
-		const second = await runWithFault(undefined, undefined, store);
+		const second = await runScenario({ ...SCREENED_MALORNE_RUN, store });
 		const secondCalls = store.calls.slice(firstCalls);
-		expect(secondCalls.filter(call => call.key?.startsWith('sim:'))).toEqual([]);
-		expect(secondCalls.filter(call => call.key?.startsWith('ranking:')).map(call => call.method)).toEqual(['get']);
-		expect(second.outcome).toEqual(first.outcome);
+
+		expect(second.runCount).toBe(0);
+		expect(secondCalls.length).toBeGreaterThan(0);
+		expect(secondCalls.filter(call => call.method !== 'get' || !call.key?.startsWith('sim:'))).toEqual([]);
+		expect(withoutScreenSimCounts(second.ranking)).toEqual(withoutScreenSimCounts(first.ranking));
+		expect(second.ranking.setScreen?.simmed).toBe(0);
 	});
 });

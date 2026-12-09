@@ -51,16 +51,12 @@ describe('BelowCutoffGroup', () => {
 		expect(queryByTestId('upgrades-results-table')).toBeNull();
 	});
 
-	it('says "item", not "items", for one row', () => {
-		expect(group([ROWS[0]!]).getByRole('button', { name: '1 more item' })).toBeTruthy();
-	});
-
-	it('names the cutoff in its title when the ranking has one, in the singular for one row', () => {
-		expect(group([ROWS[0]!], withCutoff(3)).getByRole('button', { name: '1 item that gains less than 3 DPS' })).toBeTruthy();
-	});
-
-	it('counts the rows in the cutoff title', () => {
-		expect(group(ROWS, withCutoff(3)).getByRole('button', { name: '2 items that gain less than 3 DPS' })).toBeTruthy();
+	it.each([
+		{ says: '"item", not "items", for one row', rows: [ROWS[0]!], context: CONTEXT, title: '1 more item' },
+		{ says: 'the cutoff, singular for one row', rows: [ROWS[0]!], context: withCutoff(3), title: '1 item that gains less than 3 DPS' },
+		{ says: 'the cutoff and counts the rows', rows: ROWS, context: withCutoff(3), title: '2 items that gain less than 3 DPS' },
+	])('says $says in its title', ({ rows, context, title }) => {
+		expect(group(rows, context).getByRole('button', { name: title })).toBeTruthy();
 	});
 
 	it('puts its button in a level-3 heading', () => {

@@ -17,7 +17,6 @@ export interface ResultsPanesProps {
 
 const paneId = (tab: PaneId) => `upgrades-pane-${tab}`;
 
-type SubTab = { id: PaneId; label: string; badge?: string; className?: string };
 type PaneContent = { id: PaneId; rows: PaneRows; slot?: ReturnType<typeof slotTabs>[number] };
 
 const withPane = (panes: ReadonlySet<PaneId>, pane: PaneId, included: boolean): ReadonlySet<PaneId> => {
@@ -51,18 +50,14 @@ export const ResultsPanes = ({ view, rowContext }: ResultsPanesProps) => {
 		setExpandedPanes(keptWhere(expandedPanes, contents, pane => upgradeRowCount(pane.rows) > rowCapOf(pane.id)));
 	}
 
-	const subTabs: SubTab[] = contents.map(({ id, slot }) =>
-		slot
-			? {
-					id,
-					label: simSlotLabel(slot.id),
-					badge: String(slot.count),
-					className: slot.count === 0 ? 'opacity-60' : undefined,
-				}
-			: { id, label: i18n.t('upgrades_tab.subtabs.all_slots', { ns: 'upgrades' }) },
-	);
-	const shownTab = subTabs.find(subTab => subTab.id === activeTab)?.id ?? ALL_SLOTS_PANE;
-	const tabs: TabNavTab[] = subTabs.map(subTab => ({ ...subTab, ariaControls: subTab.id === shownTab ? paneId(subTab.id) : '' }));
+	const shownTab = contents.find(pane => pane.id === activeTab)?.id ?? ALL_SLOTS_PANE;
+	const tabs: TabNavTab[] = contents.map(({ id, slot }) => ({
+		id,
+		ariaControls: id === shownTab ? paneId(id) : '',
+		...(slot
+			? { label: simSlotLabel(slot.id), badge: String(slot.count), className: slot.count === 0 ? 'opacity-60' : undefined }
+			: { label: i18n.t('upgrades_tab.subtabs.all_slots', { ns: 'upgrades' }) }),
+	}));
 
 	return (
 		<>

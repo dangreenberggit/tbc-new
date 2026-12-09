@@ -9,10 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { statsOnlyItemEp, zeroHitStats } from '../../testing/engine_fakes';
 import feralSkeleton from '../../testing/feral_p2.skeleton.json';
-import { characterFightKey, fightGearKey, RecordedGearSource } from '../../testing/recorded_gear_source';
+import { RecordedGearSource } from '../../testing/recorded_gear_source';
 import retSkeleton from '../../testing/ret_p2.skeleton.json';
-import { MALORNE, THUNDERHEART } from '../../testing/set_bonus_scenario';
-import { specWeightRecords } from '../../testing/spec_ep_weights';
+import { ITERATIONS, MALORNE, SIM_VERSION, THUNDERHEART } from '../../testing/set_bonus_scenario';
+import { specWeightRecord } from '../../testing/spec_ep_weights';
 import { rankUpgrades } from '../engine/rank';
 import type { RaidSimRequest, SimRunner } from '../engine/seams/sim-runner';
 import { MemoryStore } from '../engine/seams/store';
@@ -151,9 +151,6 @@ describe("tab requests carry the page's consumables", () => {
 	});
 });
 
-const SIM_VERSION = 'v0.0.101';
-const ITERATIONS = 5000;
-
 const WORN_MALORNE: Partial<Record<SimOrderName, number>> = {
 	head: MALORNE.head,
 	shoulder: MALORNE.shoulder,
@@ -164,18 +161,9 @@ const POOL = [
 	{ itemId: THUNDERHEART.shoulder, slot: 'shoulder' },
 ] as const;
 
-const CHAR = { region: 'US' as const, realm: 'test', name: 'consumables' };
-const SUMMARY = {
-	reportCode: 'con522',
-	fightId: 1,
-	encounterName: 'Test Dummy',
-	killedAt: '2026-10-01T00:00:00.000Z',
-	route: 'ranked' as const,
-	confidence: 1,
-};
+const CHAR = { name: 'consumables' };
 
 async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
-	const fightRef = { reportCode: SUMMARY.reportCode, fightId: SUMMARY.fightId };
 	const loggedGear = {
 		items: SIM_ORDER.map(slot => ({
 			id: WORN_MALORNE[slot] ?? 0,
@@ -183,12 +171,8 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 			gems: [],
 		})),
 		talentPointsByTree: [0, 45, 16] as [number, number, number],
-		provenance: { ...fightRef, sourceID: 1 },
 	};
-	const gearSource = new RecordedGearSource({
-		fights: new Map([[characterFightKey(CHAR, 'feral'), [SUMMARY]]]),
-		gear: new Map([[fightGearKey(fightRef), loggedGear]]),
-	});
+	const gearSource = new RecordedGearSource({ gear: new Map([['feral', loggedGear]]) });
 
 	const requests: RaidSimRequest[] = [];
 	const sim: SimRunner = {
@@ -206,14 +190,13 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 		},
 	};
 
-	const weights = specWeightRecords('feral').weights;
+	const weights = specWeightRecord('feral');
 
 	await rankUpgrades(
 		{
 			character: CHAR,
 			spec: 'feral',
 			maxPhase: 5,
-			fight: fightRef,
 			iterations: ITERATIONS,
 			seeds: [11],
 			candidateCap: 100,
@@ -225,7 +208,6 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 			clock: () => new Date('2026-10-01T12:00:00.000Z'),
 			raidSimSkeleton: skeleton,
 			epWeights: weights,
-			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool: POOL.map(p => ({
 				itemId: p.itemId,
@@ -235,7 +217,6 @@ async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 				source: { kind: 'badge' as const, cost: 1 },
 			})),
 			simDatabaseFor: simDatabaseResolverFor(stubPlayer(), skeleton),
-			measureSetBonuses: true,
 		},
 	);
 	return requests;

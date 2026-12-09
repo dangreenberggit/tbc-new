@@ -1,5 +1,5 @@
 import { GemColor } from '@generated/proto/common';
-import { gemColorMatchesSocket as simGemColorMatchesSocket, getMetaGemCondition } from '@sim/proto/gems';
+import { gemColorMatchesSocket, getMetaGemCondition } from '@sim/proto/gems';
 
 import { getGem } from './gems';
 
@@ -15,10 +15,6 @@ export type MetaStatus =
 			counts: GemColorCounts;
 			description: string;
 	  };
-
-export function gemColorMatchesSocket(gemColor: GemColor, socketColor: GemColor): boolean {
-	return simGemColorMatchesSocket(gemColor, socketColor);
-}
 
 export function socketBonusActive(sockets: readonly number[], gemIds: readonly number[]): boolean {
 	if (sockets.length === 0) return true;
@@ -53,9 +49,6 @@ export function isMetaConditionMet(metaId: number, counts: GemColorCounts): bool
 
 export function metaDeficit(metaId: number, counts: GemColorCounts): number {
 	const cond = getMetaGemCondition(metaId);
-	if (!cond) {
-		throw new Error(`missing meta gem condition for gem: ${metaId}`);
-	}
 	if (cond.isCompareColorCondition()) {
 		const greater = categoryCount(cond.compareColorGreater, counts);
 		const lesser = categoryCount(cond.compareColorLesser, counts);
@@ -80,9 +73,6 @@ export function metaStatus(headSockets: readonly number[], gemIds: readonly numb
 
 	const counts = gemColorCounts(gemIds);
 	const cond = getMetaGemCondition(metaId);
-	if (!cond) {
-		throw new Error(`missing meta gem condition for gem: ${metaId}`);
-	}
 	if (isMetaConditionMet(metaId, counts)) {
 		return { kind: 'active', metaId, counts };
 	}

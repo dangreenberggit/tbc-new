@@ -2,21 +2,19 @@ import type { ItemEp } from './candidate-order';
 import type { Cutoff } from './cutoff';
 import type { Assumptions, RunNote } from './disclosure';
 import type { GemEntry } from './gems';
-import type { PartnerRule } from './partner-choice';
 import type { ItemSource, PoolEntry, SimSlotName } from './pool';
-import type { FightSummary, GearSource } from './seams/gear-source';
+import type { GearSource } from './seams/gear-source';
 import type { RaidSimRequest, SimRunner } from './seams/sim-runner';
 import type { Store } from './seams/store';
 import type { SetScreen, SetScreenMode } from './set-screen';
-import type { BrokenSetBonus, SelfSetConfound, SetThreshold, UnmeasuredReason } from './set-value';
+import type { SetThreshold, UnmeasuredReason } from './set-value';
 import type { SimItemSpec } from './slots';
-import type { CharacterRef, ContentPhase, FightRef, Race, SpecId } from './types';
+import type { CharacterRef, ContentPhase, Race, SpecId } from './types';
 
 export type RankInput = {
 	character: CharacterRef;
 	spec: SpecId;
 	maxPhase: ContentPhase;
-	fight?: FightRef;
 	race?: Race;
 	iterations?: number;
 	seeds?: number[];
@@ -30,13 +28,11 @@ export type Deps = {
 	clock: () => Date;
 	raidSimSkeleton: RaidSimRequest;
 	epWeights: Readonly<Record<string, number>> | readonly number[];
-	epPseudoWeights: Readonly<Record<string, number>>;
 	itemEp: ItemEp;
 	phaseGems?: readonly GemEntry[];
 	pool?: readonly PoolEntry[];
 	simDatabaseFor?: (equipment: readonly SimItemSpec[]) => Readonly<Record<string, unknown>> | undefined;
 	concurrency?: number;
-	measureSetBonuses?: boolean;
 	setScreenMode?: SetScreenMode;
 	signal?: AbortSignal;
 };
@@ -50,15 +46,7 @@ export type Progress =
 	| { kind: 'row'; row: RankedItem }
 	| { stage: 'ranking' };
 
-export type RankErrorKind =
-	| 'character-not-found'
-	| 'no-qualifying-fight'
-	| 'gear-unreadable'
-	| 'meta-unsolvable'
-	| 'sim-failed'
-	| 'wcl-budget-exhausted'
-	| 'not-implemented'
-	| 'internal';
+export type RankErrorKind = 'meta-unsolvable' | 'sim-failed' | 'wcl-budget-exhausted' | 'not-implemented' | 'internal';
 
 export class RankError extends Error {
 	readonly kind: RankErrorKind;
@@ -86,7 +74,6 @@ export type RankedItem = {
 	bisTags: Array<'BiS' | 'Alt' | 'Realistic'>;
 	curatedSets?: string[];
 	bisSets?: string[];
-	setBonusNote?: string;
 	gemSubstitutions?: Array<{
 		itemId: number;
 		socketIndex: number;
@@ -94,7 +81,6 @@ export type RankedItem = {
 		to: number;
 	}>;
 	removedItems?: Array<{ itemId: number; slot: SimSlotName }>;
-	emptyMetaSocket?: boolean;
 	owned?: boolean;
 	simmed?: false;
 	belowCutoff: boolean;
@@ -114,7 +100,6 @@ export type SetContext = {
 	piecesAfterSwap: number;
 	nextThreshold: SetThreshold | null;
 	crossesThreshold: boolean;
-	usesBonusGear?: true;
 	singleDeltaDps?: number;
 	singleBreaks?: Array<{
 		setId: number;
@@ -125,7 +110,6 @@ export type SetContext = {
 	futureBonuses?: Array<{
 		threshold: SetThreshold;
 		piecesNeeded: number;
-		dps?: number;
 		sameGearDps?: number;
 		sameGearSe?: number;
 		belowNoise?: true;
@@ -135,30 +119,14 @@ export type SetContext = {
 		bonusOffSe?: number;
 		bonusOff?: Array<{ setId: number; threshold: SetThreshold }>;
 		partnerUnmeasured?: 'break-unmeasured';
-		partnerRule?: PartnerRule;
 		breaks?: Array<{
 			setId: number;
 			setName: string;
 			threshold: SetThreshold;
 			dps?: number;
 		}>;
-		pieces?: Array<{ itemId: number; name: string; dps?: number }>;
+		pieces?: Array<{ itemId: number; name: string }>;
 	}>;
-	commitBreaks?: Array<{
-		setId: number;
-		setName: string;
-		threshold: SetThreshold;
-		dps?: number;
-	}>;
-	commitPackageDeltaDps?: number;
-	packages?: AddedPiecesContext[];
-};
-
-export type AddedPiecesContext = {
-	threshold: SetThreshold;
-	deltaDps: number;
-	itemIds: number[];
-	piecesNeeded: number;
 };
 
 export type BrokenSetValue = {
@@ -189,61 +157,20 @@ export type CrossingCheck = {
 	cleared: boolean;
 };
 
-export type BonusGearSims = {
-	partnerRule: PartnerRule;
-	gears: number;
-	simmed: number;
-	fromStore: number;
-};
-
-export type SetBonusOffSims = {
-	gears: number;
-	simmed: number;
-	fromStore: number;
-	failedGears: number;
-	skippedIncrements: number;
-	beforeInStore: number;
-};
-
 export type SetBonusValue = {
 	setId: number;
 	setName: string;
 	threshold: SetThreshold;
 	piecesWorn: number;
 	packageItemIds: number[];
-	packageDeltaDps: number;
-	bonusDps?: number;
-	bonusDpsNet?: number;
-	se?: number;
 	sameGearDps?: number;
 	sameGearSe?: number;
 	belowNoise?: true;
 	unmeasured?: UnmeasuredReason;
-	breaks?: BrokenSetBonus[];
-	selfConfound?: SelfSetConfound;
-	gemSubstitutions?: Array<{
-		itemId: number;
-		itemIndex: number;
-		socketIndex: number;
-		from: number;
-		to: number;
-	}>;
-};
-
-export type ResolvedFight = {
-	reportCode: string;
-	fightId: number;
-	encounterName?: string;
-	killedAt?: string;
-	route: FightSummary['route'];
-	confidence?: number;
-	salvationUptime?: number;
 };
 
 export type Ranking = {
-	contentHash: string;
 	cutoff: Cutoff;
-	fight: ResolvedFight;
 	baseline: { dps: number; stdev: number; metaAdjusted: boolean };
 	assumptions: Assumptions;
 	substitutions: RunNote[];
@@ -252,8 +179,6 @@ export type Ranking = {
 	brokenSetValues?: BrokenSetValue[];
 	wornSetLadder?: WornSetCountEntry[];
 	crossingChecks?: CrossingCheck[];
-	bonusGearSims?: BonusGearSims;
-	setBonusOffSims?: SetBonusOffSims;
 	setScreen?: SetScreen;
 	complete: true;
 };

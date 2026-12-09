@@ -6,7 +6,7 @@ import { useVirtualRows } from '../../hooks/useVirtualRows';
 import type { RankedItem } from '../../model/engine/rank';
 import { ALL_SLOTS_ROW_CAP, simmedBestFirst } from '../../model/results_view';
 import { ResultRow, type RowContext } from './ResultRow';
-import { RESULTS_COLGROUP, RESULTS_COLUMN_COUNT, UnsortableResultsHead } from './ResultsTableHead';
+import { RESULTS_COLGROUP, RESULTS_COLUMN_COUNT, SortableResultsHead } from './ResultsTableHead';
 import { ShowAllRowsButton } from './ShowAllRowsButton';
 
 export type ResultsTableProps = Omit<ComponentPropsWithoutRef<'table'>, 'className'>;
@@ -39,7 +39,7 @@ export const ProvisionalResultsTable = ({ landedRows, rowContext }: ProvisionalR
 	return (
 		<>
 			<ResultsTable data-provisional="true">
-				<UnsortableResultsHead />
+				<SortableResultsHead table={table} />
 				<ResultRows table={table} rowContext={rowContext} upgradeRowCap={expanded ? Infinity : ALL_SLOTS_ROW_CAP} />
 			</ResultsTable>
 			<ShowAllRowsButton rowCount={rows.length} rowCap={ALL_SLOTS_ROW_CAP} expanded={expanded} onExpandedChange={setExpanded} />

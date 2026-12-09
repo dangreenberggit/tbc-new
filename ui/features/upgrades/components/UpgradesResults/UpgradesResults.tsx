@@ -1,5 +1,5 @@
 import i18n from '@i18n/config';
-import { useOptionalSimHost } from '@sim/context/SimHostContext';
+import { useSimHost } from '@sim/context/SimHostContext';
 import { memo } from 'react';
 
 import { useResultsView } from '../../hooks/useResultsView';
@@ -23,7 +23,7 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 		run,
 		bisHeadingsOf,
 	);
-	const host = useOptionalSimHost();
+	const host = useSimHost();
 
 	switch (run.status) {
 		case 'idle':
@@ -45,7 +45,7 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 		case 'stopped': {
 			const hasRows = view !== undefined && view.rows.length > 0;
 			const { maxPhase } = run.result.assumptions;
-			const bisTagPhase = host?.sim.db ? bisTagPhaseFor(host, host.individualConfig.presets.gear, maxPhase)?.tagsFromPhase : undefined;
+			const bisTagPhase = host.sim.db ? bisTagPhaseFor(host, host.individualConfig.presets.gear, maxPhase)?.tagsFromPhase : undefined;
 			const viewToggles = (
 				<ViewToggles
 					offered={offered}
@@ -57,11 +57,7 @@ export const UpgradesResults = memo(({ run, bisHeadingsOf, specId }: UpgradesRes
 				/>
 			);
 			const poolMissing =
-				run.status === 'done' &&
-				!hasRows &&
-				specId !== undefined &&
-				host !== null &&
-				poolFor(host, host.individualConfig.presets.gear, maxPhase).length === 0;
+				run.status === 'done' && !hasRows && specId !== undefined && poolFor(host, host.individualConfig.presets.gear, maxPhase).length === 0;
 			if (poolMissing) {
 				return (
 					<>

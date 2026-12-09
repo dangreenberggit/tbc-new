@@ -37,9 +37,9 @@ import {
 	socketedOf,
 	SOVEREIGN_NIGHTSEYE,
 } from './meta_repair_inputs';
-import { characterFightKey, fightGearKey, RecordedGearSource } from './recorded_gear_source';
+import { RecordedGearSource } from './recorded_gear_source';
 import retP2Skeleton from './ret_p2.skeleton.json';
-import { specWeightRecords } from './spec_ep_weights';
+import { specWeightRecord } from './spec_ep_weights';
 
 export const retSkeleton = (): RaidSimRequest => structuredClone(retP2Skeleton) as RaidSimRequest;
 
@@ -54,15 +54,7 @@ export function skeletonWithTalents(talentsString: string): RaidSimRequest {
 	return skeleton as unknown as RaidSimRequest;
 }
 
-const RET_CHAR = { region: 'US' as const, realm: 'test', name: 'repaircase' };
-const RET_FIGHT = {
-	reportCode: 'rep535',
-	fightId: 1,
-	encounterName: 'Test Dummy',
-	killedAt: '2026-10-03T00:00:00.000Z',
-	route: 'ranked' as const,
-	confidence: 1,
-};
+const RET_CHAR = { name: 'repaircase' };
 const SIM_VERSION = 'v0.0.535';
 
 export function requestItems(req: RaidSimRequest): SimItemSpec[] {
@@ -83,11 +75,10 @@ export const gearKey = (req: RaidSimRequest) => JSON.stringify(requestItems(req)
 
 export type SpecRun = {
 	worn?: SimItemSpec[];
-	pool: ReadonlyArray<{ itemId: number; slot: ItemSlot }>;
+	pool: ReadonlyArray<{ itemId: number; slot: ItemSlot; name?: string }>;
 	computeStats?: (req: RaidSimRequest) => Promise<PlayerStatsObservation>;
 	dps?: (req: RaidSimRequest) => number;
 	store?: MemoryStore;
-	measureSetBonuses?: boolean;
 	setScreenMode?: SetScreenMode;
 	controller?: AbortController;
 	skeleton?: RaidSimRequest;
@@ -101,24 +92,20 @@ export type SpecRun = {
 export async function runSpec(o: SpecRun) {
 	const spec = o.spec ?? 'ret';
 	const worn = o.worn ?? retP3Worn();
-	const fightRef = { reportCode: RET_FIGHT.reportCode, fightId: RET_FIGHT.fightId };
 	const loggedGear = {
 		items: worn.map((item, i) => ({
 			id: item.id ?? 0,
 			slot: SIM_ORDER[i]!,
+			...(item.randomSuffix ? { randomSuffix: item.randomSuffix } : {}),
 			...(item.enchant ? { enchant: item.enchant } : {}),
 			gems: [...item.gems],
 		})),
 		talentPointsByTree: [5, 11, 45] as [number, number, number],
-		provenance: { ...fightRef, sourceID: 1 },
 	};
-	const gear = new RecordedGearSource({
-		fights: new Map([[characterFightKey(RET_CHAR, spec), [RET_FIGHT]]]),
-		gear: new Map([[fightGearKey(fightRef), loggedGear]]),
-	});
+	const gear = new RecordedGearSource({ gear: new Map([[spec, loggedGear]]) });
 	const pool = o.pool.map(p => ({
 		itemId: p.itemId,
-		name: `item ${p.itemId}`,
+		name: p.name ?? `item ${p.itemId}`,
 		slot: p.slot,
 		phase: 1,
 		source: { kind: 'badge' as const, cost: 1 },
@@ -159,7 +146,6 @@ export async function runSpec(o: SpecRun) {
 			character: RET_CHAR,
 			spec,
 			maxPhase: 3,
-			fight: fightRef,
 			iterations: 1000,
 			seeds: [11],
 			candidateCap: 100,
@@ -171,10 +157,8 @@ export async function runSpec(o: SpecRun) {
 			clock: () => new Date('2026-10-03T12:00:00.000Z'),
 			raidSimSkeleton: o.skeleton ?? retSkeleton(),
 			epWeights: weights,
-			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(weights),
 			pool,
-			...(o.measureSetBonuses ? { measureSetBonuses: true } : {}),
 			...(o.setScreenMode ? { setScreenMode: o.setScreenMode } : {}),
 			...(o.controller ? { signal: o.controller.signal } : {}),
 			...(o.simDatabaseFor ? { simDatabaseFor: o.simDatabaseFor } : {}),
@@ -355,7 +339,6 @@ export async function incrementScenario(kind: 'gauntlets-in-pool' | 'gauntlets-w
 	const run = await runSpec({
 		worn,
 		pool,
-		measureSetBonuses: true,
 		dps: incrementScenarioDps(),
 		controller: new AbortController(),
 		computeStats: req => Promise.resolve(stats(req)),
@@ -382,7 +365,7 @@ export async function warlockRun(o: {
 	worn[HEAD] = { id: MANA_ETCHED.crown, gems: [RUNED, 32409] };
 	worn[HANDS] = { id: MANA_ETCHED.gloves, gems: [RUNED, SOVEREIGN_NIGHTSEYE] };
 	expect(metaOf(socketedOf(worn)).status.kind).toBe('active');
-	const weights = specWeightRecords(o.weightsOf ?? spec).weights;
+	const weights = specWeightRecord(o.weightsOf ?? spec);
 	const gems = gemContext(gemsForPhase(3), weights, spec);
 	const pre = candidateSwapPreRepair(worn, HANDS, RET_HANDS, gems);
 	expect(metaOf(pre.socketed).status.kind).toBe('inactive');

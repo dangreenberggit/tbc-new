@@ -1,14 +1,10 @@
 import i18n from '@i18n/config';
 
 import { useResultsTable } from '../../hooks/useResultsTable';
-import { type PaneEmptyReason, type PaneRows, upgradeRowCount } from '../../model/results_view';
+import { type PaneRows, upgradeRowCount } from '../../model/results_view';
 import { BelowCutoffGroup } from '../BelowCutoffGroup';
 import { EmptyState } from '../EmptyState';
 import { ResultRows, ResultsTable, type RowContext, ScreenReaderResultsHead, ShowAllRowsButton, SortableResultsHead } from '../ResultsTable';
-
-const EMPTY_BODY_KEYS = {
-	'no-source-row': 'upgrades_tab.results.empty_no_source_row',
-} as const satisfies Record<Exclude<PaneEmptyReason, 'no-upgrades'>, string>;
 
 export interface ResultsPaneProps {
 	rows: PaneRows;
@@ -40,7 +36,7 @@ export const ResultsPane = ({ rows, rowContext, rowCap, expanded, onExpandedChan
 					body={i18n.t('upgrades_tab.results.empty_no_upgrades_body', { ns: 'upgrades' })}
 				/>
 			) : (
-				<EmptyState body={i18n.t(EMPTY_BODY_KEYS[emptyReason], { ns: 'upgrades' })} />
+				<EmptyState body={i18n.t('upgrades_tab.results.empty_no_source_row', { ns: 'upgrades' })} />
 			)}
 			{belowCutoff.length > 0 && (
 				<BelowCutoffGroup

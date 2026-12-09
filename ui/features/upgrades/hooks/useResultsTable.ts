@@ -15,7 +15,7 @@ import type { RowContext } from '../components/ResultsTable/ResultRow';
 import type { RankedItem } from '../model/engine/rank';
 import { compareSortValues, type DpsSortKey, SORT_COLUMN_IDS, type SortLabels, sortValue } from '../model/results_columns';
 import { rowKey } from '../model/results_view';
-import { selectSort, type UpgradesState } from '../model/upgrades_store';
+import { selectSort } from '../model/upgrades_store';
 import { sortLabelsFor } from '../utils/format';
 import { useUpgradesStore, useUpgradesStoreApi } from './useUpgradesStore';
 
@@ -39,9 +39,7 @@ const RESULTS_TABLE_OPTIONS = {
 	enableMultiSort: false,
 } as const;
 
-const ENGINE_ORDER: SortingState = [];
 const NO_HIDDEN_SOURCES: readonly string[] = [];
-const selectEngineOrder = (_state: UpgradesState): SortingState => ENGINE_ORDER;
 
 export interface UseResultsTableOptions {
 	sortable?: boolean;
@@ -49,7 +47,7 @@ export interface UseResultsTableOptions {
 
 export function useResultsTable(rows: readonly RankedItem[], rowContext: RowContext, { sortable = true }: UseResultsTableOptions = {}) {
 	const store = useUpgradesStoreApi();
-	const sorting = useUpgradesStore(sortable ? selectSort : selectEngineOrder);
+	const sorting = useUpgradesStore(selectSort);
 	const setSort = useUpgradesStore(state => state.setSort);
 	const { dpsKey, hiddenSources } = rowContext;
 	const columns = useMemo(() => resultsColumns(sortLabelsFor(hiddenSources ?? NO_HIDDEN_SOURCES), dpsKey), [dpsKey, hiddenSources]);
@@ -58,10 +56,11 @@ export function useResultsTable(rows: readonly RankedItem[], rowContext: RowCont
 			...RESULTS_TABLE_OPTIONS,
 			data: rows,
 			columns,
+			enableSorting: sortable,
 			state: { sorting },
 			onSortingChange: (updater: Updater<SortingState>) => setSort(functionalUpdate(updater, store.getState().sort)),
 		}),
-		[rows, columns, sorting, store, setSort],
+		[rows, columns, sortable, sorting, store, setSort],
 	);
 	return useTable(options);
 }

@@ -10,6 +10,7 @@ import type { RunState } from '../../model/run_state';
 import type { GearSetOption } from '../../model/settings_pool';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
+import { activePane, clickTab, tabLabels } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span />, BatchToggle: () => <span /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -40,8 +41,6 @@ const show = (run: RunState) =>
 	);
 const done = (result: Ranking): RunState => ({ status: 'done', runId: 1, result });
 
-const activePane = (container: HTMLElement) =>
-	[...container.querySelectorAll<HTMLElement>('[data-testid="tab-pane"]')].find(pane => !pane.hidden && !pane.hasAttribute('inert'))!;
 const rowIds = (container: HTMLElement) =>
 	within(activePane(container))
 		.getAllByTestId('upgrades-result-row')
@@ -54,7 +53,10 @@ const tick = (container: HTMLElement, name: string) => fireEvent.click(within(co
 
 const faceguard: RankedItem = {
 	...fixtureRow(10),
-	setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
+	setContext: {
+		...fixtureRow(10).setContext!,
+		futureBonuses: [{ threshold: 2, piecesNeeded: 1, sameGearDps: 20, sameGearSe: 1, bonusGearDps: 24.46, pieces: [], breaks: [] }],
+	},
 };
 const WITH_POTENTIAL = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.map(row => (row.itemId === faceguard.itemId ? faceguard : row)) };
 const ahead = (ids: number[], first: number, second: number) => ids.indexOf(first) < ids.indexOf(second);
@@ -141,13 +143,7 @@ describe('UpgradesResults view toggles', () => {
 	});
 });
 
-const tabLabels = (container: HTMLElement) =>
-	within(within(container).getByTestId('upgrades-results-subtabs'))
-		.getAllByRole('tab')
-		.map(tab => tab.textContent);
 const tabNames = (container: HTMLElement) => tabLabels(container).map(label => label?.replace(/ \(\d+\)$/, ''));
-const clickTab = (container: HTMLElement, label: string) =>
-	fireEvent.click(within(within(container).getByTestId('upgrades-results-subtabs')).getByRole('tab', { name: new RegExp(`^${label}`) }));
 const openSourcesDialog = (container: HTMLElement) => fireEvent.click(within(container).getByRole('button', { name: 'Filter by source' }));
 const closeSourcesDialog = () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter by source' })).getByRole('button', { name: 'Close' }));
 const untickSource = (key: string) =>

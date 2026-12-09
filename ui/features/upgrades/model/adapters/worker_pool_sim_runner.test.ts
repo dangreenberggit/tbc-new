@@ -14,43 +14,38 @@ vi.mock('@sim/workers/worker_pool', async importOriginal => ({
 	},
 }));
 
-const { DEFAULT_WORKER_COUNT, resetWorkerPoolForTests, workerCountFor, WorkerPoolSimRunner } = await import('./worker_pool_sim_runner');
+const { resetWorkerPoolForTests, workerCountFor, WorkerPoolSimRunner } = await import('./worker_pool_sim_runner');
 type RunnerEnv = import('./worker_pool_sim_runner').RunnerEnv;
 
-const env = (stored: string | null, overrides: Partial<RunnerEnv> = {}): RunnerEnv => ({
-	storageRead: () => stored,
-	hardwareConcurrency: 16,
-	deviceMemoryGiB: 64,
-	...overrides,
-});
+const env = (overrides: Partial<RunnerEnv> = {}): RunnerEnv => ({ hardwareConcurrency: 16, deviceMemoryGiB: 64, ...overrides });
 
 describe('workerCountFor', () => {
-	it('treats no choice as the default, capped by the cores', () => {
-		expect(workerCountFor(env(null))).toBe(DEFAULT_WORKER_COUNT);
-		expect(workerCountFor(env(null, { hardwareConcurrency: 3 }))).toBe(3);
-	});
-
-	it('gives the default, uncapped, when the setting cannot be read', () => {
-		const throwing = env(null, {
-			storageRead: () => {
-				throw new Error('storage blocked');
-			},
-		});
-		expect(workerCountFor(throwing)).toBe(DEFAULT_WORKER_COUNT);
-		expect(workerCountFor(env('"many"', { hardwareConcurrency: 2 }))).toBe(DEFAULT_WORKER_COUNT);
+	it.each([
+		[2, 1, 1],
+		[3, 1, 1],
+		[4, 2, 2],
+		[5, 2, 2],
+		[6, 3, 3],
+		[7, 3, 3],
+		[8, 4, 4],
+		[20, 4, 4],
+		[1, 0, 1],
+		[undefined, 0, 1],
+	])('with %s cores and the setting the page saves for them, %i, runs %i workers', (cores, setting, workers) => {
+		expect(workerCountFor(setting, env({ hardwareConcurrency: cores, deviceMemoryGiB: undefined }))).toBe(workers);
 	});
 
 	it('gives one worker for Off and for one', () => {
-		expect(workerCountFor(env('0'))).toBe(1);
-		expect(workerCountFor(env('1'))).toBe(1);
+		expect(workerCountFor(0, env())).toBe(1);
+		expect(workerCountFor(1, env())).toBe(1);
 	});
 
 	it('caps a larger choice by the cores and the memory, with a floor of two', () => {
-		expect(workerCountFor(env('6'))).toBe(6);
-		expect(workerCountFor(env('6', { hardwareConcurrency: 3 }))).toBe(3);
-		expect(workerCountFor(env('6', { hardwareConcurrency: 1 }))).toBe(2);
-		expect(workerCountFor(env('6', { deviceMemoryGiB: 1 }))).toBe(2);
-		expect(workerCountFor(env('6', { deviceMemoryGiB: undefined }))).toBe(4);
+		expect(workerCountFor(6, env())).toBe(6);
+		expect(workerCountFor(6, env({ hardwareConcurrency: 3 }))).toBe(3);
+		expect(workerCountFor(6, env({ hardwareConcurrency: 1 }))).toBe(2);
+		expect(workerCountFor(6, env({ deviceMemoryGiB: 1 }))).toBe(2);
+		expect(workerCountFor(6, env({ deviceMemoryGiB: undefined }))).toBe(4);
 	});
 });
 

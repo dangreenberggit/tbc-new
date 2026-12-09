@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-	bonusOf,
+	brk,
 	bsvDps,
 	COPY_OFFSET,
 	expectNear,
@@ -15,9 +15,6 @@ import {
 	type ScenarioRanking,
 	SET_KEPT_OFFSET,
 	setSkipLines,
-	simFailedLine,
-	TH_FOUR,
-	TH_FOUR_POOL,
 	thRow,
 	THUNDERHEART,
 	wornGear,
@@ -37,7 +34,6 @@ const rungThreeFails: Scenario = {
 		{ itemId: NEUTRAL.chest[0], slot: 'chest' },
 		{ itemId: NEUTRAL.hands[0], slot: 'hands' },
 	],
-	measureSetBonuses: true,
 	reportsSetBonuses: true,
 	failWhen: ids => ids.includes(SET_KEPT_OFFSET + MALORNE.chest) && ids.includes(COPY_OFFSET + MALORNE.hands),
 };
@@ -49,7 +45,7 @@ const malorneBreakCounts = (r: ScenarioRanking): number[] => {
 	}
 	for (const row of r.items) {
 		const ctx = row.setContext;
-		for (const b of [...(ctx?.singleBreaks ?? []), ...(ctx?.commitBreaks ?? []), ...(ctx?.futureBonuses ?? []).flatMap(f => f.breaks ?? [])]) {
+		for (const b of [...(ctx?.singleBreaks ?? []), ...(ctx?.futureBonuses ?? []).flatMap(f => f.breaks ?? [])]) {
 			if (b.setId === 640) counts.add(b.threshold);
 		}
 	}
@@ -57,7 +53,7 @@ const malorneBreakCounts = (r: ScenarioRanking): number[] => {
 };
 
 describe('unmeasured set values', () => {
-	it('with no break-free pair the worn-1 4pc net stays unset; the bonus-gear rule credits the rows from their bonus gear', async () => {
+	it('with the 2pc one piece away, the bonus-gear rule credits the rows from their bonus gear', async () => {
 		const { ranking: r } = await runScenario({
 			worn: wornGear(
 				{
@@ -74,14 +70,9 @@ describe('unmeasured set values', () => {
 				{ itemId: NEUTRAL.head[0], slot: 'head' },
 				{ itemId: NEUTRAL.chest[0], slot: 'chest' },
 			],
-			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3140, 0.5);
-		const th4 = bonusOf(r, 676, 4);
-		expect(th4!.selfConfound).toEqual({ threshold: 2 });
-		expectNear(th4!.bonusDps!, 20, 0.5);
 		expectNear(bsvDps(r, 640, 2)!, 40, 0.5);
-		expect(th4!.bonusDpsNet).toBeUndefined();
 		for (const [id, d, credit] of [
 			[THUNDERHEART.head, 110, 280],
 			[THUNDERHEART.chest, 110, 280],
@@ -93,7 +84,6 @@ describe('unmeasured set values', () => {
 				[3, true],
 				[4, false],
 			]);
-			expect(future[1]!.dps).toBeUndefined();
 			expect(future[1]!.bonusGearDps).toBeCloseTo(390, 9);
 			expect(row.deltaDps).toBeCloseTo(d, 9);
 			expect(rankableSetPotential(row, FLOOR)).toBeCloseTo(credit, 9);
@@ -101,7 +91,7 @@ describe('unmeasured set values', () => {
 		}
 	});
 
-	it('a failed count the bonus list names is a break with no value, so no bonus that loses it gets a net', async () => {
+	it('a failed count the bonus list names is a break with no value', async () => {
 		const { ranking: r } = await runScenario(rungThreeFails);
 		expect((r.wornSetLadder ?? []).filter(e => e.setId === 640).map(e => [e.count, e.counted])).toEqual([
 			[2, true],
@@ -109,13 +99,7 @@ describe('unmeasured set values', () => {
 			[4, true],
 		]);
 		expect(bsvDps(r, 640, 4)).toBeUndefined();
-		const th2 = bonusOf(r, 676, 2)!;
-		expect(th2.bonusDps).toBeCloseTo(120, 9);
-		expect(th2.breaks?.map(b => [b.setId, b.threshold])).toEqual([[640, 4]]);
-		expect(th2.bonusDpsNet).toBeUndefined();
-		const th4 = bonusOf(r, 676, 4)!;
-		expect(th4.bonusDps).toBeCloseTo(180, 9);
-		expect(th4.bonusDpsNet).toBeUndefined();
+		expect((thRow(r, THUNDERHEART.chest).setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 640, threshold: 4, dps: undefined }]);
 	});
 
 	it('a runner with no bonus list counts every failed count as a break', async () => {
@@ -126,21 +110,6 @@ describe('unmeasured set values', () => {
 			[4, true],
 		]);
 		expect(malorneBreakCounts(r)).toEqual([2, 3, 4]);
-	});
-
-	it('a 4pc whose 2pc sim failed keeps its package value but gets no bonus value', async () => {
-		const { ranking: r } = await runScenario({
-			worn: wornGear({}),
-			pool: TH_FOUR_POOL,
-			measureSetBonuses: true,
-			failWhen: ids => ids.filter(id => (TH_FOUR as readonly number[]).includes(id)).length === 2,
-		});
-		expect(bonusOf(r, 676, 2)?.unmeasured).toBe('sim-failed');
-		expect(setSkipLines(r)).toContainEqual(simFailedLine(2));
-		const th4 = bonusOf(r, 676, 4)!;
-		expect(th4.packageDeltaDps).toBeCloseTo(530, 9);
-		expect(th4.bonusDps).toBeUndefined();
-		expect(th4.bonusDpsNet).toBeUndefined();
 	});
 
 	it('when the bonus list cannot be read either, no failed count is a break, and lines give both errors', async () => {

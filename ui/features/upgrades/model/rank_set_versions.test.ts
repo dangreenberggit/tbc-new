@@ -26,6 +26,7 @@ import {
 	type SpecRun,
 	V_BONUS_HIT,
 } from '../testing/meta_repair_runs';
+import { quiet } from '../testing/quiet';
 import { candidateSwapPreRepair, candidateSwapWithRepairs } from './engine/gear-swap';
 import type { PlayerStatsObservation, RaidSimRequest } from './engine/seams/sim-runner';
 import type { SetScreenMode } from './engine/set-screen';
@@ -103,7 +104,6 @@ function brRun(bonusHit: number, extra: Partial<SpecRun> = {}, read?: (req: Raid
 	let call = 0;
 	return runSpec({
 		pool: BR_POOL,
-		measureSetBonuses: true,
 		setScreenMode: 'on',
 		dps: brDps,
 		controller: new AbortController(),
@@ -176,13 +176,11 @@ describe('set versions get their own repair', () => {
 		'a gem repair that fails on a set version skips that set bonus, as on its own build (set screen %s)',
 		async setScreenMode => {
 			repairFault.belowRemaining = -500;
-			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			let run;
 			try {
-				run = await brRun(1000, { setScreenMode });
+				run = await quiet(() => brRun(1000, { setScreenMode }));
 			} finally {
 				repairFault.belowRemaining = undefined;
-				warn.mockRestore();
 			}
 			expect(run.ranking.complete).toBe(true);
 			expect(run.ranking.substitutions).toContainEqual({
@@ -200,13 +198,11 @@ describe('set versions get their own repair', () => {
 		async setScreenMode => {
 			repairFault.belowRemaining = -500;
 			repairFault.fired = 0;
-			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			let run;
 			try {
-				run = await brRun(1000, { setScreenMode });
+				run = await quiet(() => brRun(1000, { setScreenMode }));
 			} finally {
 				repairFault.belowRemaining = undefined;
-				warn.mockRestore();
 			}
 			expect(repairFault.fired).toBeGreaterThan(0);
 			expect(run.ranking.complete).toBe(true);
@@ -224,10 +220,8 @@ describe('set versions get their own repair', () => {
 			baselineHitPercent: BASELINE_HIT_PERCENT,
 			bonusHit: { [BURNING_RAGE]: 20 },
 		});
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		let run;
-		try {
-			run = await brRun(
+		const run = await quiet(async warn => {
+			const result = await brRun(
 				20,
 				{
 					controller,
@@ -243,9 +237,8 @@ describe('set versions get their own repair', () => {
 			);
 			const versionWarnings = warn.mock.calls.filter(args => String(args[0]).startsWith('[upgrades] meta repair: set version'));
 			expect(versionWarnings).toHaveLength(0);
-		} finally {
-			warn.mockRestore();
-		}
+			return result;
+		});
 		expect(controller.signal.aborted).toBe(true);
 		expect(readsAfterAbort).toBe(0);
 		expect(run.ranking.complete).toBe(false);
@@ -276,7 +269,6 @@ describe('set versions get their own repair', () => {
 		const four = row.setContext?.futureBonuses?.find(f => f.threshold === 4);
 		expect(four?.bonusGearDps).toBeDefined();
 		expect(four?.bonusOffDps).toBeDefined();
-		expect(s.run.ranking.setBonusOffSims?.skippedIncrements).toBe(0);
 		const keys = s.run.statsRequests.map(gearKey);
 		expect(new Set(keys).size).toBe(keys.length);
 	});
@@ -311,6 +303,5 @@ describe('set versions get their own repair', () => {
 		const four = row.setContext?.futureBonuses?.find(f => f.threshold === 4);
 		expect(four?.bonusGearDps).toBeDefined();
 		expect(four?.bonusOffDps).toBeUndefined();
-		expect(s.run.ranking.setBonusOffSims?.skippedIncrements).toBe(1);
 	});
 });

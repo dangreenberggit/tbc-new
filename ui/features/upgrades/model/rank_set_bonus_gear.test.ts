@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+	bonusGearSimCount,
 	bonusOf,
 	brk,
 	CHEST_SLOT,
@@ -43,15 +44,14 @@ import {
 	setBonusSubLine,
 	setCreditUnmeasured,
 	setPotentialIncrements,
-	type SetPotentialTerm,
 	setPotentialTerms,
 } from './engine/set-potential';
 import { SIM_ORDER } from './engine/slots';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
-function outcomeTerms(row: Pick<ScenarioRow, 'setContext'>) {
-	return setPotentialTerms(row.setContext, FLOOR).terms.filter((t): t is OutcomeTerm => t.kind === 'outcome');
+function termsOf(row: Pick<ScenarioRow, 'setContext'>) {
+	return setPotentialTerms(row.setContext, FLOOR).terms;
 }
 
 function incrementsOf(row: Pick<ScenarioRow, 'setContext'>) {
@@ -64,8 +64,6 @@ function incrementsOf(row: Pick<ScenarioRow, 'setContext'>) {
 	]);
 }
 
-type OutcomeTerm = Extract<SetPotentialTerm, { kind: 'outcome' }>;
-
 const WRIST_SLOT = SIM_ORDER.indexOf('wrist');
 
 describe('set rows valued by simmed gear', () => {
@@ -77,26 +75,15 @@ describe('set rows valued by simmed gear', () => {
 			setBonuses: { ...SET_BONUSES, 626: { b2: 0, b4: 0 } },
 			interactions: [{ ids: Object.values(JUSTICAR), dps: 17 }],
 		};
-		const off = await runScenario(scenario);
-		const on = await runScenario({
-			...scenario,
-			measureSetBonuses: true,
-		});
-		expect(bonusOf(off.ranking, 626, 4)?.bonusDps).toBeCloseTo(17, 9);
+		const on = await runScenario(scenario);
 		for (const t of [2, 3, 4]) {
 			const b = bonusOf(on.ranking, 626, t);
 			expect(b?.sameGearDps).toBe(0);
 			expect(b?.belowNoise).toBe(true);
-			expect(b?.bonusDps).toBeUndefined();
 		}
 		const justicarIds = new Set<number>(Object.values(JUSTICAR));
 		expect(on.calls.filter(ids => !ids.some(id => id >= COPY_OFFSET) && ids.filter(id => justicarIds.has(id)).length >= 2)).toEqual([]);
-		expect(on.ranking.bonusGearSims).toEqual({
-			partnerRule: 'close-calls',
-			gears: 0,
-			simmed: 0,
-			fromStore: 0,
-		});
+		expect(bonusGearSimCount(on)).toBe(0);
 		for (const id of Object.values(JUSTICAR)) {
 			expect(rankableSetPotential(thRow(on.ranking, id), FLOOR)).toBe(0);
 		}
@@ -108,7 +95,6 @@ describe('set rows valued by simmed gear', () => {
 		expect(bonusOf(r, 676, 4)?.sameGearDps).toBeCloseTo(80, 9);
 		expect(bonusOf(r, 676, 3)?.belowNoise).toBe(true);
 		const hands = thRow(r, THUNDERHEART.hands);
-		expect(hands.setContext?.usesBonusGear).toBe(true);
 		expect(hands.setContext?.singleDeltaDps).toBeCloseTo(100, 9);
 		expect(futureOf(hands, 4)?.bonusGearDps).toBeCloseTo(490, 9);
 		expect(futureOf(hands, 3)?.belowNoise).toBe(true);
@@ -116,8 +102,7 @@ describe('set rows valued by simmed gear', () => {
 		const credit = rankableSetPotential(hands, FLOOR);
 		expect(credit).toBeCloseTo(390, 9);
 		expect(hands.deltaDps + credit).toBeCloseTo(490, 9);
-		expect(bonusOf(r, 676, 4)?.packageDeltaDps).toBeCloseTo(490, 9);
-		expect(outcomeTerms(hands).map(t => [t.threshold, t.isCredited])).toEqual([
+		expect(termsOf(hands).map(t => [t.threshold, t.isCredited])).toEqual([
 			[2, false],
 			[4, true],
 		]);
@@ -128,7 +113,7 @@ describe('set rows valued by simmed gear', () => {
 		for (const id of TH_FOUR) {
 			const row = thRow(r, id);
 			const c = rankableSetPotential(row, FLOOR);
-			const credited = outcomeTerms(row).find(t => t.isCredited)!;
+			const credited = termsOf(row).find(t => t.isCredited)!;
 			expect(row.deltaDps + c).toBeCloseTo(credited.bonusGearDps, 6);
 		}
 	});
@@ -143,7 +128,7 @@ describe('set rows valued by simmed gear', () => {
 			]),
 		});
 		const hands = thRow(r, THUNDERHEART.hands);
-		expect(outcomeTerms(hands).map(t => [t.threshold, t.isCredited])).toEqual([
+		expect(termsOf(hands).map(t => [t.threshold, t.isCredited])).toEqual([
 			[2, true],
 			[4, false],
 		]);
@@ -157,7 +142,6 @@ describe('set rows valued by simmed gear', () => {
 		const { ranking: r } = await runScenario({
 			worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 			pool: TH_FOUR_POOL,
-			measureSetBonuses: true,
 		});
 		expect(sortedIds(bonusOf(r, 676, 2)?.packageItemIds)).toEqual([THUNDERHEART.chest, THUNDERHEART.shoulder]);
 		const hands = thRow(r, THUNDERHEART.hands);
@@ -165,7 +149,7 @@ describe('set rows valued by simmed gear', () => {
 		const credit = rankableSetPotential(hands, FLOOR);
 		expect(credit).toBeCloseTo(430, 9);
 		expect(hands.deltaDps + credit).toBeCloseTo(490, 9);
-		expect(outcomeTerms(hands).find(t => t.isCredited)?.threshold).toBe(4);
+		expect(termsOf(hands).find(t => t.isCredited)?.threshold).toBe(4);
 	});
 
 	it('a row outside the groups moves one for one with its own value', async () => {
@@ -187,7 +171,6 @@ describe('set rows valued by simmed gear', () => {
 		const base: Scenario = {
 			worn: wornGear({}),
 			pool: TH_FOUR_POOL,
-			measureSetBonuses: true,
 		};
 		const failedCheck = await runScenario({
 			...base,
@@ -223,7 +206,6 @@ describe('set rows valued by simmed gear', () => {
 		const { ranking: r, calls } = await runScenario({
 			worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 			pool: [...TH_FOUR_POOL, { itemId: THUNDERHEART.wrist, slot: 'wrist' }],
-			measureSetBonuses: true,
 		});
 		const three = bonusOf(r, 676, 3);
 		expect(three?.sameGearDps).toBe(0);
@@ -244,9 +226,7 @@ describe('set rows valued by simmed gear', () => {
 		expect(threeGear.filter(ids => ids[SHOULDER_SLOT] === THUNDERHEART.shoulder)).toEqual([]);
 		for (const id of [THUNDERHEART.shoulder, THUNDERHEART.chest, THUNDERHEART.wrist, THUNDERHEART.hands]) {
 			const row = thRow(r, id);
-			expect(row.setContext?.commitPackageDeltaDps).toBeCloseTo(490, 9);
-			expect((row.setContext?.packages ?? []).map(p => p.threshold)).toEqual([2, 4]);
-			expect(outcomeTerms(row).map(t => t.threshold)).toEqual([2, 4]);
+			expect(termsOf(row).map(t => t.threshold)).toEqual([2, 4]);
 		}
 	});
 
@@ -256,13 +236,12 @@ describe('set rows valued by simmed gear', () => {
 			pool: setPool(PRIMAL_INTENT),
 			itemValue: withValues(Object.values(PRIMAL_INTENT).map(id => [id, 100] as const)),
 			setBonuses: { ...SET_BONUSES, 619: { b2: 0, b3: 25, b4: 0 } },
-			measureSetBonuses: true,
 		});
 		const chest = thRow(r, PRIMAL_INTENT.chest);
 		expect(futureOf(chest, 2)?.belowNoise).toBe(true);
 		expect(canBeCredited(futureOf(chest, 3)!, FLOOR)).toBe(true);
 		expect(futureOf(chest, 3)?.bonusGearDps).toBeCloseTo(325, 9);
-		expect(outcomeTerms(chest).find(t => t.isCredited)?.threshold).toBe(3);
+		expect(termsOf(chest).find(t => t.isCredited)?.threshold).toBe(3);
 		expect(rankableSetPotential(chest, FLOOR)).toBeCloseTo(225, 9);
 	});
 
@@ -275,7 +254,6 @@ describe('set rows valued by simmed gear', () => {
 			],
 			itemValue: withValues(Object.values(CRYSTALFORGE).map(id => [id, 100] as const)),
 			setBonuses: { ...SET_BONUSES, 629: { b2: 30, b4: 0 } },
-			measureSetBonuses: true,
 			failWhen: ids => ids.includes(COPY_OFFSET + CRYSTALFORGE.chest) && ids.includes(CRYSTALFORGE.hands) && !ids.includes(CRYSTALFORGE.legs),
 		});
 		expect(ranking.crossingChecks).toEqual([{ setId: 629, count: 2, itemId: CRYSTALFORGE.hands, cleared: false }]);
@@ -292,7 +270,6 @@ describe('set rows valued by simmed gear', () => {
 				],
 				itemValue: withValues(Object.values(CRYSTALFORGE).map(id => [id, 100] as const)),
 				setBonuses: { ...SET_BONUSES, 629: { b2, b4: 0 } },
-				measureSetBonuses: true,
 			});
 		const yes = (await crystalforge(30)).ranking;
 		expect(yes.crossingChecks).toEqual([
@@ -322,7 +299,6 @@ describe('set rows valued by simmed gear', () => {
 			pool: [{ itemId: PRIMAL_INTENT.waist, slot: 'waist' }],
 			itemValue: withValues(Object.values(PRIMAL_INTENT).map(id => [id, 100] as const)),
 			setBonuses: { ...SET_BONUSES, 619: { b2: 0, b3: 25, b4: 0 } },
-			measureSetBonuses: true,
 		});
 		const waist = thRow(pi, PRIMAL_INTENT.waist);
 		expect(waist.setContext?.crossesThreshold).toBe(true);
@@ -335,7 +311,6 @@ describe('set rows valued by simmed gear', () => {
 			pool: setPool(CRYPTSTALKER),
 			itemValue: withValues(Object.values(CRYPTSTALKER).map(id => [id, 100] as const)),
 			setBonuses: { ...SET_BONUSES, 530: { b2: 10, b4: 20, b6: 30, b8: 40 } },
-			measureSetBonuses: true,
 		});
 		expect((r.setBonuses ?? []).filter(b => b.setId === 530).map(b => [b.threshold, b.belowNoise ?? false, b.sameGearDps])).toEqual([
 			[2, false, 10],
@@ -347,7 +322,7 @@ describe('set rows valued by simmed gear', () => {
 			[8, false, 40],
 		]);
 		const hands = thRow(r, CRYPTSTALKER.hands);
-		expect(outcomeTerms(hands).find(t => t.isCredited)?.threshold).toBe(8);
+		expect(termsOf(hands).find(t => t.isCredited)?.threshold).toBe(8);
 		expect(rankableSetPotential(hands, FLOOR)).toBeCloseTo(800, 9);
 	});
 
@@ -382,7 +357,6 @@ describe('set rows valued by simmed gear', () => {
 				[THUNDERHEART.shoulder, 110],
 				[THUNDERHEART.chest, 110],
 			]),
-			measureSetBonuses: true,
 		};
 		const legs = thRow((await runScenario(scenario)).ranking, THUNDERHEART.legs);
 		expect(futureOf(legs, 4)?.pieces?.map(p => p.itemId)).toEqual([THUNDERHEART.chest, THUNDERHEART.wrist, THUNDERHEART.waist]);
@@ -390,13 +364,11 @@ describe('set rows valued by simmed gear', () => {
 		expect(futureOf(legs, 4)?.bonusGearDps).toBeCloseTo(540, 9);
 	});
 
-	it('the partner rule is close-calls, has no cache key, and sims each close partner set once', async () => {
+	it('the partner rule is close-calls, sims each close partner set once, and sims none again on a second run', async () => {
 		const store = new MemoryStore();
 		const first = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
-		expect(first.ranking.contentHash).not.toContain('"partnerRule"');
 		const again = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
 		expect(again.runCount).toBe(0);
-		expect(again.ranking.contentHash).toBe(first.ranking.contentHash);
 		for (const partner of [
 			{ chest: THUNDERHEART.chest },
 			{ chest: MALORNE.chest, hands: THUNDERHEART.hands },
@@ -424,16 +396,15 @@ describe('set rows valued by simmed gear', () => {
 				[THUNDERHEART.waist, 120],
 				[THUNDERHEART.hands, 110],
 			]),
-			measureSetBonuses: true,
 		});
 		const legs = thRow(r, THUNDERHEART.legs);
-		const outcomes = outcomeTerms(legs);
-		expect(outcomes.map(t => [t.threshold, t.pieces.map(p => p.itemId)])).toEqual([
+		const terms = termsOf(legs);
+		expect(terms.map(t => [t.threshold, t.pieces.map(p => p.itemId)])).toEqual([
 			[2, [THUNDERHEART.hands]],
 			[4, [THUNDERHEART.chest, THUNDERHEART.wrist, THUNDERHEART.waist]],
 		]);
-		expect(outcomes.map(t => t.bonusGearDps)).toEqual([260, 510]);
-		expect(outcomes.map(t => t.isCredited)).toEqual([false, true]);
+		expect(terms.map(t => t.bonusGearDps)).toEqual([260, 510]);
+		expect(terms.map(t => t.isCredited)).toEqual([false, true]);
 		expect(rankableSetPotential(legs, FLOOR)).toBeCloseTo(510 - 100, 9);
 		expect(setPotentialIncrements(legs.setContext, FLOOR)).toBeNull();
 	});

@@ -398,22 +398,6 @@ describe('run progress tracker, pure', () => {
 		});
 	});
 
-	describe('when the estimate is shown', () => {
-		it('hides the estimate from a Stop on', () => {
-			const t = tracker();
-			t.observe(sim(1, 100, 63), 0);
-			startClock(t, 0);
-			endSims(t, ids('s', 19), 1_900);
-			t.observe(sim(20, 100, 63), 1_900);
-			expect(t.view().remainingMs).toBeDefined();
-			t.noteStop();
-			expect(t.view().remainingMs).toBeUndefined();
-			t.observe(sim(21, 100), 2_000);
-			t.observe(RANKING, 2_100);
-			expect(t.view().remainingMs).toBeUndefined();
-		});
-	});
-
 	describe('the time left shown, smoothed from the estimate', () => {
 		it("shows the estimate a second after the stage's first one, then moves at most once a second", () => {
 			const t = tracker(4);
@@ -454,16 +438,21 @@ describe('run progress tracker, pure', () => {
 			expect(t.view().shownRemainingMs!).toBeGreaterThan(20 * candidates);
 		});
 
-		it('hides the shown figure from a Stop on', () => {
+		it('hides the estimate and the shown figure from a Stop on', () => {
 			const t = tracker();
 			t.observe(sim(1, 100, 63), 0);
 			startClock(t, 0);
 			endSims(t, ids('s', 19), 1_900);
 			t.observe(sim(20, 100, 63), 1_900);
+			expect(t.view().remainingMs).toBeDefined();
 			t.observeIterations('x', 500, 1_000, 2_900);
 			expect(t.view().shownRemainingMs).toBeDefined();
 			t.noteStop();
+			expect(t.view().remainingMs).toBeUndefined();
 			expect(t.view().shownRemainingMs).toBeUndefined();
+			t.observe(sim(21, 100), 3_000);
+			t.observe(RANKING, 3_100);
+			expect(t.view().remainingMs).toBeUndefined();
 		});
 
 		it('never goes up over a run of uneven sims, where the estimate goes up and down', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-	bonusOf,
 	brk,
 	bsvDps,
 	CRYPTSTALKER,
@@ -9,12 +8,12 @@ import {
 	FLOOR,
 	futB,
 	MALORNE,
-	netOf,
 	NEUTRAL,
 	PRIMAL_INTENT,
 	PURSUIT,
 	runScenario,
 	type ScenarioRanking,
+	type ScenarioRow,
 	SET_BONUSES,
 	setPool,
 	thRow,
@@ -23,17 +22,14 @@ import {
 	withSetValues,
 	wornGear,
 } from '../testing/set_bonus_scenario';
-import { rankableSetPotential, type SetPotentialTerm, setPotentialTerms } from './engine/set-potential';
-
-type OutcomeTerm = Extract<SetPotentialTerm, { kind: 'outcome' }>;
+import { rankableSetPotential, setPotentialTerms } from './engine/set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const wornSetCountsOf = (ranking: ScenarioRanking, setId: number) =>
 	(ranking.wornSetLadder ?? []).filter(e => e.setId === setId).map(e => [e.count, e.dps === undefined ? undefined : Math.round(e.dps), e.counted]);
 
-const pkgBreaks = (ranking: ScenarioRanking, setId: number, threshold: number) =>
-	(bonusOf(ranking, setId, threshold)?.breaks ?? []).map(b => [b.setId, b.threshold]);
+const futureBreaks = (row: ScenarioRow) => (row.setContext?.futureBonuses ?? []).map(f => [f.threshold, (f.breaks ?? []).map(b => [b.setId, b.threshold])]);
 
 describe('set breaks with no list', () => {
 	it('a worn bonus from a set no hand-kept table lists is measured and charged', async () => {
@@ -47,7 +43,6 @@ describe('set breaks with no list', () => {
 			}),
 			itemValue: withSetValues(Object.values(MALORNE)),
 			setBonuses: { ...SET_BONUSES, 659: { b2: 30, b4: 20 } },
-			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3050, 0.5);
 		expect(wornSetCountsOf(r, 659)).toEqual([
@@ -58,13 +53,6 @@ describe('set breaks with no list', () => {
 		expectNear(bsvDps(r, 659, 4)!, 20, 0.5);
 		expectNear(bsvDps(r, 659, 2)!, 30, 0.5);
 		expect(bsvDps(r, 659, 3)).toBeUndefined();
-		expect(pkgBreaks(r, 640, 2)).toEqual([[659, 4]]);
-		expect(pkgBreaks(r, 640, 4)).toEqual([
-			[659, 4],
-			[659, 2],
-		]);
-		expectNear(netOf(r, 640, 2)!, 40, 0.5);
-		expectNear(netOf(r, 640, 4)!, 70, 0.5);
 		const mantle = thRow(r, MALORNE.shoulder);
 		expectNear(mantle.deltaDps, 80, 0.5);
 		expect((mantle.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 659, threshold: 4, dps: 20 }]);
@@ -72,14 +60,12 @@ describe('set breaks with no list', () => {
 			{
 				threshold: 2,
 				piecesNeeded: 2,
-				dps: 40,
 				breaks: [{ setId: 659, threshold: 4, dps: 20 }],
 			},
-			{ threshold: 3, piecesNeeded: 3, dps: undefined, breaks: [] },
+			{ threshold: 3, piecesNeeded: 3, breaks: [] },
 			{
 				threshold: 4,
 				piecesNeeded: 4,
-				dps: 70,
 				breaks: [
 					{ setId: 659, threshold: 4, dps: 20 },
 					{ setId: 659, threshold: 2, dps: 30 },
@@ -88,8 +74,7 @@ describe('set breaks with no list', () => {
 		]);
 		const credit = rankableSetPotential(mantle, FLOOR);
 		expect(credit).toBeCloseTo(380, 9);
-		expect(mantle.deltaDps + credit).toBeCloseTo(bonusOf(r, 640, 4)!.packageDeltaDps!, 9);
-		const outcomes = setPotentialTerms(mantle.setContext, FLOOR).terms.filter((t): t is OutcomeTerm => t.kind === 'outcome');
+		const outcomes = setPotentialTerms(mantle.setContext, FLOOR).terms;
 		expect(outcomes.map(t => [t.threshold, t.isCredited])).toEqual([
 			[2, false],
 			[4, true],
@@ -109,7 +94,6 @@ describe('set breaks with no list', () => {
 				{ itemId: NEUTRAL.chest[0], slot: 'chest' },
 			],
 			setBonuses: { ...SET_BONUSES, 619: { b2: 0, b3: 25, b4: 0 } },
-			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3025, 0.5);
 		expect(wornSetCountsOf(r, 619)).toEqual([
@@ -132,7 +116,6 @@ describe('set breaks with no list', () => {
 			],
 			setBonuses: { ...SET_BONUSES, 586: { b2: 40, b4: 0 } },
 			idEffects: new Map([[PURSUIT.hands, 15]]),
-			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3055, 0.5);
 		expect(wornSetCountsOf(r, 586)).toEqual([[2, 40, true]]);
@@ -156,7 +139,6 @@ describe('set breaks with no list', () => {
 				...SET_BONUSES,
 				530: { b2: 10, b4: 20, b6: 30, b8: 40 },
 			},
-			measureSetBonuses: true,
 		});
 		expectNear(r.baseline.dps, 3100, 0.5);
 		expect(wornSetCountsOf(r, 530)).toEqual([
@@ -172,13 +154,17 @@ describe('set breaks with no list', () => {
 			const row = thRow(r, id);
 			expectNear(row.deltaDps, 60, 0.5);
 			expect((row.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 530, threshold: 8, dps: 40 }]);
+			expect(futureBreaks(row)).toEqual([
+				[2, [[530, 8]]],
+				[3, []],
+				[
+					4,
+					[
+						[530, 8],
+						[530, 6],
+					],
+				],
+			]);
 		}
-		expect(pkgBreaks(r, 676, 2)).toEqual([[530, 8]]);
-		expect(pkgBreaks(r, 676, 4)).toEqual([
-			[530, 8],
-			[530, 6],
-		]);
-		expectNear(netOf(r, 676, 2)!, 50, 0.5);
-		expectNear(netOf(r, 676, 4)!, 80, 0.5);
 	});
 });

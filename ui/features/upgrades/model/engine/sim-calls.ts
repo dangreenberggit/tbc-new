@@ -4,10 +4,6 @@ import { type PlayerStatsObservation, type RaidSimRequest, simCacheKey, type Sim
 import { errorText, isSimFailure, type SimFailure } from './set-less-copies';
 import { type DpsSample, sampleOf } from './set-value';
 
-export function rankingCacheKey(contentHash: string): string {
-	return `ranking:${contentHash}`;
-}
-
 export async function readCachedSim(deps: Deps, req: RaidSimRequest, simVersion: string, opts: SimRunOpts): Promise<SimObservation | undefined> {
 	return asInternal(() => deps.store.get<SimObservation>(simStoreKey(req, simVersion, opts)));
 }
@@ -40,7 +36,7 @@ export async function simOrFailure(
 
 export type SimCounter = { simmed: number; fromStore: number };
 
-export type CountedSims = {
+export type DeltaSims = {
 	deps: Deps;
 	simVersion: string;
 	runOpts: SimRunOpts;
@@ -49,15 +45,13 @@ export type CountedSims = {
 
 export type DeltaSample = { deltaDps: number; se: number };
 
-export async function runCounted(sims: CountedSims, request: RaidSimRequest, counter: SimCounter, failure: string): Promise<DeltaSample | SimFailure> {
+export async function simDelta(sims: DeltaSims, request: RaidSimRequest, failure: string): Promise<DeltaSample | SimFailure> {
 	const { deps, baseline, runOpts } = sims;
 	const outcome = await simOrFailure(deps, request, sims.simVersion, runOpts);
 	if ('simError' in outcome) {
 		if (!deps.signal?.aborted) console.warn(failure, outcome.simError);
 		return { simError: errorText(outcome.simError) };
 	}
-	if (outcome.fromStore) counter.fromStore += 1;
-	else counter.simmed += 1;
 	const sample = sampleOf(outcome.observation, runOpts.iterations);
 	return {
 		deltaDps: sample.dps - baseline.dps,
@@ -66,16 +60,15 @@ export async function runCounted(sims: CountedSims, request: RaidSimRequest, cou
 }
 
 export async function simEachOnce(
-	sims: CountedSims,
+	sims: DeltaSims,
 	requests: ReadonlyMap<string, RaidSimRequest>,
-	counter: SimCounter,
 	failure: string,
 ): Promise<{ deltas: Map<string, DeltaSample>; errors: Map<string, string> }> {
 	const deltas = new Map<string, DeltaSample>();
 	const errors = new Map<string, string>();
 	await promisePool(
 		[...requests].map(([key, request]) => async () => {
-			const delta = await runCounted(sims, request, counter, failure);
+			const delta = await simDelta(sims, request, failure);
 			if (isSimFailure(delta)) errors.set(key, delta.simError);
 			else deltas.set(key, delta);
 		}),

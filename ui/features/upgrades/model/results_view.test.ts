@@ -138,7 +138,10 @@ describe('BiS-list rows below the cutoff', () => {
 			...altChest,
 			itemId: 900001,
 			name: 'Lightbringer Battlechest',
-			setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
+			setContext: {
+				...fixtureRow(10).setContext!,
+				futureBonuses: [{ threshold: 2, piecesNeeded: 1, sameGearDps: 20, sameGearSe: 1, bonusGearDps: 24.46, pieces: [], breaks: [] }],
+			},
 		};
 		const withPotential = resultsViewFor(
 			done({ ...WITH_BIS_BELOW, items: WITH_BIS_BELOW.items.map(row => (row.itemId === altChest.itemId ? credited : row)) }),
@@ -178,7 +181,10 @@ describe('stoppedView', () => {
 
 const faceguard: RankedItem = {
 	...fixtureRow(10),
-	setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 20.04, pieces: [], breaks: [] }] },
+	setContext: {
+		...fixtureRow(10).setContext!,
+		futureBonuses: [{ threshold: 2, piecesNeeded: 1, sameGearDps: 20, sameGearSe: 1, bonusGearDps: 24.46, pieces: [], breaks: [] }],
+	},
 };
 const WITH_POTENTIAL: Ranking = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.map(row => (row.itemId === faceguard.itemId ? faceguard : row)) };
 const done = (result: Ranking) => ({ status: 'done' as const, runId: 1, result });

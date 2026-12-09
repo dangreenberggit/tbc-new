@@ -30,7 +30,6 @@ import {
 	warlockRun,
 	wornWithMetaOff,
 } from '../testing/meta_repair_runs';
-import { canonicalJson } from './engine/content-hash';
 import { candidateSwapWithRepairs } from './engine/gear-swap';
 import type { PlayerStatsObservation } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
@@ -158,14 +157,6 @@ describe('the worn-gear repair uses the hit cap', () => {
 		).rejects.toMatchObject(SIM_FAILED_WORKER_DIED);
 		expect(reads).toBe(1);
 		expect(sims).toBe(0);
-	});
-
-	it('a run that reads stats is keyed apart from rankings whose worn repair used full weight', async () => {
-		const run = await runSpec({ pool: S_POOL, computeStats: gearHitReads() });
-		const hashed = JSON.parse(run.ranking.contentHash) as Record<string, unknown>;
-		expect(canonicalJson(hashed)).toBe(run.ranking.contentHash);
-		const { metaRepairHitCap: _, ...fullWeight } = hashed;
-		expect(canonicalJson(fullWeight)).not.toBe(run.ranking.contentHash);
 	});
 });
 

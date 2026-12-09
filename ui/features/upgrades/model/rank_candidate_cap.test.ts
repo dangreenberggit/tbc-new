@@ -1,52 +1,12 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import type { UIDatabase } from '@generated/proto/ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { characterFightKey, fightGearKey, RecordedGearSource } from '../testing/recorded_gear_source';
-import { specWeightRecords } from '../testing/spec_ep_weights';
-import type { PoolEntry } from './engine/pool';
+import { MAGE_CHAR, mageEntry, mageGearSource, mageSkeleton } from '../testing/mage_scenario';
+import { specWeightRecord } from '../testing/spec_ep_weights';
 import { rankUpgrades } from './engine/rank';
-import type { FightSummary, LoggedGear } from './engine/seams/gear-source';
-import type { RaidSimRequest, SimObservation, SimRunner } from './engine/seams/sim-runner';
+import type { SimObservation, SimRunner } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
-import { SIM_ORDER } from './engine/slots';
 
-vi.mock('@sim/proto/database', async importOriginal => {
-	const actual = await importOriginal<typeof import('@sim/proto/database')>();
-	const { UIDatabase } = await import('@generated/proto/ui');
-	const dbPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/database/db.json');
-	const proto = UIDatabase.fromJson(JSON.parse(readFileSync(dbPath, 'utf8')), { ignoreUnknownFields: true });
-	const db = new (actual.Database as unknown as new (proto: UIDatabase) => unknown)(proto);
-	return { ...actual, Database: { getSync: () => db } };
-});
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gear_sets/p3ArcaneSword.gear.json'), 'utf8')) as {
-	items: Array<{ id?: number; enchant?: number; gems?: number[] }>;
-};
-
-const ref = { region: 'US' as const, realm: 'synthetic', name: 'syn-mage' };
-const summary: FightSummary = { reportCode: 'synthetic-mage', fightId: 1, encounterName: 'Synthetic mage', route: 'ranked', confidence: 1 };
-const logged: LoggedGear = {
-	items: GEAR.items.map((item, i) => ({
-		id: item.id ?? 0,
-		slot: SIM_ORDER[i]!,
-		gems: item.gems ?? [],
-		...(item.enchant ? { enchant: item.enchant } : {}),
-	})),
-	talentPointsByTree: [51, 0, 0],
-	provenance: { reportCode: summary.reportCode, fightId: summary.fightId, sourceID: -1 },
-};
-
-const skeleton = {
-	raid: {
-		parties: [{ players: [{ name: 'synthetic', class: 'ClassMage', talentsString: '0-0-0', equipment: { items: GEAR.items.map(i => ({ ...i })) } }] }],
-	},
-	encounter: { duration: 180, targets: [{ level: 73 }] },
-} as unknown as RaidSimRequest;
+vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 const sim: SimRunner = {
 	version: async () => 'synthetic-1',
@@ -60,34 +20,22 @@ const sim: SimRunner = {
 	computeStats: async () => ({ stats: [], pseudoStats: new Array<number>(25).fill(0) }),
 };
 
-const entry = (itemId: number, slot: 'neck' | 'trinket'): PoolEntry => ({
-	itemId,
-	name: `item ${itemId}`,
-	slot,
-	phase: 3,
-	source: { kind: 'raid', zone: 'Black Temple' },
-});
-
 const WORN_TRINKET = 29370;
 const SCORES: Record<number, number> = { [WORN_TRINKET]: 50, 32349: 40, 32589: 30, 28762: 20 };
 
 describe('rankUpgrades: candidate cap', () => {
 	it('gives a worn item inside the first N no cap place', async () => {
 		const ranking = await rankUpgrades(
-			{ spec: 'mage', character: ref, maxPhase: 3, candidateCap: 2 },
+			{ spec: 'mage', character: MAGE_CHAR, maxPhase: 3, candidateCap: 2 },
 			{
-				gear: new RecordedGearSource({
-					fights: new Map([[characterFightKey(ref, 'mage'), [summary]]]),
-					gear: new Map([[fightGearKey(summary), logged]]),
-				}),
+				gear: mageGearSource(),
 				sim,
 				store: new MemoryStore(),
 				clock: () => new Date('2026-11-07T00:00:00Z'),
-				raidSimSkeleton: skeleton,
-				epWeights: specWeightRecords('mage').weights,
-				epPseudoWeights: {},
+				raidSimSkeleton: mageSkeleton(),
+				epWeights: specWeightRecord('mage'),
 				itemEp: itemId => SCORES[itemId] ?? 0,
-				pool: [entry(WORN_TRINKET, 'trinket'), entry(32349, 'neck'), entry(32589, 'neck'), entry(28762, 'neck')],
+				pool: [mageEntry(WORN_TRINKET, 'trinket'), mageEntry(32349, 'neck'), mageEntry(32589, 'neck'), mageEntry(28762, 'neck')],
 				concurrency: 1,
 			},
 		);

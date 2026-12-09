@@ -3,17 +3,12 @@ import { candidateSkipNote } from '../model/engine/run-notes';
 import type { StoppedRanking } from '../model/run_state';
 
 export const RANKING_FIXTURE: Ranking = {
-	contentHash: 'fixture:ret-p3-p2-trimmed',
 	cutoff: { absDps: 3 },
-	fight: { reportCode: 'current-page', fightId: 0, encounterName: 'Current page settings', route: 'report-events', confidence: 1 },
 	baseline: { dps: 2084.163576929428, stdev: 120.06955354097485, metaAdjusted: false },
 	assumptions: {
 		maxPhase: 3,
 		seeds: [11, 22, 33, 44, 55],
 		iterations: 3000,
-		race: 'RaceBloodElf',
-		presetId: 'ret/current-page-settings',
-		standing: [{ id: 'race', detail: 'Race assumed RaceBloodElf from the pinned preset.' }],
 	},
 	substitutions: [
 		candidateSkipNote({
@@ -105,7 +100,6 @@ export const RANKING_FIXTURE: Ranking = {
 				piecesAfterSwap: 1,
 				nextThreshold: null,
 				crossesThreshold: false,
-				usesBonusGear: true,
 				futureBonuses: [
 					{ threshold: 2, piecesNeeded: 2, sameGearDps: -2.6294543346361934, sameGearSe: 3.181413317205621, belowNoise: true },
 					{ threshold: 4, piecesNeeded: 4, sameGearDps: 0, sameGearSe: 3.2085991552325717, belowNoise: true },

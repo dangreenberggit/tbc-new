@@ -1,4 +1,4 @@
-import { PseudoStat, Spec, Stat } from '@generated/proto/common';
+import { Spec, Stat } from '@generated/proto/common';
 import { SimDatabase } from '@generated/proto/db';
 import { Stats } from '@sim/proto/stats';
 import type { IndividualSimHost } from '@sim/sim_host';
@@ -151,7 +151,6 @@ describe('rankForPlayer over the engine', () => {
 		expect(store.puts).toBeGreaterThan(0);
 		expect(bsvDps(result, 640, 2)).toBeCloseTo(40, 6);
 		const fourPiece = bonusOf(result, 676, 4);
-		expect(fourPiece?.packageDeltaDps).toBeCloseTo(390, 6);
 		expect(fourPiece?.sameGearDps).toBeCloseTo(80, 6);
 		expect(result.setScreen?.mode).toBe('on');
 		expect(result.setScreen?.sets.map(s => [s.setId, s.kept, s.reason])).toEqual([
@@ -191,17 +190,6 @@ describe('rankForPlayer over the engine', () => {
 		await rank({ iterations: 500 }, { page: feralPage(5, Stats.fromMap({ [stat]: 1 })), runner });
 
 		expect(gemsSentIn(requests, THUNDERHEART.legs)).toEqual(new Set([JSON.stringify([gem])]));
-	});
-
-	it('keys a ranking by the page’s weapon DPS weight', async () => {
-		const store = new MemoryStore();
-		const plain = specEpWeights('feral');
-		const proto = plain.toProto();
-		const withDps = Stats.fromProto({ ...proto, pseudoStats: proto.pseudoStats.map((w, i) => (i === PseudoStat.PseudoStatMainHandDps ? w + 1 : w)) });
-		const first = await rank({ iterations: 500 }, { page: feralPage(5, plain), store });
-		const second = await rank({ iterations: 500 }, { page: feralPage(5, withDps), store });
-
-		expect(second.contentHash).not.toBe(first.contentHash);
 	});
 
 	it('sends each sim with the page’s item database, running as many sims at once as the runner allows', async () => {

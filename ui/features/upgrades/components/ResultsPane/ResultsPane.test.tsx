@@ -40,6 +40,8 @@ const paneRowsOf = (main: readonly RankedItem[], belowCutoff: readonly RankedIte
 	belowCutoff: belowCutoff.map(row => ({ ...row, belowCutoffInView: true })),
 	emptyReason: 'no-upgrades',
 });
+const DPS_DESCENDING = [{ id: 'delta_dps', desc: true }];
+const storeDpsSort = () => upgradesStoreFor(host).getState().setSort(DPS_DESCENDING);
 const onPage = (props: PaneProps) =>
 	render(
 		<SimHostProvider host={host}>
@@ -58,9 +60,7 @@ describe('ResultsPane', () => {
 	});
 
 	it('names the group columns for screen readers only, with the shared sort, under the main table head', () => {
-		upgradesStoreFor(host)
-			.getState()
-			.setSort([{ id: 'delta_dps', desc: true }]);
+		storeDpsSort();
 		const { getByTestId } = onPage({ rows: paneRowsOf([fixtureRow(0)], [fixtureRow(5)]), rowContext: CONTEXT });
 		const group = getByTestId('upgrades-below-cutoff');
 		fireEvent.click(within(group).getByRole('button', { name: '1 more item' }));
@@ -120,18 +120,14 @@ describe('ResultsPane', () => {
 		const bestFirstNames = thirty.map(row => row.name);
 
 		it('shows the first 25 rows in the shared sort order, sorting every row before it cuts the list', () => {
-			upgradesStoreFor(host)
-				.getState()
-				.setSort([{ id: 'delta_dps', desc: true }]);
+			storeDpsSort();
 			const { container } = onPage({ rows: paneRowsOf([...thirty].reverse(), []), rowContext: CONTEXT });
 
 			expect(mainNamesIn(container)).toEqual(bestFirstNames.slice(0, 25));
 		});
 
 		it('shows every row after Show all, and the first rows again after Show fewer', () => {
-			upgradesStoreFor(host)
-				.getState()
-				.setSort([{ id: 'delta_dps', desc: true }]);
+			storeDpsSort();
 			const { container, getByRole, queryByRole } = onPage({ rows: paneRowsOf(thirty, []), rowContext: CONTEXT });
 
 			fireEvent.click(getByRole('button', { name: 'Show all 30' }));

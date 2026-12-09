@@ -22,7 +22,6 @@ describe('counts a set has no bonus at', () => {
 				{ itemId: THUNDERHEART.legs, slot: 'legs' },
 				{ itemId: THUNDERHEART.wrist, slot: 'wrist' },
 			],
-			measureSetBonuses: true,
 		};
 		const unread = await runScenario(scenario);
 		const read = await runScenario({ ...scenario, reportsSetBonuses: true });
@@ -47,7 +46,6 @@ describe('counts a set has no bonus at', () => {
 				{ itemId: THUNDERHEART.wrist, slot: 'wrist' },
 				{ itemId: THUNDERHEART.waist, slot: 'waist' },
 			],
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 		};
 		const { ranking } = await runScenario(scenario);
@@ -82,7 +80,6 @@ describe('counts a set has no bonus at', () => {
 					{ itemId: THUNDERHEART.waist, slot: 'waist' },
 					{ itemId: THUNDERHEART.feet, slot: 'feet' },
 				],
-				measureSetBonuses: true,
 				setScreenMode: 'on',
 				reportsSetBonuses: true,
 			});
@@ -104,7 +101,6 @@ describe('counts a set has no bonus at', () => {
 				{ itemId: THUNDERHEART.legs, slot: 'legs' },
 				{ itemId: THUNDERHEART.wrist, slot: 'wrist' },
 			],
-			measureSetBonuses: true,
 			reportsSetBonuses: true,
 		};
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -143,7 +139,6 @@ describe('counts a set has no bonus at', () => {
 					{ itemId: MALORNE.head, slot: 'head' },
 					{ itemId: MALORNE.hands, slot: 'hands' },
 				],
-				measureSetBonuses: true,
 				reportsSetBonuses: true,
 			});
 			for (const id of [MALORNE.head, MALORNE.hands]) {

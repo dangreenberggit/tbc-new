@@ -3,7 +3,7 @@ import { Button } from '@ui-kit/Button';
 import { useId, useState } from 'react';
 
 import { hiddenOfferedSourcesOf, offeredSourceKeys, type ViewSourceOptions, withOfferedSourcesHidden } from '../../model/results_view';
-import { ViewSourcesDialog } from './ViewSourcesDialog';
+import { SourcesDialog } from '../SourcesDialog';
 
 export interface ViewSourcesButtonProps {
 	options: ViewSourceOptions;
@@ -27,14 +27,24 @@ export const ViewSourcesButton = ({ options, hidden, onToggle, onSetHidden }: Vi
 					? i18n.t('upgrades_tab.view.sources_summary_none', { ns: 'upgrades' })
 					: i18n.t('upgrades_tab.view.sources_summary', { ns: 'upgrades', n: hiddenCount, m: offered.length })}
 			</p>
-			<ViewSourcesDialog
+			<SourcesDialog
 				open={open}
 				onOpenChange={setOpen}
-				options={options}
-				hidden={hidden}
+				title={i18n.t('upgrades_tab.view.filter_by_source', { ns: 'upgrades' })}
+				footer={
+					<div className="flex gap-2">
+						<Button variant="secondary" onClick={() => onSetHidden([])}>
+							{i18n.t('upgrades_tab.view.sources_show_all', { ns: 'upgrades' })}
+						</Button>
+						<Button variant="secondary" onClick={() => onSetHidden(withOfferedSourcesHidden(hidden, offered))}>
+							{i18n.t('upgrades_tab.view.sources_hide_all', { ns: 'upgrades' })}
+						</Button>
+					</div>
+				}
+				sources={options}
+				unticked={hidden}
 				onToggle={onToggle}
-				onShowAll={() => onSetHidden([])}
-				onHideAll={() => onSetHidden(withOfferedSourcesHidden(hidden, offered))}
+				rowTestId="upgrades-view-source-row"
 			/>
 		</div>
 	);

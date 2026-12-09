@@ -8,4 +8,4 @@ export {
 	type ResultsTableProps,
 } from './ResultsTable';
 export { ShowAllRowsButton, type ShowAllRowsButtonProps } from './ShowAllRowsButton';
-export { UnsortableResultsHead, ScreenReaderResultsHead, SortableResultsHead, type SortableResultsHeadProps } from './ResultsTableHead';
+export { ScreenReaderResultsHead, SortableResultsHead, type SortableResultsHeadProps } from './ResultsTableHead';

@@ -1,4 +1,5 @@
 import i18n from '@i18n/config';
+import type { SortDirection as SortDir } from '@tanstack/react-table';
 import { Button } from '@ui-kit/Button';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
@@ -6,13 +7,9 @@ import type { ReactNode } from 'react';
 import type { ResultsTableModel } from '../../hooks/useResultsTable';
 import { SORT_COLUMN_IDS, type SortColumnId } from '../../model/results_columns';
 
-const SORT_COLUMNS: readonly SortColumnId[] = SORT_COLUMN_IDS;
-
-type SortDir = 'asc' | 'desc';
-
 type Column = 'rank' | SortColumnId | 'favorite' | 'batch';
 
-const COLUMNS: readonly Column[] = ['rank', ...SORT_COLUMNS, 'favorite', 'batch'];
+const COLUMNS: readonly Column[] = ['rank', ...SORT_COLUMN_IDS, 'favorite', 'batch'];
 
 export const RESULTS_COLUMN_COUNT = COLUMNS.length;
 
@@ -69,17 +66,7 @@ const HeadRow = ({ children }: { children: ReactNode }) => (
 	</thead>
 );
 
-export const UnsortableResultsHead = () => (
-	<HeadRow>
-		{SORT_COLUMNS.map(column => (
-			<th key={column} className={columnClass(column)}>
-				{columnName(column)}
-			</th>
-		))}
-	</HeadRow>
-);
-
-const isSortColumn = (column: Column): column is SortColumnId => (SORT_COLUMNS as readonly Column[]).includes(column);
+const isSortColumn = (column: Column): column is SortColumnId => (SORT_COLUMN_IDS as readonly Column[]).includes(column);
 
 export const ScreenReaderResultsHead = ({ table }: { table: ResultsTableModel }) => (
 	<thead>
@@ -99,7 +86,14 @@ export interface SortableResultsHeadProps {
 
 export const SortableResultsHead = ({ table }: SortableResultsHeadProps) => (
 	<HeadRow>
-		{SORT_COLUMNS.map(column => {
+		{SORT_COLUMN_IDS.map(column => {
+			if (!table.getColumn(column)?.getCanSort()) {
+				return (
+					<th key={column} className={columnClass(column)}>
+						{columnName(column)}
+					</th>
+				);
+			}
 			const dir = sortDirOf(table, column);
 			return (
 				<th key={column} className={columnClass(column)} aria-sort={ariaSort(dir)}>

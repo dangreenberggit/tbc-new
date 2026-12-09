@@ -22,17 +22,11 @@ const TH_HANDS_LEGS_POOL: PoolSpec[] = [
 ];
 
 describe('the same-gear check', () => {
-	it('the 2pc same-gear bonus is the bonus alone, for two new sims', async () => {
-		const off = await runScenario({
-			worn: wornGear({}),
-			pool: TH_HANDS_LEGS_POOL,
-		});
+	it('the 2pc same-gear bonus is the bonus alone, from two sims', async () => {
 		const on = await runScenario({
 			worn: wornGear({}),
 			pool: TH_HANDS_LEGS_POOL,
-			measureSetBonuses: true,
 		});
-		expect(on.runCount - off.runCount).toBe(2);
 		const copyCalls = on.calls.filter(ids => ids.some(id => id >= COPY_OFFSET));
 		expect(copyCalls).toHaveLength(2);
 		expect(copyCalls.map(ids => ids[HANDS_SLOT])).toEqual([SET_KEPT_OFFSET + THUNDERHEART.hands, COPY_OFFSET + THUNDERHEART.hands]);
@@ -51,18 +45,15 @@ describe('the same-gear check', () => {
 		expect(f2?.sameGearDps).toBeCloseTo(50, 9);
 		expect(f2?.sameGearSe).toBeCloseTo(0.6, 9);
 		expect(futures.find(f => f.threshold === 4)?.sameGearDps).toBeUndefined();
-		expect(bonusOf(off.ranking, 676, 2)?.sameGearDps).toBeUndefined();
 	});
 
-	it('the check leaves out stats worth more together; package minus singles keeps them', async () => {
+	it('the check leaves out stats worth more together', async () => {
 		const { ranking } = await runScenario({
 			worn: wornGear({}),
 			pool: TH_HANDS_LEGS_POOL,
-			measureSetBonuses: true,
 			interactions: [{ ids: [THUNDERHEART.hands, THUNDERHEART.legs], dps: 9 }],
 		});
 		const b2 = bonusOf(ranking, 676, 2);
-		expect(b2?.bonusDps).toBeCloseTo(59, 9);
 		expect(b2?.sameGearDps).toBeCloseTo(50, 9);
 	});
 
@@ -71,7 +62,6 @@ describe('the same-gear check', () => {
 			runScenario({
 				worn: wornGear({}),
 				pool,
-				measureSetBonuses: true,
 				idEffects: new Map([[THUNDERHEART.hands, 15]]),
 			});
 		const first = await scenario([

@@ -1,36 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { testItem } from '../testing/db_pool';
-import type { PoolEntry } from './engine/pool';
+import { EMERALD_RIPPER_ONE_HANDER, NEXUS_KEY_TWO_HANDER, OFF_HAND_ONLY, OFFHAND_POOL, weapon } from '../testing/ui_offhand_pool';
 import { eligibleCount } from './settings_pool';
 
 vi.mock('@sim/proto/database', () => ({
 	Database: { getSync: () => ({ getItemById: (id: number) => (id === RIFTMAKER_WITHOUT_HAND_TYPE ? { ...testItem(id)!, handType: 0 } : testItem(id)) }) },
 }));
 
-const weapon = (itemId: number): PoolEntry => ({ itemId, name: `item ${itemId}`, slot: 'weapon', phase: 3, source: { kind: 'raid', zone: 'Black Temple' } });
-
-const BLIND_SEERS_ICON = 32361;
-const JEWEL_OF_INFINITE_POSSIBILITIES = 28734;
-const SCEPTER_OF_PURIFICATION = 30911;
-const OFF_HAND_ONLY = [BLIND_SEERS_ICON, JEWEL_OF_INFINITE_POSSIBILITIES, SCEPTER_OF_PURIFICATION];
-const EMERALD_RIPPER_ONE_HANDER = 28524;
-const NEXUS_KEY_TWO_HANDER = 29988;
 const RIFTMAKER_WITHOUT_HAND_TYPE = 29182;
-const POOL = [...OFF_HAND_ONLY, EMERALD_RIPPER_ONE_HANDER, NEXUS_KEY_TWO_HANDER].map(weapon);
 
 describe('eligibleCount and the worn main hand', () => {
 	it('leaves out the off-hand-only items and the one-hander while a two-hander is worn, as a run does', () => {
-		expect(eligibleCount(POOL, 3, { spec: 'mage', wornMainHandId: NEXUS_KEY_TWO_HANDER })).toBe(POOL.length - OFF_HAND_ONLY.length - 1);
+		expect(eligibleCount(OFFHAND_POOL, 3, { spec: 'mage', wornMainHandId: NEXUS_KEY_TWO_HANDER })).toBe(OFFHAND_POOL.length - OFF_HAND_ONLY.length - 1);
 	});
 
 	it('keeps a weapon with no hand type beside a two-hander', () => {
-		const pool = [...POOL, weapon(RIFTMAKER_WITHOUT_HAND_TYPE)];
+		const pool = [...OFFHAND_POOL, weapon(RIFTMAKER_WITHOUT_HAND_TYPE)];
 		expect(eligibleCount(pool, 3, { spec: 'mage', wornMainHandId: NEXUS_KEY_TWO_HANDER })).toBe(pool.length - OFF_HAND_ONLY.length - 1);
 	});
 
 	it('counts them beside a one-hander or an empty main hand', () => {
-		expect(eligibleCount(POOL, 3, { spec: 'mage', wornMainHandId: EMERALD_RIPPER_ONE_HANDER })).toBe(POOL.length);
-		expect(eligibleCount(POOL, 3, { spec: 'mage', wornMainHandId: undefined })).toBe(POOL.length);
+		expect(eligibleCount(OFFHAND_POOL, 3, { spec: 'mage', wornMainHandId: EMERALD_RIPPER_ONE_HANDER })).toBe(OFFHAND_POOL.length);
+		expect(eligibleCount(OFFHAND_POOL, 3, { spec: 'mage', wornMainHandId: undefined })).toBe(OFFHAND_POOL.length);
 	});
 });

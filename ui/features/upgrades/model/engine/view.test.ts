@@ -25,7 +25,8 @@ describe('applyView', () => {
 						piecesAfterSwap: 1,
 						nextThreshold: 4,
 						crossesThreshold: false,
-						futureBonuses: [{ threshold: 4, piecesNeeded: 4, dps: 200 }],
+						singleDeltaDps: 10,
+						futureBonuses: [{ threshold: 4, piecesNeeded: 4, sameGearDps: 200, sameGearSe: 1, bonusGearDps: 210 }],
 					},
 				},
 				{
@@ -45,7 +46,7 @@ describe('applyView', () => {
 	});
 });
 
-describe('two-sim set values use the item bar', () => {
+describe('set values use the item bar', () => {
 	function rankingWith(setContext: object): Ranking {
 		return {
 			baseline: { dps: 3000 },
@@ -74,7 +75,6 @@ describe('two-sim set values use the item bar', () => {
 
 	it('a bonus-gear future worth 3.5 on the same gear, se 1, is credited under the 3 DPS bar', () => {
 		const ranking = rankingWith({
-			usesBonusGear: true,
 			setId: 676,
 			setName: 'Thunderheart Harness',
 			piecesWornBefore: 1,
@@ -94,22 +94,6 @@ describe('two-sim set values use the item bar', () => {
 		expect(rows.map(r => [r.itemId, r.belowCutoffInView])).toEqual([
 			[1, false],
 			[2, false],
-		]);
-	});
-
-	it('the flag-off four-sim bonus keeps the √2 floor', () => {
-		const ranking = rankingWith({
-			setId: 676,
-			setName: 'Thunderheart Harness',
-			piecesWornBefore: 1,
-			piecesAfterSwap: 2,
-			crossesThreshold: false,
-			futureBonuses: [{ threshold: 2, piecesNeeded: 1, dps: 3.5 }],
-		});
-		const { rows } = applyView(ranking, { withSetPotential: true });
-		expect(rows.map(r => [r.itemId, r.belowCutoffInView])).toEqual([
-			[2, false],
-			[1, true],
 		]);
 	});
 });

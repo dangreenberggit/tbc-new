@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { quiet } from '../testing/quiet';
 import {
 	bonusOf,
 	CHEST_SLOT,
@@ -29,13 +30,11 @@ describe('set requests that cannot be built', () => {
 	const noThunderheartRows: Scenario = {
 		worn: wornGear({}),
 		pool: TH_POOL,
-		measureSetBonuses: true,
 		databaseWithout: TH_IDS,
 	};
 
 	it('a set screen whose rung requests cannot be built keeps the set, and a line gives the error', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
+		await quiet(async () => {
 			const { ranking } = await runScenario({
 				...noThunderheartRows,
 				setScreenMode: 'on',
@@ -46,33 +45,25 @@ describe('set requests that cannot be built', () => {
 				detail: "The Thunderheart Harness set was kept without the quick check that can skip it, because the check's sim could not be built.",
 				error: expect.stringMatching(new RegExp(`^${NO_ROW_ERROR}$`)),
 			});
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 
 	it('a same-gear check whose requests cannot be built gives a line with the error', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
+		await quiet(async () => {
 			const { ranking } = await runScenario(noThunderheartRows);
 			expect(setSkipLines(ranking)).toContainEqual({
 				field: 'Thunderheart Harness 2-piece set bonus',
 				detail: 'The Thunderheart Harness 2-piece set bonus was not measured, because the sims that measure it could not be built.',
 				error: expect.stringMatching(new RegExp(`^${NO_ROW_ERROR}$`)),
 			});
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 });
 
 describe('more set requests that cannot be built', () => {
-	const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
-
 	it('a package whose own request cannot be built names the error, not a failed sim', async () => {
 		const thIds: readonly number[] = Object.values(THUNDERHEART);
-		const warn = quiet();
-		try {
+		await quiet(async () => {
 			const { ranking } = await runScenario({
 				worn: wornGear({}),
 				pool: TH_POOL,
@@ -84,19 +75,15 @@ describe('more set requests that cannot be built', () => {
 				detail: 'The Thunderheart Harness 2-piece set bonus was not measured, because the sims that measure it could not be built.',
 				error: MODEL_COMPOSE_ERROR,
 			});
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 
 	it('a bonus gear whose request cannot be built gives a line on some rows', async () => {
 		const thSlots = [SHOULDER_SLOT, CHEST_SLOT, HANDS_SLOT, LEGS_SLOT];
-		const warn = quiet();
-		try {
+		await quiet(async () => {
 			const { ranking } = await runScenario({
 				worn: wornGear({}),
 				pool: TH_FOUR_POOL,
-				measureSetBonuses: true,
 				composeFailsWhen: ids => ids[SHOULDER_SLOT] === THUNDERHEART.shoulder && thSlots.filter(slot => ids[slot] !== 0).length === 2,
 			});
 			expect(setSkipLines(ranking)).toContainEqual({
@@ -104,14 +91,11 @@ describe('more set requests that cannot be built', () => {
 				detail: 'The Thunderheart Harness 2-piece set bonus was not measured on some rows, because their sims could not be built.',
 				error: MODEL_COMPOSE_ERROR,
 			});
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 
 	it('a bonus-off request that cannot be built gives the break-split line with the error', async () => {
-		const warn = quiet();
-		try {
+		await quiet(async () => {
 			const { ranking } = await runScenario({
 				...MALORNE_SHOULDER_CHEST_SCENARIO,
 				databaseOmits: ids =>
@@ -122,28 +106,6 @@ describe('more set requests that cannot be built', () => {
 				detail: 'On some rows, the cost of breaking the Malorne Harness 2-piece set bonus was not measured apart from the pieces that break it, because their sim could not be built.',
 				error: noRowError(MALORNE.shoulder),
 			});
-		} finally {
-			warn.mockRestore();
-		}
-	});
-
-	it('a worn-1 pair whose request cannot be built names the error, not a failed sim', async () => {
-		const thIds: readonly number[] = Object.values(THUNDERHEART);
-		const warn = quiet();
-		try {
-			const { ranking } = await runScenario({
-				worn: wornGear({ hands: THUNDERHEART.hands }),
-				pool: TH_POOL.filter(p => p.slot !== 'hands'),
-				composeFailsWhen: ids => ids.filter(id => thIds.includes(id)).length === 3,
-			});
-			expect(bonusOf(ranking, 676, 4)!.bonusDpsNet).toBeUndefined();
-			expect(setSkipLines(ranking)).toContainEqual({
-				field: 'Thunderheart Harness 2-piece set bonus',
-				detail: 'The Thunderheart Harness 2-piece set bonus was not measured, because the sims that measure it could not be built.',
-				error: MODEL_COMPOSE_ERROR,
-			});
-		} finally {
-			warn.mockRestore();
-		}
+		});
 	});
 });

@@ -10,7 +10,6 @@ import {
 	setBonusSubLine,
 	setCreditUnmeasured,
 	setPotentialIncrements,
-	type SetPotentialTerm,
 	setPotentialTerms,
 } from './engine/set-potential';
 import type { ScreenReason } from './engine/set-screen';
@@ -24,7 +23,6 @@ export type PopoverLabel =
 	| { kind: 'item_stats'; bonus?: BonusRef; unmeasuredBreaks: BonusRef[] }
 	| { kind: 'breaks'; broken: BonusRef[] }
 	| { kind: 'bonus'; set: string; threshold: number; worn: number }
-	| { kind: 'piece_stats'; name: string }
 	| { kind: 'pieces'; form: 'outcome' | 'increment'; pieces: string[]; threshold: number; broken: BonusRef[] }
 	| { kind: 'item_alone'; name: string; broken: BonusRef[] }
 	| { kind: 'reachable'; set: string; threshold: number; worn: number; pieces: string[]; broken: BonusRef[] }
@@ -80,66 +78,33 @@ const piecesLabel = (
 	broken: term.broken.map(ref),
 });
 
-type SetPotentialSection = { lines: Line[]; kind: 'unmeasured' | 'none' | 'itemized' | 'increments' | 'outcomes'; creditedThreshold?: number };
+type SetPotentialSection = { lines: Line[]; kind: 'unmeasured' | 'none' | 'increments' | 'outcomes'; creditedThreshold?: number };
 const NO_SET_POTENTIAL: SetPotentialSection = { lines: [], kind: 'none' };
 
 function potentialLines(ctx: SetContext, cutoff: Cutoff, credit: number): SetPotentialSection {
 	const futureBonuses = [...(ctx.futureBonuses ?? [])].sort((a, b) => a.threshold - b.threshold);
 	const bonusLabel = (threshold: number): PopoverLabel => ({ kind: 'bonus', set: ctx.setName, threshold, worn: ctx.piecesWornBefore });
-	if (setCreditUnmeasured(ctx) && ctx.usesBonusGear) {
+	if (setCreditUnmeasured(ctx)) {
 		return { lines: futureBonuses.filter(bonusGearUnmeasured).map(f => ({ label: bonusLabel(f.threshold), dps: undefined })), kind: 'unmeasured' };
 	}
-	if (setCreditUnmeasured(ctx)) {
-		const lines: Line[] = [];
-		const named = new Set((ctx.singleBreaks ?? []).map(bonusKey));
-		const nameUnmeasuredBreak = (b: BonusRef & { setId: number; dps?: number }) => {
-			if (b.dps !== undefined || named.has(bonusKey(b))) return;
-			named.add(bonusKey(b));
-			lines.push({ label: { kind: 'breaks', broken: [ref(b)] }, dps: undefined });
-		};
-		for (const f of futureBonuses) {
-			if (f.dps === undefined) lines.push({ label: bonusLabel(f.threshold), dps: undefined });
-			for (const b of f.breaks ?? []) nameUnmeasuredBreak(b);
-		}
-		for (const b of ctx.commitBreaks ?? []) nameUnmeasuredBreak(b);
-		return { lines, kind: 'unmeasured' };
-	}
 	if (credit === 0) return NO_SET_POTENTIAL;
-	if (ctx.usesBonusGear) {
-		const increments = setPotentialIncrements(ctx, cutoff);
-		if (increments !== null) {
-			const lines = increments.flatMap((s): Line[] =>
-				s.breaksLineDps === undefined || s.piecesLineDps === undefined
-					? [{ label: piecesLabel('increment', s), dps: s.dps }]
-					: [
-							{ label: { kind: 'breaks', broken: s.broken.map(ref) }, dps: s.breaksLineDps },
-							{ label: piecesLabel('increment', { ...s, broken: [] }), dps: s.piecesLineDps },
-						],
-			);
-			return { lines, kind: 'increments', creditedThreshold: increments.at(-1)!.threshold };
-		}
-		const lines = setPotentialTerms(ctx, cutoff)
-			.terms.filter((term): term is Extract<SetPotentialTerm, { kind: 'outcome' }> => term.kind === 'outcome')
-			.map(term => ({ label: piecesLabel('outcome', term), dps: term.bonusGearDps, marker: term.isCredited }));
-		return { lines, kind: 'outcomes' };
+	const increments = setPotentialIncrements(ctx, cutoff);
+	if (increments !== null) {
+		const lines = increments.flatMap((s): Line[] =>
+			s.breaksLineDps === undefined || s.piecesLineDps === undefined
+				? [{ label: piecesLabel('increment', s), dps: s.dps }]
+				: [
+						{ label: { kind: 'breaks', broken: s.broken.map(ref) }, dps: s.breaksLineDps },
+						{ label: piecesLabel('increment', { ...s, broken: [] }), dps: s.piecesLineDps },
+					],
+		);
+		return { lines, kind: 'increments', creditedThreshold: increments.at(-1)!.threshold };
 	}
-	const lines = setPotentialTerms(ctx, cutoff).terms.map((term): Line => {
-		switch (term.kind) {
-			case 'bonus':
-				return { label: { kind: 'bonus', set: term.setName, threshold: term.threshold, worn: term.worn }, dps: term.dps };
-			case 'piece':
-				return { label: { kind: 'piece_stats', name: term.name }, dps: term.dps };
-			case 'break':
-				return { label: { kind: 'breaks', broken: [ref(term)] }, dps: term.dps };
-			case 'outcome':
-				return { label: piecesLabel('outcome', term), dps: term.bonusGearDps };
-		}
-	});
-	return { lines, kind: 'itemized' };
+	const lines = setPotentialTerms(ctx, cutoff).terms.map(term => ({ label: piecesLabel('outcome', term), dps: term.bonusGearDps, marker: term.isCredited }));
+	return { lines, kind: 'outcomes' };
 }
 
 function reachableLines(row: RankedItem, ctx: SetContext, cutoff: Cutoff, creditedThreshold?: number): PopoverEntry[] {
-	if (!ctx.usesBonusGear) return [];
 	const own = new Set((ctx.singleBreaks ?? []).map(bonusKey));
 	const credited = creditedThreshold === undefined ? undefined : ctx.futureBonuses?.find(f => f.threshold === creditedThreshold);
 	if (creditedThreshold !== undefined && credited?.bonusGearDps === undefined) return [];
@@ -173,7 +138,7 @@ function reachableLines(row: RankedItem, ctx: SetContext, cutoff: Cutoff, credit
 
 function noiseLines(ctx: SetContext, cutoff: Cutoff): PopoverEntry[] {
 	const futureBonuses = ctx.futureBonuses ?? [];
-	if (!ctx.usesBonusGear || futureBonuses.some(f => canBeCredited(f, cutoff))) return [];
+	if (futureBonuses.some(f => canBeCredited(f, cutoff))) return [];
 	return futureBonuses
 		.filter(f => f.belowNoise)
 		.sort((a, b) => a.threshold - b.threshold)
@@ -222,7 +187,8 @@ export function setBonusPopoverLines(row: RankedItem, context: RankingContext = 
 	const singleBreaks = ctx ? (ctx.singleBreaks ?? []) : ownBreaks;
 	const measuredBreaks = singleBreaks.flatMap(b => (b.dps === undefined ? [] : [{ ...b, dps: b.dps }]));
 	const unmeasuredBreaks = singleBreaks.filter(b => b.dps === undefined).map(ref);
-	const bonus = ctx?.crossesThreshold ? { setName: ctx.setName, threshold: crossingLabelCount(ctx) ?? ctx.piecesAfterSwap } : undefined;
+	const crossing = crossingLabelCount(ctx);
+	const bonus = ctx && crossing !== null ? { setName: ctx.setName, threshold: crossing } : undefined;
 	const total = row.deltaDps + credit;
 	const breakTenths = measuredBreaks.map(b => tenthsOf(-b.dps));
 	const itemStatsTenths = shownTenths(row.deltaDps, cutoffDps) - breakTenths.reduce((a, b) => a + b, 0);
@@ -236,7 +202,7 @@ export function setBonusPopoverLines(row: RankedItem, context: RankingContext = 
 	if (potential.kind !== 'none') entries.push({ type: 'heading', heading: 'set_potential' });
 	if (potential.kind === 'unmeasured') {
 		for (const l of potential.lines) entries.push(line(l.label, undefined));
-	} else if (potential.kind === 'itemized' || potential.kind === 'increments') {
+	} else if (potential.kind === 'increments') {
 		const shown = spreadTenths(
 			potential.lines.map(l => l.dps ?? 0),
 			shownTenths(total, cutoffDps) - shownTenths(row.deltaDps, cutoffDps),

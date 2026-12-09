@@ -1,4 +1,5 @@
 import { Spec } from '@generated/proto/common';
+import type { Sim } from '@sim/sim';
 import type { IndividualSimHost } from '@sim/sim_host';
 
 import { PlayerGearSource } from './adapters/player_gear_source';
@@ -9,7 +10,7 @@ import { poolFor } from './data/data';
 import { type Progress, type RankedItem, RankError, type RankInput, rankUpgrades } from './engine/rank';
 import { MemoryStore } from './engine/seams/store';
 import type { ContentPhase, SpecId } from './engine/types';
-import { epWeightRecords } from './ep_weights';
+import { epWeightRecord } from './ep_weights';
 import { itemEpFor } from './item_ep';
 import { emitProgress } from './progress_channel';
 import { RunProgressTracker } from './run_progress';
@@ -45,8 +46,8 @@ const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
 
 export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_PROTO_SPEC[spec];
 
-export function createRunContext(env: RunnerEnv): RunContext {
-	const simRunner = new WorkerPoolSimRunner(workerCountFor(env), env.deviceMemoryGiB);
+export function createRunContext(env: RunnerEnv, sim: Pick<Sim, 'getWasmConcurrency'>): RunContext {
+	const simRunner = new WorkerPoolSimRunner(workerCountFor(sim.getWasmConcurrency(), env), env.deviceMemoryGiB);
 	return { simRunner, store: new MemoryStore() };
 }
 
@@ -74,14 +75,13 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 	};
 
 	const input: RankInput = {
-		character: { region: 'US', realm: 'current-page', name: host.player.getName() || 'player' },
+		character: { name: host.player.getName() || 'player' },
 		spec: specId,
 		maxPhase,
 		iterations: settings.iterations,
 	};
 
 	const epWeights = host.player.getEpWeights();
-	const { weights, pseudoWeights } = epWeightRecords(epWeights);
 	const stopListening = simRunner.onIterations((simId, completed, total) => {
 		tracker.observeIterations(simId, completed, total, Date.now() - startedAt);
 		emitProgress(host.player, tracker.view());
@@ -95,8 +95,7 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 				store,
 				clock: () => new Date(),
 				raidSimSkeleton: skeleton,
-				epWeights: weights,
-				epPseudoWeights: pseudoWeights,
+				epWeights: epWeightRecord(epWeights),
 				itemEp: itemEpFor(epWeights),
 				pool: effectivePool(poolFor(host, host.individualConfig.presets.gear, maxPhase), {
 					excludedSources: settings.excludedSources ?? [],
@@ -106,7 +105,6 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 				simDatabaseFor: simDatabaseResolverFor(host.player, skeleton),
 				concurrency: simRunner.concurrency,
 				signal: deps.signal,
-				measureSetBonuses: true,
 				setScreenMode: 'on',
 			},
 			onProgress,

@@ -1,4 +1,4 @@
-import { type ChainBuild, chainSwapsWithRepairs } from './gear-swap';
+import { chainOrRepairError, chainSwapsWithRepairs } from './gear-swap';
 import { repairErrorOr, requestOf } from './hit-budget';
 import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
@@ -32,7 +32,7 @@ export type SetReach = {
 };
 
 export async function setReach(ctx: SetPhaseContext, nameOfSet: (setId: number) => string): Promise<SetReach> {
-	const { candidates, equipment, input, ownDeltasByItemId, setCheckNotes, measureSetBonuses } = ctx;
+	const { candidates, equipment, input, ownDeltasByItemId, setCheckNotes } = ctx;
 	const setIdsWithCandidates = new Set<number>();
 	for (const entry of candidates) {
 		const setId = getItem(entry.itemId)?.setId;
@@ -59,23 +59,21 @@ export async function setReach(ctx: SetPhaseContext, nameOfSet: (setId: number) 
 		}
 		return out;
 	};
-	const bonusCounts = measureSetBonuses
-		? await setBonusCountsInReach(
-				ctx,
-				setIdsWithCandidates,
-				setId => {
-					const byCount = addedByCount(setId, wornCounts.get(setId) ?? 0);
-					return byCount[byCount.length - 1]?.pieces;
-				},
-				(setId, reason) =>
-					setCheckNotes.push(
-						setBonusCountsSkipNote({
-							setName: nameOfSet(setId),
-							reason,
-						}),
-					),
-			)
-		: new Map<number, ReadonlySet<number>>();
+	const bonusCounts = await setBonusCountsInReach(
+		ctx,
+		setIdsWithCandidates,
+		setId => {
+			const byCount = addedByCount(setId, wornCounts.get(setId) ?? 0);
+			return byCount[byCount.length - 1]?.pieces;
+		},
+		(setId, reason) =>
+			setCheckNotes.push(
+				setBonusCountsSkipNote({
+					setName: nameOfSet(setId),
+					reason,
+				}),
+			),
+	);
 	const reachableCounts = (setId: number, piecesWorn: number): SetThreshold[] => {
 		const known = bonusCounts.get(setId);
 		return addedByCount(setId, piecesWorn)
@@ -109,13 +107,10 @@ export async function setBonusCountsInReach(
 	for (const setId of [...setIds].sort((a, b) => a - b)) {
 		const top = mostAddedPieces(setId);
 		if (!top) continue;
-		let build: ChainBuild;
-		try {
-			build = chainSwapsWithRepairs(equipment, top, gems);
-		} catch (err) {
-			if (!(err instanceof MetaRepairError)) throw err;
-			console.warn(`[upgrades] set ${setId}: its bonus counts were not read, the added pieces' gem repair failed`, err);
-			onNotRead(setId, SET_BONUS_SKIP_REASONS.metaOff(err.message));
+		const build = chainOrRepairError(equipment, top, gems);
+		if (build instanceof MetaRepairError) {
+			console.warn(`[upgrades] set ${setId}: its bonus counts were not read, the added pieces' gem repair failed`, build);
+			onNotRead(setId, SET_BONUS_SKIP_REASONS.metaOff(build.message));
 			out.set(setId, new Set());
 			continue;
 		}
@@ -140,9 +135,8 @@ export async function setBonusCountsInReach(
 }
 
 export async function measureCrossingChecks(ctx: SetPhaseContext, reach: SetReach, cachedSampleRun: SampleRunnerFor): Promise<CrossingCheck[]> {
-	const { candidates, equipment, gems, composeFor, ownDeltasByItemId, measureSetBonuses, cutoff, requestsPerLayout } = ctx;
+	const { candidates, equipment, gems, ownDeltasByItemId, cutoff, requestsPerLayout } = ctx;
 	const { setIdsWithCandidates, wornCounts, bonusCounts } = reach;
-	if (!measureSetBonuses) return [];
 	const crossingChecks: CrossingCheck[] = [];
 	for (const setId of [...setIdsWithCandidates].sort((a, b) => a - b)) {
 		const worn = wornCounts.get(setId) ?? 0;
@@ -160,19 +154,13 @@ export async function measureCrossingChecks(ctx: SetPhaseContext, reach: SetReac
 		}
 		if (!best) continue;
 		const crossing = [{ slotIndex: best.slotIndex, itemId: best.itemId }];
-		let swapped: ChainBuild | undefined;
-		try {
-			swapped = chainSwapsWithRepairs(equipment, crossing, gems);
-		} catch (err) {
-			if (!(err instanceof MetaRepairError)) throw err;
-		}
-		const crossingBuild = swapped;
+		const swapped = chainOrRepairError(equipment, crossing, gems);
+		const crossingBuild = swapped instanceof MetaRepairError ? undefined : swapped;
 		const setName = setNameOf(equipment, setId);
 		let layoutRepairFailed = false;
 		const nextPieceResult = crossingBuild
 			? await measureSameGearBonus(
 					cachedSampleRun(`${setName} ${worn + 1}pc crossing check`),
-					composeFor(crossingBuild.equipment),
 					setPieceSlots(crossingBuild.equipment, setId),
 					worn,
 					async copiesList => {
