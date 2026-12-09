@@ -1,11 +1,11 @@
-import { chainSwapsWithRepairs } from './gear-swap';
+import { chainOrRepairError, chainSwapsWithRepairs } from './gear-swap';
 import { repairErrorOr, requestOf } from './hit-budget';
 import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
 import { type PoolEntry, simSlotsForPoolSlot } from './pool';
 import type { CrossingCheck } from './rank-types';
 import { SET_BONUS_SKIP_REASONS, setBonusCountsSkipNote, type SkipReason } from './run-notes';
-import { bonusNotMeasured, chainOrRepairError } from './set-bonus-values';
+import { bonusNotMeasured } from './set-bonus-values';
 import { clearsSameGearNoise, errorText, isBuildFailure, isSimFailure, measureSameGearBonus } from './set-less-copies';
 import type { SampleRunnerFor, SetPhaseContext } from './set-phase';
 import {

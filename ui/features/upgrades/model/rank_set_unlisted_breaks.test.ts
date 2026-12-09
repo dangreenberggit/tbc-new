@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-	bonusOf,
 	brk,
 	bsvDps,
 	CRYPTSTALKER,
@@ -14,6 +13,7 @@ import {
 	PURSUIT,
 	runScenario,
 	type ScenarioRanking,
+	type ScenarioRow,
 	SET_BONUSES,
 	setPool,
 	thRow,
@@ -29,8 +29,7 @@ vi.mock('@sim/proto/database', importOriginal => import('../testing/database_moc
 const wornSetCountsOf = (ranking: ScenarioRanking, setId: number) =>
 	(ranking.wornSetLadder ?? []).filter(e => e.setId === setId).map(e => [e.count, e.dps === undefined ? undefined : Math.round(e.dps), e.counted]);
 
-const pkgBreaks = (ranking: ScenarioRanking, setId: number, threshold: number) =>
-	(bonusOf(ranking, setId, threshold)?.breaks ?? []).map(b => [b.setId, b.threshold]);
+const futureBreaks = (row: ScenarioRow) => (row.setContext?.futureBonuses ?? []).map(f => [f.threshold, (f.breaks ?? []).map(b => [b.setId, b.threshold])]);
 
 describe('set breaks with no list', () => {
 	it('a worn bonus from a set no hand-kept table lists is measured and charged', async () => {
@@ -54,11 +53,6 @@ describe('set breaks with no list', () => {
 		expectNear(bsvDps(r, 659, 4)!, 20, 0.5);
 		expectNear(bsvDps(r, 659, 2)!, 30, 0.5);
 		expect(bsvDps(r, 659, 3)).toBeUndefined();
-		expect(pkgBreaks(r, 640, 2)).toEqual([[659, 4]]);
-		expect(pkgBreaks(r, 640, 4)).toEqual([
-			[659, 4],
-			[659, 2],
-		]);
 		const mantle = thRow(r, MALORNE.shoulder);
 		expectNear(mantle.deltaDps, 80, 0.5);
 		expect((mantle.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 659, threshold: 4, dps: 20 }]);
@@ -160,11 +154,17 @@ describe('set breaks with no list', () => {
 			const row = thRow(r, id);
 			expectNear(row.deltaDps, 60, 0.5);
 			expect((row.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 530, threshold: 8, dps: 40 }]);
+			expect(futureBreaks(row)).toEqual([
+				[2, [[530, 8]]],
+				[3, []],
+				[
+					4,
+					[
+						[530, 8],
+						[530, 6],
+					],
+				],
+			]);
 		}
-		expect(pkgBreaks(r, 676, 2)).toEqual([[530, 8]]);
-		expect(pkgBreaks(r, 676, 4)).toEqual([
-			[530, 8],
-			[530, 6],
-		]);
 	});
 });

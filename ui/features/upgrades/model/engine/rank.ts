@@ -69,7 +69,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 		guardedDeps,
 		onProgress,
 		cutoff,
-		race,
 		composeFor,
 		capProfile,
 		hitPercentStat,

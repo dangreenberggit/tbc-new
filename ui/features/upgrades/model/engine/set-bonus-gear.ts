@@ -1,7 +1,7 @@
 import type { GemContext } from './candidate-gems';
 import type { Cutoff } from './cutoff';
 import type { RunNote } from './disclosure';
-import { type ChainBuild, chainSwapsWithRepairs } from './gear-swap';
+import { type ChainBuild, chainOrRepairError, chainSwapsWithRepairs } from './gear-swap';
 import { isRepairFailure, type RequestsPerCopyLayout } from './hit-budget';
 import { getItem } from './items';
 import { MetaRepairError } from './meta-repair';
@@ -11,7 +11,6 @@ import type { Deps, RankedItem, SetBonusValue, SetContext } from './rank-types';
 import { SET_BONUS_SKIP_REASONS, setBonusSkipNote, type SkipReason } from './run-notes';
 import { type RaidSimRequest, simCacheKey, type SimRunOpts } from './seams/sim-runner';
 import { measureBonusOff } from './set-bonus-off';
-import { chainOrRepairError } from './set-bonus-values';
 import { clearsSameGearNoise, isBuildFailure, isSimFailure, type SimFailure } from './set-less-copies';
 import {
 	type BrokenSetBonus,

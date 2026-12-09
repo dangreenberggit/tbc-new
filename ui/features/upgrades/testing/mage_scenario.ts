@@ -13,7 +13,7 @@ const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gea
 	items: Array<{ id?: number; enchant?: number; gems?: number[] }>;
 };
 
-export const MAGE_CHAR = { region: 'US' as const, realm: 'synthetic', name: 'syn-mage' };
+export const MAGE_CHAR = { name: 'syn-mage' };
 const logged: LoggedGear = {
 	items: GEAR.items.map((item, i) => ({
 		id: item.id ?? 0,

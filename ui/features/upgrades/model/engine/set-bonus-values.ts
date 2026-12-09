@@ -1,5 +1,5 @@
 import type { GemContext } from './candidate-gems';
-import { type ChainBuild, chainSwapsWithRepairs } from './gear-swap';
+import { type ChainBuild, chainOrRepairError, chainSwapsWithRepairs } from './gear-swap';
 import { type CopyLayout, repairErrorOr, requestOf } from './hit-budget';
 import { MetaRepairError } from './meta-repair';
 import { promisePool } from './promise-pool';
@@ -8,11 +8,9 @@ import { SET_BONUS_SKIP_REASONS, setBonusSkipNote, type SkipReason } from './run
 import { clearsSameGearNoise, errorText, isBuildFailure, isSimFailure, measureSameGearBonus } from './set-less-copies';
 import type { SampleRunnerFor, SetPhaseContext } from './set-phase';
 import type { SetReach } from './set-reach';
-import { brokenSetBonuses, type CountsAsBreak, type DpsSample, type PlacedItem, setPieceSlots, type SetThreshold } from './set-value';
-import type { SimItemSpec } from './slots';
+import { type DpsSample, type PlacedItem, setPieceSlots, type SetThreshold } from './set-value';
 
 export type BonusTools = {
-	readonly countsAsBreak: CountsAsBreak;
 	readonly cachedSampleRun: SampleRunnerFor;
 };
 
@@ -74,7 +72,6 @@ async function measureBonusAtCount(ctx: SetPhaseContext, reach: SetReach, tools:
 
 	const checked = await checkSameGear(ctx, tools, at, addedPieces, gear, fail);
 	if ('value' in checked) return checked.value;
-	const breaks = brokenSetBonuses(ctx.equipment, addedPieces, setId, tools.countsAsBreak);
 	return {
 		setId,
 		setName: label,
@@ -83,7 +80,6 @@ async function measureBonusAtCount(ctx: SetPhaseContext, reach: SetReach, tools:
 		packageItemIds: addedPieces.map(p => p.itemId),
 		sameGearDps: checked.sameGear.dps,
 		sameGearSe: checked.sameGear.se,
-		...(breaks.length > 0 ? { breaks } : {}),
 	};
 }
 
@@ -139,15 +135,6 @@ type AddedGear = {
 	readonly builtGear: ChainBuild;
 	readonly rebuildGear: (g: GemContext) => ChainBuild;
 };
-
-export function chainOrRepairError(equipment: readonly SimItemSpec[], pieces: readonly PlacedItem[], gems: GemContext): ChainBuild | MetaRepairError {
-	try {
-		return chainSwapsWithRepairs(equipment, pieces, gems);
-	} catch (err) {
-		if (!(err instanceof MetaRepairError)) throw err;
-		return err;
-	}
-}
 
 export function buildAddedGear(ctx: SetPhaseContext, addedPieces: readonly PlacedItem[]): AddedGear | MetaRepairError {
 	const { equipment, gems } = ctx;

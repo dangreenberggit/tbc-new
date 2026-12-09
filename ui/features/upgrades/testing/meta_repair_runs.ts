@@ -54,7 +54,7 @@ export function skeletonWithTalents(talentsString: string): RaidSimRequest {
 	return skeleton as unknown as RaidSimRequest;
 }
 
-const RET_CHAR = { region: 'US' as const, realm: 'test', name: 'repaircase' };
+const RET_CHAR = { name: 'repaircase' };
 const SIM_VERSION = 'v0.0.535';
 
 export function requestItems(req: RaidSimRequest): SimItemSpec[] {

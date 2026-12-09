@@ -40,11 +40,10 @@ describe("other set pieces' own stats", () => {
 		expect(th2?.dps).toBeCloseTo(2, 9);
 		expect(th2?.counted).toBe(false);
 		expect(bsvDps(r, 676, 2)).toBeUndefined();
-		const p4 = bonusOf(r, 640, 4);
-		expect(p4!.breaks ?? []).toEqual([]);
 		const chest = thRow(r, MALORNE.chest);
 		const f4 = (chest.setContext?.futureBonuses ?? []).find(f => f.threshold === 4);
 		expect((f4?.pieces ?? []).map(p => p.itemId)).toEqual([MALORNE.head, MALORNE.shoulder, MALORNE.hands]);
+		expect(f4?.breaks ?? []).toEqual([]);
 		expect(f4?.bonusGearDps).toBeCloseTo(368, 9);
 		const res = setPotentialTerms(chest.setContext, FLOOR);
 		expect(res.creditedThreshold).toBe(4);

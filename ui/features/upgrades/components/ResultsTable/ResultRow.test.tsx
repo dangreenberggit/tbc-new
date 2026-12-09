@@ -183,6 +183,13 @@ describe('ResultRow', () => {
 		expect(sourceText({ kind: 'pvp', via: 'arena' })).toBe('PvP vendor · Arena');
 	});
 
+	it('names only the shown zone of a two-zone token row while Filter by source hides the other', () => {
+		const hyjal = { kind: 'raid', zone: 'Hyjal Summit', boss: 'Archimonde' } as const;
+		const row: RankedItem = { ...fixtureRow(0), source: token, sources: [token, hyjal] };
+		const cell = within(renderRow(row, { ...CONTEXT, itemOf: () => undefined, hiddenSources: ['Black Temple'] })).getAllByRole('cell')[4]!;
+		expect(cell.textContent).toBe('Hyjal Summit · Archimonde');
+	});
+
 	it('names a random-suffix row with its suffix and links it to that suffix on wowhead, as the gear picker does', () => {
 		const OF_THE_TIGER = -14;
 		const row: RankedItem = { ...fixtureRow(0), itemId: 30687, name: "Ravager's Bracers of the Tiger", randomSuffix: OF_THE_TIGER };

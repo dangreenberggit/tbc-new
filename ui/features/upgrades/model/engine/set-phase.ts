@@ -76,13 +76,7 @@ export async function buildSetBonuses(ctx: SetPhaseContext): Promise<SetPhaseRes
 		return { ...emptySetPhase(), brokenSetValues, brokenBonusDpsByKey, wornSetLadder, ...(setScreen ? { setScreen } : {}) };
 	}
 
-	const { results, setIdsNotValued } = await measureSetBonusValues(
-		ctx,
-		reach,
-		{ countsAsBreak, cachedSampleRun: makeCachedSampleRun },
-		nameOfSet,
-		screenedOut,
-	);
+	const { results, setIdsNotValued } = await measureSetBonusValues(ctx, reach, { cachedSampleRun: makeCachedSampleRun }, nameOfSet, screenedOut);
 
 	return {
 		bonuses: results,

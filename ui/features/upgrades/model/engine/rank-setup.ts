@@ -56,7 +56,6 @@ export type RunContext = {
 	readonly guardedDeps: Deps;
 	readonly onProgress: ((p: Progress) => void) | undefined;
 	readonly cutoff: Cutoff;
-	readonly race: Race;
 	readonly composeFor: (equipment: readonly SimItemSpec[]) => RaidSimRequest;
 	readonly capProfile: CapProfile;
 	readonly hitPercentStat: number | undefined;

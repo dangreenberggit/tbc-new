@@ -194,7 +194,7 @@ export function modelSetBonusNames(ids: readonly number[], getSetId: SetIdOf, se
 	return names;
 }
 
-export const FERAL_CHAR = { region: 'US' as const, realm: 'test', name: 'netcase' };
+export const FERAL_CHAR = { name: 'netcase' };
 
 export type WornSpec = { id: number; slot: SimOrderName; gems?: number[] };
 export type PoolSpec = { itemId: number; slot: ItemSlot };

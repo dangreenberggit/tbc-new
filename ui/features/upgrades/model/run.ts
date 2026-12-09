@@ -75,7 +75,7 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 	};
 
 	const input: RankInput = {
-		character: { region: 'US', realm: 'current-page', name: host.player.getName() || 'player' },
+		character: { name: host.player.getName() || 'player' },
 		spec: specId,
 		maxPhase,
 		iterations: settings.iterations,

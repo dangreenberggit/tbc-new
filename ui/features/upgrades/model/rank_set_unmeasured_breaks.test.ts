@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-	bonusOf,
+	brk,
 	bsvDps,
 	COPY_OFFSET,
 	expectNear,
@@ -99,7 +99,7 @@ describe('unmeasured set values', () => {
 			[4, true],
 		]);
 		expect(bsvDps(r, 640, 4)).toBeUndefined();
-		expect(bonusOf(r, 676, 2)!.breaks?.map(b => [b.setId, b.threshold])).toEqual([[640, 4]]);
+		expect((thRow(r, THUNDERHEART.chest).setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 640, threshold: 4, dps: undefined }]);
 	});
 
 	it('a runner with no bonus list counts every failed count as a break', async () => {

@@ -7,7 +7,7 @@ import type { GearSource } from './seams/gear-source';
 import type { RaidSimRequest, SimRunner } from './seams/sim-runner';
 import type { Store } from './seams/store';
 import type { SetScreen, SetScreenMode } from './set-screen';
-import type { BrokenSetBonus, SetThreshold, UnmeasuredReason } from './set-value';
+import type { SetThreshold, UnmeasuredReason } from './set-value';
 import type { SimItemSpec } from './slots';
 import type { CharacterRef, ContentPhase, Race, SpecId } from './types';
 
@@ -46,14 +46,7 @@ export type Progress =
 	| { kind: 'row'; row: RankedItem }
 	| { stage: 'ranking' };
 
-export type RankErrorKind =
-	| 'character-not-found'
-	| 'gear-unreadable'
-	| 'meta-unsolvable'
-	| 'sim-failed'
-	| 'wcl-budget-exhausted'
-	| 'not-implemented'
-	| 'internal';
+export type RankErrorKind = 'meta-unsolvable' | 'sim-failed' | 'wcl-budget-exhausted' | 'not-implemented' | 'internal';
 
 export class RankError extends Error {
 	readonly kind: RankErrorKind;
@@ -174,7 +167,6 @@ export type SetBonusValue = {
 	sameGearSe?: number;
 	belowNoise?: true;
 	unmeasured?: UnmeasuredReason;
-	breaks?: BrokenSetBonus[];
 };
 
 export type Ranking = {

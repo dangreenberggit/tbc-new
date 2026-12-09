@@ -1,8 +1,4 @@
-export type Region = 'US' | 'EU' | 'KR' | 'TW' | 'CN';
-
 export type CharacterRef = {
-	region: Region;
-	realm: string;
 	name: string;
 };
 

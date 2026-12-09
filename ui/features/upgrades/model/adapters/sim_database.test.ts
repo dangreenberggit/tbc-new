@@ -161,7 +161,7 @@ const POOL = [
 	{ itemId: THUNDERHEART.shoulder, slot: 'shoulder' },
 ] as const;
 
-const CHAR = { region: 'US' as const, realm: 'test', name: 'consumables' };
+const CHAR = { name: 'consumables' };
 
 async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
 	const loggedGear = {

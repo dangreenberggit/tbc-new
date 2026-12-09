@@ -69,12 +69,12 @@ export const PHYSICAL_HIT_CAP_PERCENT = 9;
 
 export const SPELL_HIT_CAP_PERCENT = 16;
 
-function melee(hasExpertiseCap: boolean, repair: RepairPolicy): CapProfile {
+function melee(repair: RepairPolicy): CapProfile {
 	return {
 		hitStat: Stat.StatMeleeHitRating,
 		hitCapPercent: PHYSICAL_HIT_CAP_PERCENT,
 		ratingPerPercent: PHYSICAL_HIT_RATING_PER_HIT_PERCENT,
-		hasExpertiseCap,
+		hasExpertiseCap: true,
 		repair,
 	};
 }
@@ -90,17 +90,17 @@ function spell(repair: RepairPolicy): CapProfile {
 }
 
 export const CAP_PROFILE_BY_SPEC: Readonly<Record<SpecId, CapProfile>> = {
-	ret: melee(true, MELEE_HIT_BUDGET),
-	feral: melee(true, MELEE_HIT_BUDGET),
+	ret: melee(MELEE_HIT_BUDGET),
+	feral: melee(MELEE_HIT_BUDGET),
 	balance: spell(FULL_WEIGHT),
-	hunter: melee(false, FULL_WEIGHT),
+	hunter: { ...melee(FULL_WEIGHT), hasExpertiseCap: false },
 	mage: spell(SPELL_HIT_BUDGET),
 	shadow: spell(SHADOW_SPELL_HIT_BUDGET),
-	rogue: melee(true, FULL_WEIGHT),
+	rogue: melee(FULL_WEIGHT),
 	ele: spell(FULL_WEIGHT),
-	enh: melee(true, FULL_WEIGHT),
+	enh: melee(FULL_WEIGHT),
 	warlock: spell(WARLOCK_SPELL_HIT_BUDGET),
-	warrior: melee(true, FULL_WEIGHT),
+	warrior: melee(FULL_WEIGHT),
 };
 
 export const DEFAULT_CAP_PROFILE: CapProfile = CAP_PROFILE_BY_SPEC.ret;
