@@ -82,7 +82,6 @@ function feralRun(
 						slot,
 						gems: [],
 					})),
-					talentPointsByTree: [0, 45, 16] as [number, number, number],
 				},
 			],
 		]),

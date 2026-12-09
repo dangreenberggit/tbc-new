@@ -1,7 +1,7 @@
 import type { Spec } from '@generated/proto/common';
 import type { IndividualSimHost } from '@sim/sim_host';
 
-import type { GearSource, LoggedGear, LoggedItem } from '../engine/seams/gear-source';
+import type { GearSource, PlayerGear, PlayerGearItem } from '../engine/seams/gear-source';
 import { SIM_ORDER } from '../engine/slots';
 
 export function equippedItemIds(player: IndividualSimHost<Spec>['player']): number[] {
@@ -12,15 +12,15 @@ export function equippedItemIds(player: IndividualSimHost<Spec>['player']): numb
 export class PlayerGearSource implements GearSource {
 	constructor(private readonly simUI: IndividualSimHost<Spec>) {}
 
-	async readGear(): Promise<LoggedGear> {
+	async readGear(): Promise<PlayerGear> {
 		const player = this.simUI.player;
 		const equipped = player.getGear().getEquippedItems();
 		const ids = equippedItemIds(player);
 
-		const items: LoggedItem[] = SIM_ORDER.map((slot, i) => {
+		const items: PlayerGearItem[] = SIM_ORDER.map((slot, i) => {
 			const eq = equipped[i];
 			if (!eq) return { id: 0, slot };
-			const item: LoggedItem = { id: ids[i]!, slot };
+			const item: PlayerGearItem = { id: ids[i]!, slot };
 			if (eq.randomSuffix) item.randomSuffix = eq.randomSuffix.id;
 			const enchant = eq.enchant;
 			if (enchant) item.enchant = enchant.effectId;
@@ -29,16 +29,6 @@ export class PlayerGearSource implements GearSource {
 			return item;
 		});
 
-		return {
-			items,
-			talentPointsByTree: talentPointsByTree(player.getTalentTreePoints()),
-		};
+		return { items };
 	}
-}
-
-function talentPointsByTree(points: number[]): [number, number, number] {
-	if (points.length !== 3) {
-		throw new Error(`expected 3 talent trees, got ${points.length} from the page's talents string`);
-	}
-	return [points[0]!, points[1]!, points[2]!];
 }

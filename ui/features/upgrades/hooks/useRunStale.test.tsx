@@ -39,7 +39,6 @@ const makePage = () => {
 	const player = {
 		getGear: () => ({ getEquippedItems: () => [] }),
 		getSpec: () => Spec.SpecRetributionPaladin,
-		getTalentTreePoints: () => [],
 		getEpWeights: () => epWeights,
 	};
 	const host = fakeTabHost({ sim, player });

@@ -71,7 +71,6 @@ const makeHost = (storage = memoryStorage()) => {
 		player: {
 			getGear: () => ({ getEquippedItems: () => [] }),
 			getSpec: () => Spec.SpecRetributionPaladin,
-			getTalentTreePoints: () => [],
 			getEpWeights: () => new Stats(),
 		},
 		sim: {

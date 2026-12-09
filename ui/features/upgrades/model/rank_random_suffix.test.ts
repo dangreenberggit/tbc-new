@@ -60,19 +60,18 @@ describe('a worn random suffix reaches the sim', () => {
 		const simUI = {
 			player: {
 				getGear: () => ({ getEquippedItems: () => gear }),
-				getTalentTreePoints: () => [5, 11, 45],
 			},
 		} as unknown as IndividualSimHost<any>;
 
-		const logged = await new PlayerGearSource(simUI).readGear();
+		const playerGear = await new PlayerGearSource(simUI).readGear();
 
-		expect(logged.items[WRIST]).toEqual({
+		expect(playerGear.items[WRIST]).toEqual({
 			id: RAVAGERS_BRACERS,
 			slot: 'wrist',
 			randomSuffix: OF_THE_BEAST,
 			enchant: 2647,
 		});
-		expect(logged.items[0]).toEqual({
+		expect(playerGear.items[0]).toEqual({
 			id: 29073,
 			slot: 'head',
 			enchant: 3003,

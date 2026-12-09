@@ -92,7 +92,7 @@ export type SpecRun = {
 export async function runSpec(o: SpecRun) {
 	const spec = o.spec ?? 'ret';
 	const worn = o.worn ?? retP3Worn();
-	const loggedGear = {
+	const playerGear = {
 		items: worn.map((item, i) => ({
 			id: item.id ?? 0,
 			slot: SIM_ORDER[i]!,
@@ -100,9 +100,8 @@ export async function runSpec(o: SpecRun) {
 			...(item.enchant ? { enchant: item.enchant } : {}),
 			gems: [...item.gems],
 		})),
-		talentPointsByTree: [5, 11, 45] as [number, number, number],
 	};
-	const gear = new RecordedGearSource({ gear: new Map([[spec, loggedGear]]) });
+	const gear = new RecordedGearSource({ gear: new Map([[spec, playerGear]]) });
 	const pool = o.pool.map(p => ({
 		itemId: p.itemId,
 		name: p.name ?? `item ${p.itemId}`,

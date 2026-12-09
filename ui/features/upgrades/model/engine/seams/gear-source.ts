@@ -1,4 +1,4 @@
-export type LoggedItem = {
+export type PlayerGearItem = {
 	id: number;
 	slot: string;
 	randomSuffix?: number;
@@ -6,11 +6,10 @@ export type LoggedItem = {
 	gems?: number[];
 };
 
-export type LoggedGear = {
-	items: LoggedItem[];
-	talentPointsByTree: [number, number, number];
+export type PlayerGear = {
+	items: PlayerGearItem[];
 };
 
 export interface GearSource {
-	readGear(): Promise<LoggedGear>;
+	readGear(): Promise<PlayerGear>;
 }

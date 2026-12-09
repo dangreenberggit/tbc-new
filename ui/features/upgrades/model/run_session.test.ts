@@ -40,7 +40,7 @@ let equipped: Array<{ id: number } | null> = [];
 const setup = (store = createUpgradesStore({ iterations: 3000 })) => {
 	const { runFn, call } = controllableRun();
 	const host = fakeHost({
-		player: { getGear: () => ({ getEquippedItems: () => equipped }), getSpec: () => Spec.SpecRetributionPaladin, getTalentTreePoints: () => [] },
+		player: { getGear: () => ({ getEquippedItems: () => equipped }), getSpec: () => Spec.SpecRetributionPaladin },
 	});
 	const session = createRunSession(store, host, runFn, ENV);
 	return { store, session, call, run: () => store.getState().run };
@@ -214,7 +214,6 @@ describe('createRunSession', () => {
 			...page.player,
 			getGear: () => ({ getEquippedItems: () => equipped }),
 			getSpec: () => Spec.SpecRetributionPaladin,
-			getTalentTreePoints: () => [],
 		};
 		const host = fakeHost({ sim: page.sim, individualConfig: page.individualConfig, player } as Parameters<typeof fakeHost>[0]);
 		const { runFn, call } = controllableRun();

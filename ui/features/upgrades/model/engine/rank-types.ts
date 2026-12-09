@@ -46,7 +46,7 @@ export type Progress =
 	| { kind: 'row'; row: RankedItem }
 	| { stage: 'ranking' };
 
-export type RankErrorKind = 'meta-unsolvable' | 'sim-failed' | 'wcl-budget-exhausted' | 'not-implemented' | 'internal';
+export type RankErrorKind = 'meta-unsolvable' | 'sim-failed' | 'not-implemented' | 'internal';
 
 export class RankError extends Error {
 	readonly kind: RankErrorKind;

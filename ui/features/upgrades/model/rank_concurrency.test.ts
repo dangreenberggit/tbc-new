@@ -5,6 +5,7 @@ import {
 	NORDRASSIL,
 	runScenario,
 	type Scenario,
+	type ScenarioRun,
 	SCREEN_RUN_SCENARIO,
 	STOP_SCENARIOS,
 	TH_POOL,
@@ -15,6 +16,8 @@ import {
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe("Sims at the runner's concurrency", () => {
+	const inFlightWhenSentFrom = (run: ScenarioRun, sender: RegExp) =>
+		run.stackAtStart.flatMap((stack, i) => (sender.test(stack) ? [run.inFlightAtStart[i]!] : []));
 	const piecesOf = (set: Record<string, number>, ids: readonly number[]) => ids.filter(id => Object.values(set).includes(id)).length;
 	const REPLICATION_SCENARIO: Scenario = {
 		...SCREEN_RUN_SCENARIO,
@@ -64,16 +67,30 @@ describe("Sims at the runner's concurrency", () => {
 
 	it('runs the set-bonus value sims for different sets at once', async () => {
 		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
-		const setPhase = run.stackAtStart.flatMap((stack, i) => (/\bmeasureBonusAtCount\b/.test(stack) ? [run.inFlightAtStart[i]!] : []));
+		const setPhase = inFlightWhenSentFrom(run, /\bmeasureBonusAtCount\b/);
 		expect(setPhase.length).toBeGreaterThan(2);
 		expect(Math.max(...setPhase)).toBeGreaterThan(1);
 	});
 
 	it("runs the partner choice's sims for different rows at once", async () => {
 		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
-		const partnerChoice = run.stackAtStart.flatMap((stack, i) => (/\b(choosePartnerGears|simCloseCall)\b/.test(stack) ? [run.inFlightAtStart[i]!] : []));
+		const partnerChoice = inFlightWhenSentFrom(run, /\b(choosePartnerGears|simCloseCall)\b/);
 		expect(partnerChoice.length).toBeGreaterThan(2);
 		expect(Math.max(...partnerChoice)).toBeGreaterThan(1);
+	});
+
+	it("runs the candidate sims up to the runner's concurrency at once", async () => {
+		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
+		const candidates = inFlightWhenSentFrom(run, /\bbestSwapFor\b/);
+		expect(candidates.length).toBeGreaterThan(4);
+		expect(Math.max(...candidates)).toBe(4);
+	});
+
+	it("runs simEachOnce's sims at once", async () => {
+		const run = await runScenario({ ...THREE_SETS_SCENARIO, concurrency: 4 });
+		const eachOnce = inFlightWhenSentFrom(run, /\bsimEachOnce\b/);
+		expect(eachOnce.length).toBeGreaterThan(1);
+		expect(Math.max(...eachOnce)).toBeGreaterThan(1);
 	});
 
 	it.each(SCENARIOS)('%s: gives the same ranking at concurrency 4 as one sim at a time', async (_name, scenario) => {
