@@ -10,17 +10,16 @@ import { equipmentFromLoggedGear } from './logged-gear';
 import type { GemRecolor } from './meta-repair';
 import { type CandidateResults, runCandidates } from './rank-candidates';
 import { applyReplicatedDeltas, type ReplicatedRow, replicateTopItems, type SimCounts } from './rank-replication';
-import { type EligibleCandidates, eligibleCandidates, raceFromSkeleton, rankingContentHash, repairWornMeta, resolveSeeds, type RunContext } from './rank-setup';
+import { type EligibleCandidates, eligibleCandidates, raceFromSkeleton, repairWornMeta, resolveSeeds, type RunContext } from './rank-setup';
 import { byBisTagCountThenItemId, type Deps, type PartialRanking, type Progress, type RankedItem, RankError, type Ranking, type RankInput } from './rank-types';
 import { candidateSkipNote, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
 import type { SimObservation } from './seams/sim-runner';
 import { emptySetPhase, runSetPhase, type SetPhaseOutcome } from './set-phase';
-import { asInternal, rankingCacheKey, simOrFailure, stopGuardedDeps, StopRefusedSim } from './sim-calls';
+import { simOrFailure, stopGuardedDeps, StopRefusedSim } from './sim-calls';
 import type { SimItemSpec } from './slots';
 export { type RankInput, type Deps, type Progress, RankError, type RankedItem, type SetContext, type Ranking, type PartialRanking } from './rank-types';
 
 type RunSetup = {
-	contentHash: string;
 	gems: GemContext;
 	metaAdjusted: boolean;
 	metaRecolors: GemRecolor[];
@@ -64,14 +63,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 
 	const simVersion = await deps.sim.version();
 
-	const contentHash = rankingContentHash({ input, race, logged, ordered: pool.ordered, gems, deps, iterations, seeds, simVersion, hitPercentStat });
-
-	const cached = await asInternal(() => deps.store.get<Ranking>(rankingCacheKey(contentHash)));
-	if (cached) {
-		onProgress?.({ stage: 'ranking' });
-		return cached;
-	}
-
 	const ctx: RunContext = {
 		input,
 		deps,
@@ -90,7 +81,7 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 		request,
 	};
 
-	return runRanking(ctx, { contentHash, gems, metaAdjusted, metaRecolors, pool });
+	return runRanking(ctx, { gems, metaAdjusted, metaRecolors, pool });
 }
 
 async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | PartialRanking> {
@@ -135,7 +126,7 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	stampRanks(ranked);
 
 	const rankingBase = assembleRanking(ctx, setup, observation, baselineHitBudget, candidates, setPhase);
-	return saveRanking(deps, setup, rankingBase, aborted);
+	return aborted ? { ...rankingBase, complete: false } : { ...rankingBase, complete: true };
 }
 
 function bySimmedThenDelta(a: RankedItem, b: RankedItem): number {
@@ -177,7 +168,7 @@ function assembleRanking(
 	setPhase: SetPhaseOutcome,
 ): Omit<Ranking, 'complete'> {
 	const { input, cutoff, iterations, seeds } = ctx;
-	const { contentHash, metaAdjusted, metaRecolors } = setup;
+	const { metaAdjusted, metaRecolors } = setup;
 	const { blockedOffHand, blockedOneHand } = setup.pool;
 	const { hitCapNotes } = baselineHitBudget;
 	const { ranked, candidateSkips } = candidates;
@@ -185,7 +176,6 @@ function assembleRanking(
 	const setBonuses = setBonusResult.bonuses;
 
 	return {
-		contentHash,
 		cutoff,
 		baseline: {
 			dps: observation.dps,
@@ -212,15 +202,4 @@ function assembleRanking(
 		...(setBonusResult.crossingChecks.length > 0 ? { crossingChecks: setBonusResult.crossingChecks } : {}),
 		...(setBonusResult.setScreen ? { setScreen: setBonusResult.setScreen } : {}),
 	};
-}
-
-async function saveRanking(deps: Deps, setup: RunSetup, rankingBase: Omit<Ranking, 'complete'>, aborted: boolean): Promise<Ranking | PartialRanking> {
-	if (aborted) {
-		const partial: PartialRanking = { ...rankingBase, complete: false };
-		return partial;
-	}
-
-	const ranking: Ranking = { ...rankingBase, complete: true };
-	await asInternal(() => deps.store.put(rankingCacheKey(setup.contentHash), ranking));
-	return ranking;
 }

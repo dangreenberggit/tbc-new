@@ -364,13 +364,11 @@ describe('set rows valued by simmed gear', () => {
 		expect(futureOf(legs, 4)?.bonusGearDps).toBeCloseTo(540, 9);
 	});
 
-	it('the partner rule is close-calls, has no cache key, and sims each close partner set once', async () => {
+	it('the partner rule is close-calls, sims each close partner set once, and sims none again on a second run', async () => {
 		const store = new MemoryStore();
 		const first = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
-		expect(first.ranking.contentHash).not.toContain('"partnerRule"');
 		const again = await runScenario({ ...MALORNE_SHOULDER_CHEST_SCENARIO, store });
 		expect(again.runCount).toBe(0);
-		expect(again.ranking.contentHash).toBe(first.ranking.contentHash);
 		for (const partner of [
 			{ chest: THUNDERHEART.chest },
 			{ chest: MALORNE.chest, hands: THUNDERHEART.hands },

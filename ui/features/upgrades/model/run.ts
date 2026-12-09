@@ -10,7 +10,7 @@ import { poolFor } from './data/data';
 import { type Progress, type RankedItem, RankError, type RankInput, rankUpgrades } from './engine/rank';
 import { MemoryStore } from './engine/seams/store';
 import type { ContentPhase, SpecId } from './engine/types';
-import { epWeightRecords } from './ep_weights';
+import { epWeightRecord } from './ep_weights';
 import { itemEpFor } from './item_ep';
 import { emitProgress } from './progress_channel';
 import { RunProgressTracker } from './run_progress';
@@ -83,7 +83,6 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 	};
 
 	const epWeights = host.player.getEpWeights();
-	const { weights, pseudoWeights } = epWeightRecords(epWeights);
 	const stopListening = simRunner.onIterations((simId, completed, total) => {
 		tracker.observeIterations(simId, completed, total, Date.now() - startedAt);
 		emitProgress(host.player, tracker.view());
@@ -97,8 +96,7 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 				store,
 				clock: () => new Date(),
 				raidSimSkeleton: skeleton,
-				epWeights: weights,
-				epPseudoWeights: pseudoWeights,
+				epWeights: epWeightRecord(epWeights),
 				itemEp: itemEpFor(epWeights),
 				pool: effectivePool(poolFor(host, host.individualConfig.presets.gear, maxPhase), {
 					excludedSources: settings.excludedSources ?? [],

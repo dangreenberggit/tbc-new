@@ -12,7 +12,7 @@ import * as Enh from '../../../specs/shaman/enhancement/presets';
 import * as Warlock from '../../../specs/warlock/dps/presets';
 import * as Warrior from '../../../specs/warrior/dps/presets';
 import type { SpecId } from '../model/engine/types';
-import { epWeightRecords } from '../model/ep_weights';
+import { epWeightRecord } from '../model/ep_weights';
 
 const UPSTREAM_EP_PRESET: Record<SpecId, Stats> = {
 	balance: Balance.PreRaidEPWeights.epWeights,
@@ -30,4 +30,4 @@ const UPSTREAM_EP_PRESET: Record<SpecId, Stats> = {
 
 export const specEpWeights = (spec: SpecId): Stats => UPSTREAM_EP_PRESET[spec];
 
-export const specWeightRecords = (spec: SpecId) => epWeightRecords(specEpWeights(spec));
+export const specWeightRecord = (spec: SpecId) => epWeightRecord(specEpWeights(spec));

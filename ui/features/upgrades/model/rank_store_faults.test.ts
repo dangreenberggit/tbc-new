@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { MALORNE, NEUTRAL_HANDS_LEGS, runScenario, TH_POOL, wornGear } from '../testing/set_bonus_scenario';
-import { RankError } from './engine/rank-types';
+import { MALORNE, NEUTRAL_HANDS_LEGS, runScenario, type Scenario, TH_POOL, wornGear } from '../testing/set_bonus_scenario';
+import { type PartialRanking, RankError, type Ranking } from './engine/rank-types';
 import { MemoryStore, type Store } from './engine/seams/store';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
@@ -31,12 +31,16 @@ class FaultingStore implements Store {
 	}
 }
 
+const SCREENED_MALORNE_RUN: Scenario = {
+	worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
+	pool: [...TH_POOL, ...NEUTRAL_HANDS_LEGS],
+	setScreenMode: 'on',
+	seeds: 'engine-default',
+};
+
 async function runWithFault(faultAt?: number, stopDuringCall?: number, store = new FaultingStore(faultAt)) {
 	const outcome = await runScenario({
-		worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
-		pool: [...TH_POOL, ...NEUTRAL_HANDS_LEGS],
-		setScreenMode: 'on',
-		seeds: 'engine-default',
+		...SCREENED_MALORNE_RUN,
 		store,
 		...(stopDuringCall === undefined ? {} : { stopDuringCall }),
 	}).then(
@@ -72,24 +76,36 @@ describe('rankUpgrades: a store read or write that fails', () => {
 	});
 });
 
-describe('rankUpgrades: a run Stop cut short', () => {
-	it('writes no saved ranking', async () => {
-		const stopped = await runWithFault(undefined, 2);
+const withoutScreenSimCounts = (ranking: Ranking | PartialRanking) => {
+	if (!ranking.setScreen) return ranking;
+	const { simmed: _simmed, fromStore: _fromStore, ...screen } = ranking.setScreen;
+	return { ...ranking, setScreen: screen };
+};
+
+describe('rankUpgrades: a run after a Stop cut the last one short', () => {
+	it('ranks as a run on an empty store does', async () => {
+		const store = new FaultingStore(undefined);
+		const stopped = await runWithFault(undefined, 2, store);
 		if (!('ranking' in stopped.outcome)) throw new Error('the stopped run with no fault failed');
 		expect(stopped.outcome.ranking.complete).toBe(false);
-		expect(stopped.calls.filter(call => call.method === 'put' && call.key?.startsWith('ranking:'))).toEqual([]);
+		const after = await runWithFault(undefined, undefined, store);
+		if (!('ranking' in after.outcome) || !('ranking' in cleanRun.outcome)) throw new Error('a run with no fault failed');
+		expect(withoutScreenSimCounts(after.outcome.ranking)).toEqual(withoutScreenSimCounts(cleanRun.outcome.ranking));
 	});
 });
 
 describe('rankUpgrades: a second run with nothing changed', () => {
-	it('is answered from the ranking the first run saved, reading no sim', async () => {
+	it('reads every sim back from the store, runs none, writes nothing, and ranks as the first run did', async () => {
 		const store = new FaultingStore(undefined);
-		const first = await runWithFault(undefined, undefined, store);
+		const first = await runScenario({ ...SCREENED_MALORNE_RUN, store });
 		const firstCalls = store.calls.length;
-		const second = await runWithFault(undefined, undefined, store);
+		const second = await runScenario({ ...SCREENED_MALORNE_RUN, store });
 		const secondCalls = store.calls.slice(firstCalls);
-		expect(secondCalls.filter(call => call.key?.startsWith('sim:'))).toEqual([]);
-		expect(secondCalls.filter(call => call.key?.startsWith('ranking:')).map(call => call.method)).toEqual(['get']);
-		expect(second.outcome).toEqual(first.outcome);
+
+		expect(second.runCount).toBe(0);
+		expect(secondCalls.length).toBeGreaterThan(0);
+		expect(secondCalls.filter(call => call.method !== 'get' || !call.key?.startsWith('sim:'))).toEqual([]);
+		expect(withoutScreenSimCounts(second.ranking)).toEqual(withoutScreenSimCounts(first.ranking));
+		expect(second.ranking.setScreen?.simmed).toBe(0);
 	});
 });

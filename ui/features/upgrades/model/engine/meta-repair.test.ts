@@ -25,7 +25,7 @@ import {
 	WRIST,
 } from '../../testing/meta_repair_inputs';
 import { bruteForceBestValue, repairValue } from '../../testing/meta_repair_oracle';
-import { specWeightRecords } from '../../testing/spec_ep_weights';
+import { specWeightRecord } from '../../testing/spec_ep_weights';
 import { gemContext } from './candidate-gems';
 import { candidateSwapPreRepair, candidateSwapWithRepairs } from './gear-swap';
 import { gemsForPhase, getGem } from './gems';
@@ -112,7 +112,7 @@ describe('exact repair', () => {
 	it('a deficit of 6 stays under the work limit, and past a small limit repair falls back to greedy with one warning', () => {
 		const { items, deficit } = rogueAtDeficit(6);
 		expect(deficit).toBe(6);
-		const ctx = gemContext(gemsForPhase(2), specWeightRecords('rogue').weights, 'rogue');
+		const ctx = gemContext(gemsForPhase(2), specWeightRecord('rogue'), 'rogue');
 		const found = bestMinimalRepair({
 			items,
 			weights: ctx.weights,

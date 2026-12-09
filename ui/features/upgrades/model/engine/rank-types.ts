@@ -28,7 +28,6 @@ export type Deps = {
 	clock: () => Date;
 	raidSimSkeleton: RaidSimRequest;
 	epWeights: Readonly<Record<string, number>> | readonly number[];
-	epPseudoWeights: Readonly<Record<string, number>>;
 	itemEp: ItemEp;
 	phaseGems?: readonly GemEntry[];
 	pool?: readonly PoolEntry[];
@@ -179,7 +178,6 @@ export type SetBonusValue = {
 };
 
 export type Ranking = {
-	contentHash: string;
 	cutoff: Cutoff;
 	baseline: { dps: number; stdev: number; metaAdjusted: boolean };
 	assumptions: Assumptions;

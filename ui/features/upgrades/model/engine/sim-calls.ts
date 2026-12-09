@@ -4,10 +4,6 @@ import { type PlayerStatsObservation, type RaidSimRequest, simCacheKey, type Sim
 import { errorText, isSimFailure, type SimFailure } from './set-less-copies';
 import { type DpsSample, sampleOf } from './set-value';
 
-export function rankingCacheKey(contentHash: string): string {
-	return `ranking:${contentHash}`;
-}
-
 export async function readCachedSim(deps: Deps, req: RaidSimRequest, simVersion: string, opts: SimRunOpts): Promise<SimObservation | undefined> {
 	return asInternal(() => deps.store.get<SimObservation>(simStoreKey(req, simVersion, opts)));
 }

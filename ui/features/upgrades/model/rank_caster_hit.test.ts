@@ -14,7 +14,7 @@ import {
 	warlockRun,
 	wornWithMetaOff,
 } from '../testing/meta_repair_runs';
-import { specWeightRecords } from '../testing/spec_ep_weights';
+import { specWeightRecord } from '../testing/spec_ep_weights';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
@@ -71,7 +71,7 @@ describe("a caster's hit is priced by the spells its sim cast", () => {
 	});
 
 	it('a caster whose worn meta is off sims that gear first and prices the worn repair by its spells', async () => {
-		const weights = specWeightRecords('warlock').weights;
+		const weights = specWeightRecord('warlock');
 		const baselineGear = async (school: number) => {
 			const worn = wornWithMetaOff();
 			const run = await runSpec({

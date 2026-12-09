@@ -400,24 +400,16 @@ describe("the set screen's on mode", () => {
 		expect([set.kept, set.reason]).toEqual([true, 'readings-absent']);
 	});
 
-	it('"on" has its own content hash, and unset hashes as before', async () => {
+	it('"on" after a run with the screen unset, on the same store, runs the screen', async () => {
 		const store = new MemoryStore();
 		const unset = await runScenario({ ...SCREEN_RUN_SCENARIO, store });
-		expect(unset.ranking.contentHash).not.toContain('"setScreen"');
 		expect(unset.ranking.setScreen).toBeUndefined();
 		const on = await runScenario({
 			...SCREEN_RUN_SCENARIO,
 			store,
 			setScreenMode: 'on',
 		});
-		expect(on.ranking.contentHash).toContain('"setScreen":"on"');
 		expect(on.ranking.setScreen?.mode).toBe('on');
 		expect(on.runCount).toBe(2);
-		const explicitOff = await runScenario({
-			...SCREEN_RUN_SCENARIO,
-			setScreenMode: 'off',
-		});
-		const hashes = new Set([on.ranking.contentHash, explicitOff.ranking.contentHash, unset.ranking.contentHash]);
-		expect(hashes.size).toBe(3);
 	});
 });

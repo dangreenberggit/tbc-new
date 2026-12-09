@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { MAGE_CHAR, mageEntry, mageGearSource, mageSkeleton } from '../testing/mage_scenario';
-import { specEpWeights, specWeightRecords } from '../testing/spec_ep_weights';
+import { specEpWeights, specWeightRecord } from '../testing/spec_ep_weights';
 import { simSlotsForPoolSlot } from './engine/pool';
 import { rankUpgrades } from './engine/rank';
 import type { PlayerStatsObservation, RaidSimRequest, SimObservation, SimRunner } from './engine/seams/sim-runner';
@@ -45,8 +45,7 @@ describe('rankUpgrades: Stop placeholders for rings and trinkets', () => {
 				store: new MemoryStore(),
 				clock: () => new Date('2026-10-20T00:00:00Z'),
 				raidSimSkeleton: mageSkeleton(),
-				epWeights: specWeightRecords('mage').weights,
-				epPseudoWeights: specWeightRecords('mage').pseudoWeights,
+				epWeights: specWeightRecord('mage'),
 				itemEp: itemEpFor(specEpWeights('mage')),
 				pool: [
 					mageEntry(29305, 'finger'),

@@ -3,7 +3,6 @@ import { candidateSkipNote } from '../model/engine/run-notes';
 import type { StoppedRanking } from '../model/run_state';
 
 export const RANKING_FIXTURE: Ranking = {
-	contentHash: 'fixture:ret-p3-p2-trimmed',
 	cutoff: { absDps: 3 },
 	baseline: { dps: 2084.163576929428, stdev: 120.06955354097485, metaAdjusted: false },
 	assumptions: {

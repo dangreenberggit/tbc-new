@@ -13,7 +13,7 @@ import { SIM_ORDER, type SimItemSpec, type SimOrderName } from '../model/engine/
 import { statsOnlyItemEp, zeroHitStats } from './engine_fakes';
 import feralSkeletonJson from './feral_p2.skeleton.json';
 import { RecordedGearSource } from './recorded_gear_source';
-import { specWeightRecords } from './spec_ep_weights';
+import { specWeightRecord } from './spec_ep_weights';
 
 export const SIM_VERSION = 'v0.0.101';
 export const ITERATIONS = 5000;
@@ -77,7 +77,7 @@ export const ITEM_VALUE = new Map<number, number>([
 ]);
 
 export const feralSkeleton = (): RaidSimRequest => structuredClone(feralSkeletonJson) as RaidSimRequest;
-export const feralWeights = specWeightRecords('feral').weights;
+export const feralWeights = specWeightRecord('feral');
 
 export function equippedIds(req: RaidSimRequest): number[] {
 	const raid = (req as { raid?: { parties?: unknown[] } }).raid;
@@ -344,7 +344,6 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		clock: () => new Date('2026-09-20T12:00:00.000Z'),
 		raidSimSkeleton: feralSkeleton(),
 		epWeights: feralWeights,
-		epPseudoWeights: {},
 		itemEp: statsOnlyItemEp(feralWeights),
 		pool,
 		...(scenario.setScreenMode ? { setScreenMode: scenario.setScreenMode } : {}),

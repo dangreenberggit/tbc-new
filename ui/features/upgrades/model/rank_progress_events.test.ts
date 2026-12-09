@@ -126,7 +126,6 @@ function feralRun(
 			clock: () => new Date('2026-10-03T12:00:00.000Z'),
 			raidSimSkeleton: feralSkeleton(),
 			epWeights: feralWeights,
-			epPseudoWeights: {},
 			itemEp: statsOnlyItemEp(feralWeights),
 			pool,
 		},

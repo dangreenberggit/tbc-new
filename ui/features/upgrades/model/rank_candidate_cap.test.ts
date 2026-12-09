@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { MAGE_CHAR, mageEntry, mageGearSource, mageSkeleton } from '../testing/mage_scenario';
-import { specWeightRecords } from '../testing/spec_ep_weights';
+import { specWeightRecord } from '../testing/spec_ep_weights';
 import { rankUpgrades } from './engine/rank';
 import type { SimObservation, SimRunner } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
@@ -33,8 +33,7 @@ describe('rankUpgrades: candidate cap', () => {
 				store: new MemoryStore(),
 				clock: () => new Date('2026-11-07T00:00:00Z'),
 				raidSimSkeleton: mageSkeleton(),
-				epWeights: specWeightRecords('mage').weights,
-				epPseudoWeights: {},
+				epWeights: specWeightRecord('mage'),
 				itemEp: itemId => SCORES[itemId] ?? 0,
 				pool: [mageEntry(WORN_TRINKET, 'trinket'), mageEntry(32349, 'neck'), mageEntry(32589, 'neck'), mageEntry(28762, 'neck')],
 				concurrency: 1,

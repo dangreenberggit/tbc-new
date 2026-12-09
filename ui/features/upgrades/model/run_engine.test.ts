@@ -209,17 +209,6 @@ describe('rankForPlayer over the engine', () => {
 		expect(rankedIds(result)).toEqual(new Set([STAFF_OF_INFINITE_MYSTERIES]));
 	});
 
-	it('keys a ranking by the page’s weapon DPS weight', async () => {
-		const store = new MemoryStore();
-		const plain = specEpWeights('feral');
-		const proto = plain.toProto();
-		const withDps = Stats.fromProto({ ...proto, pseudoStats: proto.pseudoStats.map((w, i) => (i === PseudoStat.PseudoStatMainHandDps ? w + 1 : w)) });
-		const first = await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(5, plain), store });
-		const second = await rank({ iterations: 500, candidateCap: 10 }, { page: feralPage(5, withDps), store });
-
-		expect(second.contentHash).not.toBe(first.contentHash);
-	});
-
 	it('ranks no more pool items than the candidate cap', async () => {
 		const result = await rank({ iterations: 500, candidateCap: 3 });
 
