@@ -242,11 +242,10 @@ const getSetId = (id: number): number | null | undefined => getItem(id)?.setId;
 export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 	await new Promise(resolve => setImmediate(resolve));
 
-	const loggedGear = {
+	const playerGear = {
 		items: scenario.worn.map(w => ({ id: w.id, slot: w.slot, gems: w.gems ?? [] })),
-		talentPointsByTree: [0, 45, 16] as [number, number, number],
 	};
-	const gearSource = new RecordedGearSource({ gear: new Map([['feral', loggedGear]]) });
+	const gearSource = new RecordedGearSource({ gear: new Map([['feral', playerGear]]) });
 
 	const pool = scenario.pool.map(p => ({
 		itemId: p.itemId,

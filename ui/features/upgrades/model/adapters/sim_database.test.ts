@@ -164,15 +164,14 @@ const POOL = [
 const CHAR = { name: 'consumables' };
 
 async function runRanking(skeleton: RaidSimRequest): Promise<RaidSimRequest[]> {
-	const loggedGear = {
+	const playerGear = {
 		items: SIM_ORDER.map(slot => ({
 			id: WORN_MALORNE[slot] ?? 0,
 			slot,
 			gems: [],
 		})),
-		talentPointsByTree: [0, 45, 16] as [number, number, number],
 	};
-	const gearSource = new RecordedGearSource({ gear: new Map([['feral', loggedGear]]) });
+	const gearSource = new RecordedGearSource({ gear: new Map([['feral', playerGear]]) });
 
 	const requests: RaidSimRequest[] = [];
 	const sim: SimRunner = {

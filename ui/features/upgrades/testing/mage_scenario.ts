@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { PoolEntry } from '../model/engine/pool';
-import type { LoggedGear } from '../model/engine/seams/gear-source';
+import type { PlayerGear } from '../model/engine/seams/gear-source';
 import type { RaidSimRequest } from '../model/engine/seams/sim-runner';
 import { SIM_ORDER } from '../model/engine/slots';
 import { RecordedGearSource } from './recorded_gear_source';
@@ -14,17 +14,16 @@ const GEAR = JSON.parse(readFileSync(path.join(REPO_ROOT, 'ui/specs/mage/dps/gea
 };
 
 export const MAGE_CHAR = { name: 'syn-mage' };
-const logged: LoggedGear = {
+const playerGear: PlayerGear = {
 	items: GEAR.items.map((item, i) => ({
 		id: item.id ?? 0,
 		slot: SIM_ORDER[i]!,
 		gems: item.gems ?? [],
 		...(item.enchant ? { enchant: item.enchant } : {}),
 	})),
-	talentPointsByTree: [51, 0, 0],
 };
 
-export const mageGearSource = () => new RecordedGearSource({ gear: new Map([['mage', logged]]) });
+export const mageGearSource = () => new RecordedGearSource({ gear: new Map([['mage', playerGear]]) });
 
 export const mageSkeleton = () =>
 	({

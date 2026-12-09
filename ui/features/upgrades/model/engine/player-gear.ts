@@ -1,8 +1,8 @@
 import type { SocketedItem } from './meta-repair';
-import type { LoggedGear } from './seams/gear-source';
+import type { PlayerGear } from './seams/gear-source';
 import { emptySlot, SIM_ORDER, type SimItemSpec } from './slots';
 
-export function equipmentFromLoggedGear(gear: LoggedGear): SimItemSpec[] {
+export function equipmentFromPlayerGear(gear: PlayerGear): SimItemSpec[] {
 	const bySlot = new Map<string, SimItemSpec>();
 	for (const item of gear.items) {
 		if (!item.id) {
@@ -17,8 +17,8 @@ export function equipmentFromLoggedGear(gear: LoggedGear): SimItemSpec[] {
 	return SIM_ORDER.map(slot => bySlot.get(slot) ?? emptySlot());
 }
 
-export function socketedItemsFromLoggedGear(gear: LoggedGear): SocketedItem[] {
-	return equipmentFromLoggedGear(gear).map(spec => ({
+export function socketedItemsFromPlayerGear(gear: PlayerGear): SocketedItem[] {
+	return equipmentFromPlayerGear(gear).map(spec => ({
 		itemId: spec.id ?? 0,
 		gems: [...spec.gems],
 	}));

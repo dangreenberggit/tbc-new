@@ -4,13 +4,13 @@ import { type CapProfile, type HitCapBudget, targetsAtCapLevel, usesSpellHitBudg
 import type { Cutoff } from './cutoff';
 import { readHitCap } from './hit-budget';
 import { isKaelTempLegendary } from './kael-temp';
-import { equipmentFromLoggedGear, socketedItemsFromLoggedGear } from './logged-gear';
 import { type GemRecolor, inactiveMeta, MetaRepairError, repairMetaGems, type SocketedItem } from './meta-repair';
+import { equipmentFromPlayerGear, socketedItemsFromPlayerGear } from './player-gear';
 import { filterPoolByPhase, mainHandLeavesOffHandFree, offHandBlockedEntries, oneHandBlockedEntries, type PoolEntry } from './pool';
 import { withCandidateSuffixes } from './random-suffix';
 import { type Deps, type Progress, RankError, type RankInput } from './rank-types';
 import { assertUsableSeeds, DEFAULT_SEED_COUNT, DegenerateSeedsError, replicateSeeds } from './se';
-import type { LoggedGear } from './seams/gear-source';
+import type { PlayerGear } from './seams/gear-source';
 import type { RaidSimRequest, SimRunOpts, SpellDamageBySchool } from './seams/sim-runner';
 import { errorText } from './set-less-copies';
 import { StopRefusedSim } from './sim-calls';
@@ -85,7 +85,7 @@ export function resolveSeeds(input: RankInput): { iterations: number; seeds: num
 
 export async function repairWornMeta({
 	deps,
-	logged,
+	worn,
 	capProfile,
 	hitPercentStat,
 	composeFor,
@@ -93,20 +93,20 @@ export async function repairWornMeta({
 	gems,
 }: {
 	deps: Deps;
-	logged: LoggedGear;
+	worn: PlayerGear;
 	capProfile: CapProfile;
 	hitPercentStat: number | undefined;
 	composeFor: (equipment: readonly SimItemSpec[]) => RaidSimRequest;
 	runOpts: SimRunOpts;
 	gems: GemContext;
 }): Promise<{ socketed: SocketedItem[]; metaAdjusted: boolean; metaRecolors: GemRecolor[] }> {
-	const preRepairSocketed = socketedItemsFromLoggedGear(logged);
+	const preRepairSocketed = socketedItemsFromPlayerGear(worn);
 	let socketed: SocketedItem[] = preRepairSocketed;
 	let metaAdjusted = false;
 	let metaRecolors: GemRecolor[] = [];
 	let wornHitBudget: HitCapBudget | undefined;
 	if (hitPercentStat !== undefined && inactiveMeta(preRepairSocketed)) {
-		const preRequest = composeFor(equipmentFromLoggedGear(logged));
+		const preRequest = composeFor(equipmentFromPlayerGear(worn));
 		let spellDamage: SpellDamageBySchool | undefined;
 		if (usesSpellHitBudget(capProfile) && targetsAtCapLevel(preRequest)) {
 			try {

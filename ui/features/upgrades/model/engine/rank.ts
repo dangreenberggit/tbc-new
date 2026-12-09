@@ -6,8 +6,8 @@ import { notesFromMetaRepair } from './disclosure';
 import { applyRepairedGems } from './gear-swap';
 import { gemsForPhase } from './gems';
 import { type BaselineHitBudget, makeRequestsPerLayout, readBaselineHitBudget } from './hit-budget';
-import { equipmentFromLoggedGear } from './logged-gear';
 import type { GemRecolor } from './meta-repair';
+import { equipmentFromPlayerGear } from './player-gear';
 import { type CandidateResults, runCandidates } from './rank-candidates';
 import { applyReplicatedDeltas, type ReplicatedRow, replicateTopItems, type SimCounts } from './rank-replication';
 import { type EligibleCandidates, eligibleCandidates, raceFromSkeleton, repairWornMeta, resolveSeeds, type RunContext } from './rank-setup';
@@ -31,7 +31,7 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 	const cutoff = CUTOFF;
 
 	onProgress?.({ stage: 'reading-gear' });
-	const logged = await deps.gear.readGear();
+	const worn = await deps.gear.readGear();
 
 	onProgress?.({ stage: 'composing' });
 	const race = input.race ?? raceFromSkeleton(deps.raidSimSkeleton);
@@ -50,9 +50,9 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 	const { iterations, seeds, runOpts } = resolveSeeds(input);
 
 	const gems = gemContext(deps.phaseGems ?? gemsForPhase(input.maxPhase), deps.epWeights, input.spec);
-	const { socketed, metaAdjusted, metaRecolors } = await repairWornMeta({ deps, logged, capProfile, hitPercentStat, composeFor, runOpts, gems });
+	const { socketed, metaAdjusted, metaRecolors } = await repairWornMeta({ deps, worn, capProfile, hitPercentStat, composeFor, runOpts, gems });
 
-	const equipment = applyRepairedGems(equipmentFromLoggedGear(logged), socketed);
+	const equipment = applyRepairedGems(equipmentFromPlayerGear(worn), socketed);
 
 	const request = composeFor(equipment);
 

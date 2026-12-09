@@ -84,7 +84,6 @@ const feralPage = (phase = 5, epWeights = specEpWeights('feral')) => {
 		player: {
 			getSpec: () => Spec.SpecFeralCatDruid,
 			getName: () => 'Tester',
-			getTalentTreePoints: () => [0, 45, 16],
 			getEpWeights: () => epWeights,
 			getGear: () => ({ getEquippedItems: () => equipped }),
 			itemSwapSettings: { getGear: () => ({ toDatabase: () => SimDatabase.create() }) },
