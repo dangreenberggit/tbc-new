@@ -68,7 +68,7 @@
 		},
 		"export": {
 			"title": "JSON export",
-			"caveat": "Copy the upgrades above as JSON.",
+			"caveat": "JSON export of prioritized list (same order as the table)",
 			"count": "{{count}} items",
 			"copy": "Copy JSON",
 			"flavor_toggle": "Use tier token ids (for a loot-priority tool, e.g. ThatsMyBis)",

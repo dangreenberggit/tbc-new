@@ -22,3 +22,8 @@ export const exportedIds = (root: HTMLElement = document.body) => {
 	const payload: { items: Array<{ id: number }> } = JSON.parse(within(root).getByTestId<HTMLTextAreaElement>('upgrades-export-area').value);
 	return payload.items.map(item => item.id);
 };
+export const upgradeIdsShown = (root: HTMLElement) =>
+	within(root)
+		.getAllByTestId('upgrades-result-row')
+		.filter(row => row.dataset.worn !== 'true' && row.dataset.notUpgrade !== 'true')
+		.map(row => Number(row.dataset.itemId));
