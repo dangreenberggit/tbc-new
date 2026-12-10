@@ -9,7 +9,7 @@ import { applyView } from '../../model/engine/view';
 import { resultsViewFor, type ResultsViewResult, stoppedView } from '../../model/results_view';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { numberedUpgradeRows, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
-import { activePane, clickTab, exportedIds, namesIn, tabLabels, tabStrip } from '../../testing/ui_results_dom';
+import { activePane, clickTab, exportedIds, namesIn, tabLabels, tabStrip, upgradeIdsShown } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span data-testid="favorite-stub" />, BatchToggle: () => <span data-testid="batch-stub" /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -95,6 +95,17 @@ describe('ResultsPanes', () => {
 		clickTab(container, 'Upgrades');
 		expect(exportedIds(container)).toEqual(shownIds().map(id => (id === 30993 ? 31098 : id)));
 		expect(exportedIds(container)).toContain(31098);
+	});
+
+	it('exports the upgrades in the order the table shows them when no column is sorted, without the BiS-list row that is not an upgrade', () => {
+		const items = RANKING_FIXTURE.items.map((row): RankedItem => (row.itemId === 32373 ? { ...row, bisTags: ['BiS'] } : row));
+		const { container } = render(panes(applyView({ ...RANKING_FIXTURE, items })));
+		const notUpgrade = within(activePane(container))
+			.getAllByTestId('upgrades-result-row')
+			.filter(row => row.dataset.notUpgrade === 'true')
+			.map(row => Number(row.dataset.itemId));
+		expect(notUpgrade).toEqual([32373]);
+		expect(exportedIds(container)).toEqual(upgradeIdsShown(activePane(container)).map(id => (id === 30993 ? 31098 : id)));
 	});
 
 	it('leaves a BiS-list row below the cutoff out of the export', () => {

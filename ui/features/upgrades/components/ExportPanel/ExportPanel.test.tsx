@@ -26,6 +26,7 @@ describe('ExportPanel', () => {
 	it('exports the tier token a tier piece drops from, skips worn rows, and keeps the order it is given', () => {
 		render(<ExportPanel rows={[GREAVES_TOKEN, DRAGONSPINE_WORN, TORCH]} />);
 
+		expect(screen.getByText('JSON export of prioritized list (same order as the table)')).toBeTruthy();
 		expect(exportedIds()).toEqual([31098, TORCH.itemId]);
 		expect(screen.getByTestId('upgrades-export-count').textContent).toBe('2 items');
 		expect(screen.getByText('Exporting the token ID for tier pieces — the item that actually drops.')).toBeTruthy();

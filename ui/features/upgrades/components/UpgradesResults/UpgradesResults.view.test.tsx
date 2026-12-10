@@ -10,7 +10,7 @@ import type { RunState } from '../../model/run_state';
 import type { GearSetOption } from '../../model/settings_pool';
 import { fakeTabHost } from '../../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE, STOPPED_FIXTURE } from '../../testing/ranking_fixture';
-import { activePane, clickTab, tabLabels } from '../../testing/ui_results_dom';
+import { activePane, clickTab, exportedIds, tabLabels, upgradeIdsShown } from '../../testing/ui_results_dom';
 
 vi.mock('../RowToggles', () => ({ FavoriteToggle: () => <span />, BatchToggle: () => <span /> }));
 vi.mock('@ui-kit/hooks/useActionId', () => ({ useActionId: () => ({ iconUrl: '', name: '', href: '', ready: true }) }));
@@ -110,6 +110,22 @@ describe('UpgradesResults view toggles', () => {
 
 		fireEvent.click(within(activePane(container)).getByRole('button', { name: /^DPS/ }));
 		expect(ahead(rowIds(container), 30989, 28830)).toBe(true);
+	});
+
+	it('with Set potential, exports the upgrades in the order the table shows them, with no column sorted and with one sorted', () => {
+		const { container } = show(done(WITH_POTENTIAL));
+		const shownAsExported = () => upgradeIdsShown(activePane(container)).map(id => (id === 30993 ? 31098 : id));
+		tick(container, 'Set potential');
+		expect(ahead(exportedIds(container), 30989, 32235)).toBe(true);
+		expect(exportedIds(container)).toEqual(shownAsExported());
+
+		act(() =>
+			upgradesStoreFor(host)
+				.getState()
+				.setSort([{ id: 'item', desc: false }]),
+		);
+		expect(ahead(exportedIds(container), 32235, 30989)).toBe(true);
+		expect(exportedIds(container)).toEqual(shownAsExported());
 	});
 
 	it('with Set potential, shows the popover total in the set row’s ΔDPS cell, and the bare ΔDPS without it', () => {
