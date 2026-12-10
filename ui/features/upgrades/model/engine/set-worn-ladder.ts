@@ -5,7 +5,7 @@ import type { RaidSimRequest } from './seams/sim-runner';
 import { applySetLessCopies, clearsSameGearNoise, errorText, measureWornSetCounts } from './set-less-copies';
 import type { SampleRunnerFor, SetPhaseContext } from './set-phase';
 import { bonusCountOf, bonusKey, type BrokenSetBonus, type CountsAsBreak, setCounts, setNameOf, setPieceSlots } from './set-value';
-import { StopRefusedSim } from './sim-calls';
+import { SimCancelled } from './sim-calls';
 
 export async function measureWornSets(
 	ctx: SetPhaseContext,
@@ -78,7 +78,7 @@ async function wornSetBonusCounts(
 		}
 		return counts;
 	} catch (err) {
-		if (err instanceof StopRefusedSim) return undefined;
+		if (err instanceof SimCancelled) return undefined;
 		console.warn(`[upgrades] ${setName}: its bonus counts were not read`, err);
 		notes.push(
 			setBonusCountsSkipNote({

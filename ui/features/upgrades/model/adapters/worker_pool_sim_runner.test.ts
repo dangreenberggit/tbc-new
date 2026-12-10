@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErrorOutcomeType } from '@generated/proto/api';
+import type { SimSignals } from '@sim/sim_signal_manager';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { RaidSimRequest } from '../engine/seams/sim-runner';
+import { type RaidSimRequest, SimAborted } from '../engine/seams/sim-runner';
 
 const computeStats = vi.fn();
 const raidSimAsync = vi.fn();
@@ -109,6 +111,17 @@ describe('WorkerPoolSimRunner.run', () => {
 		const observation = await new WorkerPoolSimRunner(1).run(request, { seed: 1, iterations: 10 });
 		expect(observation.spellDamageBySchool).toEqual({ 32: 1000, 64: 100 });
 	});
+	it('rejects a sim wowsims aborted as SimAborted, and a failed sim with its own message', async () => {
+		const request = { raid: { parties: [] }, encounter: { duration: 180 } } as unknown as RaidSimRequest;
+		const runner = new WorkerPoolSimRunner(1);
+		raidSimAsync.mockResolvedValueOnce({ error: { type: ErrorOutcomeType.ErrorOutcomeAborted, message: '' } });
+		await expect(runner.run(request, { seed: 1, iterations: 10 })).rejects.toBeInstanceOf(SimAborted);
+		raidSimAsync.mockResolvedValueOnce({ error: { type: ErrorOutcomeType.ErrorOutcomeError, message: 'panic' } });
+		const failed = runner.run(request, { seed: 1, iterations: 10 });
+		await expect(failed).rejects.toThrow('sim error (0): panic');
+		await expect(failed).rejects.not.toBeInstanceOf(SimAborted);
+	});
+
 	describe('iterations done', () => {
 		const request = { raid: { parties: [] }, encounter: { duration: 180 } } as unknown as RaidSimRequest;
 		const result = { iterationsDone: 1000, raidMetrics: { dps: { avg: 1000, stdev: 5 }, parties: [] } };
@@ -134,7 +147,7 @@ describe('WorkerPoolSimRunner.run', () => {
 		});
 
 		it('says a failed sim ended too', async () => {
-			raidSimAsync.mockImplementation(reporting({ error: { type: 1, message: 'bad gear' } }));
+			raidSimAsync.mockImplementation(reporting({ error: { type: ErrorOutcomeType.ErrorOutcomeError, message: 'bad gear' } }));
 			const runner = new WorkerPoolSimRunner(1);
 			const heard: Array<[string, number, number]> = [];
 			runner.onIterations((simId, completed, total) => heard.push([simId, completed, total]));
@@ -151,5 +164,44 @@ describe('WorkerPoolSimRunner.run', () => {
 			await runner.run(request, { seed: 1, iterations: 1000 });
 			expect(heard).toEqual([]);
 		});
+	});
+});
+
+describe('WorkerPoolSimRunner.abortRunningSims', () => {
+	const request = { raid: { parties: [] }, encounter: { duration: 180 } } as unknown as RaidSimRequest;
+	const result = { iterationsDone: 1000, raidMetrics: { dps: { avg: 1000, stdev: 5 }, parties: [] } };
+	const sent: Array<{ signals: SimSignals; finish: () => void }> = [];
+
+	beforeEach(() => {
+		raidSimAsync.mockReset();
+		resetWorkerPoolForTests();
+		sent.length = 0;
+		raidSimAsync.mockImplementation(
+			(_request: unknown, _onProgress: unknown, signals: SimSignals) =>
+				new Promise(resolve => {
+					signals.abort.onTrigger(async () => resolve({ error: { type: ErrorOutcomeType.ErrorOutcomeAborted, message: '' } }));
+					sent.push({ signals, finish: () => resolve(result) });
+				}),
+		);
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	it('rejects every sim in flight when the runner aborts', async () => {
+		const runner = new WorkerPoolSimRunner(1);
+		const runs = [1, 2, 3].map(seed => runner.run(request, { seed, iterations: 1000 }));
+		await runner.abortRunningSims();
+		for (const run of runs) await expect(run).rejects.toBeInstanceOf(SimAborted);
+	});
+
+	it('does not abort a sim started after the abort, even before the abort settles', async () => {
+		const runner = new WorkerPoolSimRunner(1);
+		const inFlight = runner.run(request, { seed: 1, iterations: 1000 });
+		const aborting = runner.abortRunningSims();
+		const after = runner.run(request, { seed: 2, iterations: 1000 });
+		await aborting;
+		await expect(inFlight).rejects.toBeInstanceOf(SimAborted);
+		expect(sent[1]!.signals.abort.isTriggered()).toBe(false);
+		sent[1]!.finish();
+		await expect(after).resolves.toMatchObject({ dps: 1000 });
 	});
 });

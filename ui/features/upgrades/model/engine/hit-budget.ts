@@ -9,7 +9,7 @@ import { type Deps, RankError } from './rank-types';
 import { hitCapFullWeightNote, hitCapPerSpellTalentNote, hitCapUnknownNote } from './run-notes';
 import { type PlayerStatsObservation, type RaidSimRequest, type SimObservation, type SpellDamageBySchool, stableStringify } from './seams/sim-runner';
 import { applyCopies, type BuildFailure, errorText, isBuildFailure } from './set-less-copies';
-import { readStats, StopRefusedSim } from './sim-calls';
+import { readStats, SimCancelled } from './sim-calls';
 
 export class CandidateHitReadFailed extends Error {
 	override readonly name = 'CandidateHitReadFailed';
@@ -35,7 +35,7 @@ export async function hitPercentOrSimFailed(
 	try {
 		observed = await read;
 	} catch (err) {
-		if (err instanceof StopRefusedSim) throw err;
+		if (err instanceof SimCancelled) throw err;
 		throw new RankError('sim-failed', errorText(err));
 	}
 	return { observed, hitPercent: hitPercentOf(observed, pseudoStat) };
@@ -117,7 +117,7 @@ export async function readBaselineHitBudget(ctx: RunContext, gems: GemContext, o
 				hitCapNotes.push(hitCapUnknownNote());
 			}
 		} catch (err) {
-			if (!(err instanceof StopRefusedSim)) throw err;
+			if (!(err instanceof SimCancelled)) throw err;
 		}
 	} else if (capProfile.repair.kind === 'fullWeight') {
 		hitCapNotes.push(hitCapFullWeightNote());
@@ -186,7 +186,7 @@ export function makeRequestsPerLayout(ctx: RunContext, baselineHitBudget: Baseli
 			}
 			return out;
 		} catch (err) {
-			if (!(err instanceof StopRefusedSim)) throw err;
+			if (!(err instanceof SimCancelled)) throw err;
 			perGearHitBudgetsOff = true;
 			return shared();
 		}
@@ -213,7 +213,7 @@ export async function candidateRepairGems(
 	try {
 		hitPercent = hitPercentOf(await readStats(deps.sim, request, deps.signal), hitPercentStat);
 	} catch (err) {
-		if (err instanceof StopRefusedSim) throw err;
+		if (err instanceof SimCancelled) throw err;
 		throw new CandidateHitReadFailed(err);
 	}
 	const setBonusHit = setBonusHitChange(hitPercent, capProfile, baselineSimHit, gearHitRating(pre.swapped, hitBudget.stat), hitBudget);

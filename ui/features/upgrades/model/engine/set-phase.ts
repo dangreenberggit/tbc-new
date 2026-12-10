@@ -222,7 +222,7 @@ export async function runSetPhase(
 	requestsPerLayout: RequestsPerCopyLayout,
 	abortedBefore: boolean,
 ): Promise<SetPhaseOutcome> {
-	const { input, deps, guardedDeps, cutoff, composeFor, iterations, simVersion, runOpts, equipment } = ctx;
+	const { input, deps, cutoff, composeFor, iterations, simVersion, runOpts, equipment } = ctx;
 	const { ranked, ownDeltasByItemId, simCandidates } = candidates;
 	const { gems } = baselineHitBudget;
 	const signal = deps.signal;
@@ -234,7 +234,7 @@ export async function runSetPhase(
 	const setBonusResult = aborted
 		? emptySetPhase()
 		: await buildSetBonuses({
-				deps: guardedDeps,
+				deps,
 				candidates: simCandidates,
 				equipment,
 				gems,
@@ -268,7 +268,7 @@ export async function runSetPhase(
 	}
 	if (!aborted && hasSetContext) {
 		await measureBonusGear({
-			deps: guardedDeps,
+			deps,
 			ranked,
 			setBonuses,
 			equipment,

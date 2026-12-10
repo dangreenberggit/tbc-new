@@ -51,7 +51,7 @@
 			"done_took": "Your current gear: {{dps}} DPS. Took {{seconds}}s.",
 			"running": "Rows landed so far: {{count}}.",
 			"stopped_partial": "Cancelled: the rows below come from the sims that finished. Your current gear: {{dps}} DPS.",
-			"stopping": "Cancelling after the current step finishes."
+			"stopping": "Cancelling the ranking."
 		},
 		"view": {
 			"title": "View options",

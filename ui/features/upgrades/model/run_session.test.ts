@@ -1,4 +1,5 @@
 import { Spec } from '@generated/proto/common';
+import i18n from '@i18n/config';
 import { fakeHost } from '@sim/testing';
 import { toastManager } from '@ui-kit/Toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ import { controllableRun } from '../testing/ui_controllable_run';
 import type { RunnerEnv } from './adapters/worker_pool_sim_runner';
 import { type PartialRanking, RankError } from './engine/rank';
 import { candidateSkipNote, hitCapUnknownNote, SET_BONUS_SKIP_REASONS, setBonusSkipNote } from './engine/run-notes';
+import { SimCancelled } from './engine/sim-calls';
 import type { RunResult } from './run_state';
 import type { GearSetOption } from './settings_pool';
 import { createUpgradesStore } from './upgrades_store';
@@ -30,6 +32,7 @@ const rowA = fixtureRow(0);
 const rowB = fixtureRow(1);
 const SETTINGS = { iterations: 500 };
 const SIGNATURE = 'page and settings';
+const SIM_CANCELLED_TOAST = { variant: 'info', body: i18n.t('sim.notifications.sim_cancelled') };
 const ENV = { runner: {} as RunnerEnv, describeError: (error: unknown) => `failed: ${error instanceof Error ? error.message : String(error)}` };
 
 const partialOf = (rows = [rowA]): RunResult =>
@@ -141,19 +144,114 @@ describe('createRunSession', () => {
 	});
 
 	it('shows no toast for a failed run that was stopped or superseded', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const toast = vi.spyOn(toastManager, 'add');
 		const { session, call, run } = setup();
 		session.start(SETTINGS, SIGNATURE, []);
 		session.stop();
-		call(0).fail(new Error('refused after Stop'));
+		const error = new Error('refused after Stop');
+		call(0).fail(error);
 		await vi.waitFor(() => expect(run()).toMatchObject({ status: 'error' }));
+		expect(consoleError).toHaveBeenCalledWith('[upgrades] the run failed', error);
 
 		session.start(SETTINGS, SIGNATURE, []);
 		session.start(SETTINGS, SIGNATURE, []);
 		call(1).fail(new Error('superseded'));
 		await flushPromises();
 		expect(toast).not.toHaveBeenCalled();
+	});
+
+	describe('how a run settles around Stop', () => {
+		it('drops a run that Stop ended before it measured anything, with one Sim cancelled toast', async () => {
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const toast = vi.spyOn(toastManager, 'add');
+			const { session, call, run } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			session.stop();
+			session.stop();
+			call(0).fail(new SimCancelled());
+			await vi.waitFor(() => expect(run()).toEqual({ status: 'idle', runId: 1 }));
+			expect(toast.mock.calls).toEqual([[SIM_CANCELLED_TOAST]]);
+			expect(consoleError).not.toHaveBeenCalled();
+		});
+
+		it('shows no Sim cancelled toast for a run that a new run or an unmount ended', async () => {
+			const toast = vi.spyOn(toastManager, 'add');
+			const { session, call } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			session.start(SETTINGS, SIGNATURE, []);
+			call(0).fail(new SimCancelled());
+			session.dispose();
+			call(1).fail(new SimCancelled());
+			await flushPromises();
+			expect(toast).not.toHaveBeenCalled();
+		});
+
+		it('shows no Sim cancelled toast for a run that finished, or finished before Stop reached it', async () => {
+			const toast = vi.spyOn(toastManager, 'add');
+			const { session, call, run } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			call(0).settle({ ...RANKING_FIXTURE, substitutions: [], durationMs: 1 });
+			await vi.waitFor(() => expect(run().status).toBe('done'));
+
+			session.start(SETTINGS, SIGNATURE, []);
+			session.stop();
+			call(1).settle({ ...RANKING_FIXTURE, substitutions: [], durationMs: 1 });
+			await vi.waitFor(() => expect(run()).toMatchObject({ runId: 2, status: 'done' }));
+			expect(toast).not.toHaveBeenCalled();
+		});
+
+		it('shows one Sim cancelled toast when Stop ends a run with some rows kept', async () => {
+			const toast = vi.spyOn(toastManager, 'add');
+			const { session, call, run } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			session.stop();
+			session.stop();
+			call(0).settle({ ...partialOf(), substitutions: [] });
+			await vi.waitFor(() => expect(run()).toMatchObject({ status: 'stopped', result: { items: [rowA] } }));
+			expect(toast.mock.calls).toEqual([[SIM_CANCELLED_TOAST]]);
+		});
+
+		it('shows one Sim cancelled toast for a stopped run that a new run overtook, and none for the new run', async () => {
+			const toast = vi.spyOn(toastManager, 'add');
+			const { session, call, run } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			session.stop();
+			session.start(SETTINGS, SIGNATURE, []);
+			call(0).settle({ ...partialOf(), substitutions: [] });
+			await flushPromises();
+			expect(toast.mock.calls).toEqual([[SIM_CANCELLED_TOAST]]);
+			call(1).settle({ ...RANKING_FIXTURE, substitutions: [], durationMs: 1 });
+			await vi.waitFor(() => expect(run()).toMatchObject({ runId: 2, status: 'done' }));
+
+			session.start(SETTINGS, SIGNATURE, []);
+			session.stop();
+			session.start(SETTINGS, SIGNATURE, []);
+			call(2).fail(new SimCancelled());
+			call(3).settle({ ...RANKING_FIXTURE, substitutions: [], durationMs: 1 });
+			await vi.waitFor(() => expect(run()).toMatchObject({ runId: 4, status: 'done' }));
+			expect(toast.mock.calls).toEqual([[SIM_CANCELLED_TOAST], [SIM_CANCELLED_TOAST]]);
+		});
+
+		it('does not drop a SimCancelled failure when Stop was not pressed', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { session, call, run } = setup();
+			session.start(SETTINGS, SIGNATURE, []);
+			call(0).fail(new SimCancelled());
+			await vi.waitFor(() => expect(run()).toMatchObject({ status: 'error' }));
+		});
+
+		it("a new session counts on from a dropped run's id", async () => {
+			const first = setup();
+			for (let i = 0; i < 3; i++) first.session.start(SETTINGS, SIGNATURE, []);
+			first.session.stop();
+			first.call(2).fail(new SimCancelled());
+			await vi.waitFor(() => expect(first.run()).toEqual({ status: 'idle', runId: 3 }));
+
+			const second = setup(first.store);
+			second.session.start(SETTINGS, SIGNATURE, []);
+			expect(second.run()).toMatchObject({ status: 'running', runId: 4 });
+		});
 	});
 
 	it('shows no toast for a run on a spec with no Upgrades data', async () => {
@@ -192,7 +290,7 @@ describe('createRunSession', () => {
 			expect(toast.mock.calls).toEqual([[{ variant: 'error', body: 'HTTP 500 from /raidSimAsync: first\nStack Trace:' }]]);
 		});
 
-		it('shows no toast when no call failed, after Stop, for a superseded run or for a loaded fixture', async () => {
+		it('shows only the Sim cancelled toast for a run with no failed call, failed calls after Stop, a superseded run and a loaded fixture', async () => {
 			const toast = vi.spyOn(toastManager, 'add');
 			const { session, call, run } = setup();
 			session.start(SETTINGS, SIGNATURE, []);
@@ -209,7 +307,7 @@ describe('createRunSession', () => {
 			call(2).settle(ranking(failures));
 			session.loadFixture(ranking(failures), SIGNATURE, []);
 			await flushPromises();
-			expect(toast).not.toHaveBeenCalled();
+			expect(toast.mock.calls).toEqual([[SIM_CANCELLED_TOAST]]);
 		});
 	});
 

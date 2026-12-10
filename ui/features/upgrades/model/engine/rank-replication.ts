@@ -4,7 +4,7 @@ import type { RunContext } from './rank-setup';
 import { type RankedItem, RankError } from './rank-types';
 import { isReplicable, PAIRED_REPLICATE_TOP_N, pairedReplicateSe, usesPairedReplication } from './se';
 import type { RaidSimRequest, SimObservation } from './seams/sim-runner';
-import { simOrFailure, StopRefusedSim } from './sim-calls';
+import { SimCancelled, simOrFailure } from './sim-calls';
 
 export type SimCounts = { done: number; total: number };
 
@@ -59,10 +59,10 @@ function bumpProgress(ctx: RunContext, simCounts: SimCounts, seedForRun: number)
 
 async function simFor(ctx: RunContext, req: RaidSimRequest, seedForRun: number): Promise<SimObservation> {
 	const opts = { seed: seedForRun, iterations: ctx.iterations };
-	const outcome = await simOrFailure(ctx.guardedDeps, req, ctx.simVersion, opts);
+	const outcome = await simOrFailure(ctx.deps, req, ctx.simVersion, opts);
 	if ('simError' in outcome) {
 		const err = outcome.simError;
-		if (err instanceof StopRefusedSim) throw err;
+		if (err instanceof SimCancelled) throw err;
 		throw new RankError('sim-failed', err instanceof Error ? err.message : String(err));
 	}
 	return outcome.observation;

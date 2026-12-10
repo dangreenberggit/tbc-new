@@ -35,6 +35,14 @@ export function spellDamageBySchool(
 	return out;
 }
 
+export class SimAborted extends Error {
+	override readonly name = 'SimAborted';
+
+	constructor() {
+		super('sim aborted');
+	}
+}
+
 export interface SimRunner {
 	version(): Promise<string>;
 	run(req: RaidSimRequest, opts: SimRunOpts): Promise<SimObservation>;

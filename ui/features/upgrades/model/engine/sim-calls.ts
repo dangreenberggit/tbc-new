@@ -1,6 +1,6 @@
 import { promisePool } from './promise-pool';
 import { type Deps, RankError } from './rank-types';
-import { type PlayerStatsObservation, type RaidSimRequest, simCacheKey, type SimObservation, type SimRunOpts } from './seams/sim-runner';
+import { type PlayerStatsObservation, type RaidSimRequest, SimAborted, simCacheKey, type SimObservation, type SimRunOpts } from './seams/sim-runner';
 import { errorText, isSimFailure, type SimFailure } from './set-less-copies';
 import { type DpsSample, sampleOf } from './set-value';
 
@@ -77,16 +77,16 @@ export async function simEachOnce(
 	return { deltas, errors };
 }
 
-export class StopRefusedSim extends Error {
-	override readonly name = 'StopRefusedSim';
+export class SimCancelled extends Error {
+	override readonly name = 'SimCancelled';
 
 	constructor() {
-		super('sim not started: Stop was pressed');
+		super('sim not finished: Stop was pressed');
 	}
 }
 
 export async function readStats(sim: Deps['sim'], req: RaidSimRequest, signal: AbortSignal | undefined): Promise<PlayerStatsObservation> {
-	if (signal?.aborted) throw new StopRefusedSim();
+	if (signal?.aborted) throw new SimCancelled();
 	const started = performance.now();
 	if (!signal) {
 		const observed = await sim.computeStats(req);
@@ -95,7 +95,7 @@ export async function readStats(sim: Deps['sim'], req: RaidSimRequest, signal: A
 	}
 	let onAbort: (() => void) | undefined;
 	const stopped = new Promise<never>((_, reject) => {
-		onAbort = () => reject(new StopRefusedSim());
+		onAbort = () => reject(new SimCancelled());
 		signal.addEventListener('abort', onAbort, { once: true });
 	});
 	try {
@@ -125,17 +125,22 @@ export function stopGuardedDeps(deps: Deps): Deps {
 		sim: {
 			version: () => sim.version(),
 			run: async (req, opts) => {
-				if (signal.aborted) throw new StopRefusedSim();
-				return sim.run(req, opts);
+				if (signal.aborted) throw new SimCancelled();
+				try {
+					return await sim.run(req, opts);
+				} catch (err) {
+					if (signal.aborted && err instanceof SimAborted) throw new SimCancelled();
+					throw err;
+				}
 			},
 			computeStats: async req => {
-				if (signal.aborted) throw new StopRefusedSim();
+				if (signal.aborted) throw new SimCancelled();
 				return sim.computeStats(req);
 			},
 			...(sim.activeSetBonuses
 				? {
 						activeSetBonuses: async (req: RaidSimRequest) => {
-							if (signal.aborted) throw new StopRefusedSim();
+							if (signal.aborted) throw new SimCancelled();
 							return sim.activeSetBonuses!(req);
 						},
 					}

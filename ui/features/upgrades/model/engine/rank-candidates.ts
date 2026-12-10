@@ -12,7 +12,7 @@ import type { CandidateSkip } from './run-notes';
 import { PAIRED_REPLICATE_TOP_N, usesPairedReplication } from './se';
 import type { RaidSimRequest } from './seams/sim-runner';
 import { type OwnDelta, sampleOf } from './set-value';
-import { simOrFailure, StopRefusedSim } from './sim-calls';
+import { SimCancelled, simOrFailure } from './sim-calls';
 import { SIM_ORDER, type SimItemSpec } from './slots';
 
 type BestSwap = {
@@ -141,7 +141,7 @@ async function bestSwapFor(loop: CandidateLoop, entry: PoolEntry): Promise<BestS
 		try {
 			repairGems = await candidateRepairGems(ctx, baselineHitBudget, slotIndex, entry.itemId, entry.randomSuffix);
 		} catch (err) {
-			if (err instanceof StopRefusedSim) return 'stopped';
+			if (err instanceof SimCancelled) return 'stopped';
 			if (!(err instanceof CandidateHitReadFailed)) throw err;
 			loop.candidateSims.count -= 1;
 			candidateSkips.push({
@@ -175,6 +175,7 @@ async function bestSwapFor(loop: CandidateLoop, entry: PoolEntry): Promise<BestS
 		if (!('simError' in candOutcome) && candOutcome.fromStore) loop.candidateSims.count -= 1;
 		if ('simError' in candOutcome) {
 			const err = candOutcome.simError;
+			if (err instanceof SimCancelled) return 'stopped';
 			candidateSkips.push({
 				kind: 'sim',
 				itemId: entry.itemId,

@@ -13,6 +13,7 @@ import {
 } from '../testing/meta_repair_inputs';
 import {
 	baselineReadOnce,
+	casterRead,
 	chestRequestChanges,
 	gearHitReads,
 	gearKey,
@@ -31,8 +32,9 @@ import {
 	wornWithMetaOff,
 } from '../testing/meta_repair_runs';
 import { candidateSwapWithRepairs } from './engine/gear-swap';
-import type { PlayerStatsObservation } from './engine/seams/sim-runner';
+import { type PlayerStatsObservation, SimAborted } from './engine/seams/sim-runner';
 import { MemoryStore } from './engine/seams/store';
+import { SimCancelled } from './engine/sim-calls';
 import { SIM_ORDER } from './engine/slots';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
@@ -185,6 +187,23 @@ describe('Stop ends a stats read', () => {
 		const again = await runSpec({ pool: S_POOL, store, computeStats: gearHitReads() });
 		expect(again.statsRequests.length).toBeGreaterThan(0);
 		expect(again.ranking.complete).toBe(true);
+	});
+
+	it("a caster's pre-repair sim that Stop cancels ends the run as a stop, not a failed sim", async () => {
+		const controller = new AbortController();
+		await expect(
+			runSpec({
+				worn: wornWithMetaOff(),
+				pool: S_POOL,
+				spec: 'shadow',
+				computeStats: casterRead(7, { 11: 10 }),
+				controller,
+				dps: () => {
+					controller.abort();
+					throw new SimAborted();
+				},
+			}),
+		).rejects.toBeInstanceOf(SimCancelled);
 	});
 });
 

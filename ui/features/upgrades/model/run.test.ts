@@ -37,9 +37,12 @@ const fakeHost = (spec = Spec.SpecRetributionPaladin, phase = 3) =>
 const iterationListeners = new Set<IterationListener>();
 const reportIterations = (simId: string, completed: number, total: number) => iterationListeners.forEach(listener => listener(simId, completed, total));
 
+const abortRunningSims = vi.fn(() => Promise.resolve());
+
 const fakeContext = (): RunContext => ({
 	simRunner: {
 		concurrency: 2,
+		abortRunningSims,
 		onIterations: (listener: IterationListener) => {
 			iterationListeners.add(listener);
 			return () => iterationListeners.delete(listener);
@@ -69,6 +72,8 @@ const streamRows = async ({ onProgress }: RankCall) => {
 beforeEach(() => {
 	rankCalls.length = 0;
 	rankBehavior = streamRows;
+	abortRunningSims.mockReset();
+	abortRunningSims.mockResolvedValue(undefined);
 });
 
 describe('rankForPlayer', () => {
@@ -144,6 +149,36 @@ describe('rankForPlayer', () => {
 
 		controller.abort();
 		expect(await pending).toEqual({ ...partial, durationMs: expect.any(Number), runner: 'WorkerPoolSimRunner' });
+	});
+
+	describe('on Stop', () => {
+		const partial: PartialRanking = { ...RANKING_FIXTURE, items: RANKING_FIXTURE.items.slice(0, 2), complete: false };
+		const stopRun = async () => {
+			rankBehavior = ({ deps }) => new Promise(resolve => deps.signal?.addEventListener('abort', () => resolve(partial), { once: true }));
+			const controller = new AbortController();
+			const pending = rankForPlayer(fakeHost(), SETTINGS, depsFor({ signal: controller.signal }));
+			await vi.waitFor(() => expect(rankCalls).toHaveLength(1));
+			return { controller, pending };
+		};
+
+		it("aborts the runner's sims when Stop arrives", async () => {
+			const { controller, pending } = await stopRun();
+			expect(abortRunningSims).not.toHaveBeenCalled();
+			controller.abort();
+			await pending;
+			expect(abortRunningSims).toHaveBeenCalledTimes(1);
+		});
+
+		it('a failed abort does not fail the run', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const failure = new Error('abort failed');
+			abortRunningSims.mockRejectedValueOnce(failure);
+			const { controller, pending } = await stopRun();
+			controller.abort();
+			expect(await pending).toEqual({ ...partial, durationMs: expect.any(Number), runner: 'WorkerPoolSimRunner' });
+			await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('[upgrades] aborting the running sims failed', failure));
+			warn.mockRestore();
+		});
 	});
 
 	it('takes the run context before its first await, so an unmount after the click can end it', () => {

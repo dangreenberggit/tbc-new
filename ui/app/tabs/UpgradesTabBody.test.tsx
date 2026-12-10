@@ -168,7 +168,7 @@ describe('UpgradesTabBody', () => {
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(run.deps.signal.aborted).toBe(true);
-		expect(screen.getByTestId('progress-tracker-modal-message').textContent).toBe('Cancelling after the current step finishes.');
+		expect(screen.getByTestId('progress-tracker-modal-message').textContent).toBe('Cancelling the ranking.');
 		await act(async () => run.settle({ ...RANKING_FIXTURE, items: [rowA, rowB], complete: false, durationMs: 800 }));
 
 		expect(screen.getByTestId('upgrades-baseline-summary').textContent).toMatch(/^Cancelled: the rows below come from the sims that finished\./);

@@ -19,7 +19,7 @@ import {
 	setPieceSlots,
 	type SetThreshold,
 } from './set-value';
-import { StopRefusedSim } from './sim-calls';
+import { SimCancelled } from './sim-calls';
 import { SIM_ORDER, type SimItemSpec } from './slots';
 
 export type SetReach = {
@@ -124,7 +124,7 @@ export async function setBonusCountsInReach(
 			}
 			out.set(setId, counts);
 		} catch (err) {
-			if (!(err instanceof StopRefusedSim)) {
+			if (!(err instanceof SimCancelled)) {
 				console.warn(`[upgrades] set ${setId}: its bonus counts were not read`, err);
 				onNotRead(setId, SET_BONUS_SKIP_REASONS.bonusListFailed(errorText(err)));
 			}

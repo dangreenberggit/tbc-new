@@ -41,9 +41,9 @@ describe('StatusLine', () => {
 		expect(queryByTestId('upgrades-baseline-summary')).toBeNull();
 	});
 
-	it('says the run is cancelling while the step in flight finishes', () => {
+	it('says the run is cancelling after Cancel', () => {
 		const { getByTestId } = render(<StatusLine run={{ status: 'running', runId: 1, startedAt: 0, landedRows: [row], stopping: true }} />);
-		expect(getByTestId('upgrades-status-line').textContent).toBe('Cancelling after the current step finishes.');
+		expect(getByTestId('upgrades-status-line').textContent).toBe('Cancelling the ranking.');
 	});
 
 	it('says what the tab does before a run, in the polite region', () => {
