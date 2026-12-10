@@ -38,7 +38,7 @@ export type Deps = {
 };
 
 export type Progress =
-	| { stage: 'resolving' }
+	| { stage: 'starting' }
 	| { stage: 'reading-gear' }
 	| { stage: 'composing' }
 	| { stage: 'building-pool' }
@@ -162,7 +162,7 @@ export type SetBonusValue = {
 	setName: string;
 	threshold: SetThreshold;
 	piecesWorn: number;
-	packageItemIds: number[];
+	addedPieceIds: number[];
 	sameGearDps?: number;
 	sameGearSe?: number;
 	belowNoise?: true;

@@ -13,7 +13,7 @@ import { assertUsableSeeds, DEFAULT_SEED_COUNT, DegenerateSeedsError, replicateS
 import type { PlayerGear } from './seams/gear-source';
 import type { RaidSimRequest, SimRunOpts, SpellDamageBySchool } from './seams/sim-runner';
 import { errorText } from './set-less-copies';
-import { StopRefusedSim } from './sim-calls';
+import { SimCancelled } from './sim-calls';
 import { SIM_ORDER, type SimItemSpec } from './slots';
 import type { Race } from './types';
 
@@ -53,7 +53,6 @@ function isRace(value: string): value is Race {
 export type RunContext = {
 	readonly input: RankInput;
 	readonly deps: Deps;
-	readonly guardedDeps: Deps;
 	readonly onProgress: ((p: Progress) => void) | undefined;
 	readonly cutoff: Cutoff;
 	readonly composeFor: (equipment: readonly SimItemSpec[]) => RaidSimRequest;
@@ -112,13 +111,14 @@ export async function repairWornMeta({
 			try {
 				spellDamage = (await deps.sim.run(preRequest, runOpts)).spellDamageBySchool;
 			} catch (err) {
+				if (err instanceof SimCancelled) throw err;
 				throw new RankError('sim-failed', errorText(err));
 			}
 		}
 		try {
 			wornHitBudget = (await readHitCap(deps, capProfile, preRequest, hitPercentStat, spellDamage)).budget;
 		} catch (err) {
-			if (!(err instanceof StopRefusedSim)) throw err;
+			if (!(err instanceof SimCancelled)) throw err;
 		}
 	}
 	try {

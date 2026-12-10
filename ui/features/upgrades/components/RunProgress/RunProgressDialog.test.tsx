@@ -73,7 +73,7 @@ describe('RunProgressDialog', () => {
 		const { player, rerender } = mount();
 		act(() => emitProgress(player, view({ done: 300, total: 699, shownRemainingMs: 245_000 })));
 		rerender(true);
-		expect(message()).toBe('Cancelling after the current step finishes.');
+		expect(message()).toBe('Cancelling the ranking.');
 		expect(timeLeft()).toBeNull();
 	});
 });

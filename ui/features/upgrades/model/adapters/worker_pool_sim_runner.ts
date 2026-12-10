@@ -1,4 +1,4 @@
-import { ComputeStatsRequest, RaidSimRequest as RaidSimRequestProto } from '@generated/proto/api';
+import { ComputeStatsRequest, ErrorOutcomeType, RaidSimRequest as RaidSimRequestProto } from '@generated/proto/api';
 import type { JsonValue } from '@protobuf-ts/runtime';
 import { CURRENT_API_VERSION } from '@sim/constants/other';
 import { RequestTypes, SimSignalManager } from '@sim/sim_signal_manager';
@@ -8,6 +8,7 @@ import { SimRequest } from '@worker/types';
 import {
 	type PlayerStatsObservation,
 	type RaidSimRequest,
+	SimAborted,
 	type SimObservation,
 	type SimRunner,
 	type SimRunOpts,
@@ -55,7 +56,8 @@ export type IterationListener = (simId: string, completed: number, total: number
 
 export class WorkerPoolSimRunner implements SimRunner {
 	private readonly pool: WorkerPool;
-	private readonly signalManager = new SimSignalManager();
+	private signalManager = new SimSignalManager();
+	private signals = this.signalManager.registerRunning(RequestTypes.IndividualSim);
 	private readonly iterationListeners = new Set<IterationListener>();
 
 	readonly concurrency: number;
@@ -72,6 +74,13 @@ export class WorkerPoolSimRunner implements SimRunner {
 	onIterations(listener: IterationListener): () => void {
 		this.iterationListeners.add(listener);
 		return () => this.iterationListeners.delete(listener);
+	}
+
+	abortRunningSims(): Promise<void> {
+		const aborting = this.signalManager;
+		this.signalManager = new SimSignalManager();
+		this.signals = this.signalManager.registerRunning(RequestTypes.IndividualSim);
+		return aborting.abortType(RequestTypes.IndividualSim);
 	}
 
 	async run(req: RaidSimRequest, opts: SimRunOpts): Promise<SimObservation> {
@@ -93,10 +102,10 @@ export class WorkerPoolSimRunner implements SimRunner {
 
 		const simId = withOptions.requestId;
 		const tell = (completed: number, total: number) => this.iterationListeners.forEach(listener => listener(simId, completed, total));
-		const signals = this.signalManager.registerRunning(RequestTypes.IndividualSim);
 		try {
-			const result = await this.pool.raidSimAsync(proto, progress => tell(progress.completedIterations, progress.totalIterations), signals);
+			const result = await this.pool.raidSimAsync(proto, progress => tell(progress.completedIterations, progress.totalIterations), this.signals);
 			if (result.error) {
+				if (result.error.type !== ErrorOutcomeType.ErrorOutcomeError) throw new SimAborted();
 				throw new Error(`sim error (${result.error.type}): ${result.error.message}`);
 			}
 			const dps = result.raidMetrics?.dps;
@@ -112,7 +121,6 @@ export class WorkerPoolSimRunner implements SimRunner {
 				spellDamageBySchool: spellDamageBySchool(result.raidMetrics?.parties[0]?.players[0]?.actions ?? []),
 			};
 		} finally {
-			this.signalManager.unregisterRunning(signals);
 			tell(opts.iterations, opts.iterations);
 		}
 	}

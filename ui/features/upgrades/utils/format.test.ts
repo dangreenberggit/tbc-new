@@ -30,7 +30,7 @@ loadEnglishBundles({ character: true });
 
 const view = (overrides: Partial<RunProgressView>): RunProgressView => ({
 	activity: 'preparing',
-	stage: 'resolving',
+	stage: 'starting',
 	doneAtLastCandidate: null,
 	concurrency: 1,
 	replicableRowCount: 0,

@@ -9,8 +9,8 @@ import {
 	rankableSetPotential,
 	setBonusSubLine,
 	setCreditUnmeasured,
+	setPotentialBreakdown,
 	setPotentialIncrements,
-	setPotentialTerms,
 } from './engine/set-potential';
 import type { ScreenReason } from './engine/set-screen';
 import { bonusKey } from './engine/set-value';
@@ -40,7 +40,7 @@ export type PopoverEntry =
 export type SetBonusPopoverContent = { subLine: 'hover_hint' | 'not_counted'; kind: 'receipt' | 'outcomes'; entries: PopoverEntry[] };
 
 export type RankingContext = {
-	ranking?: Pick<Ranking, 'cutoff' | 'brokenSetValues' | 'setBonuses' | 'setScreen'>;
+	ranking?: Pick<Ranking, 'cutoff' | 'brokenSetValues' | 'setScreen'>;
 	wornItemIds?: readonly number[];
 	specId?: SpecId;
 	withSetPotential?: boolean;
@@ -100,7 +100,11 @@ function potentialLines(ctx: SetContext, cutoff: Cutoff, credit: number): SetPot
 		);
 		return { lines, kind: 'increments', creditedThreshold: increments.at(-1)!.threshold };
 	}
-	const lines = setPotentialTerms(ctx, cutoff).terms.map(term => ({ label: piecesLabel('outcome', term), dps: term.bonusGearDps, marker: term.isCredited }));
+	const lines = setPotentialBreakdown(ctx, cutoff).terms.map(term => ({
+		label: piecesLabel('outcome', term),
+		dps: term.bonusGearDps,
+		marker: term.isCredited,
+	}));
 	return { lines, kind: 'outcomes' };
 }
 
@@ -152,9 +156,8 @@ function notCountedHeading(hasReachable: boolean, on: boolean): Extract<PopoverE
 
 function screenedLine(ctx: SetContext, ranking: RankingContext['ranking']): PopoverEntry | null {
 	const screen = ranking?.setScreen?.mode === 'on' ? ranking.setScreen.sets.find(s => s.setId === ctx.setId) : undefined;
-	const marked = ranking?.setBonuses?.some(b => b.setId === ctx.setId && b.unmeasured === 'screened-out') ?? false;
-	if (screen?.kept !== false && !marked) return null;
-	const reason = SCREENED_REASONS.find(r => r === screen?.reason) ?? 'outside-band';
+	if (screen?.kept !== false) return null;
+	const reason = SCREENED_REASONS.find(r => r === screen.reason) ?? 'outside-band';
 	return line({ kind: 'screened', set: ctx.setName, reason }, undefined);
 }
 

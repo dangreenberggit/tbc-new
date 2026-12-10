@@ -15,7 +15,7 @@ import { byBisTagCountThenItemId, type Deps, type PartialRanking, type Progress,
 import { candidateSkipNote, offHandBlockedNotes, oneHandBlockedNotes, uniqueNotes } from './run-notes';
 import type { SimObservation } from './seams/sim-runner';
 import { emptySetPhase, runSetPhase, type SetPhaseOutcome } from './set-phase';
-import { simOrFailure, stopGuardedDeps, StopRefusedSim } from './sim-calls';
+import { SimCancelled, simOrFailure, stopGuardedDeps } from './sim-calls';
 import type { SimItemSpec } from './slots';
 export { type RankInput, type Deps, type Progress, RankError, type RankedItem, type SetContext, type Ranking, type PartialRanking } from './rank-types';
 
@@ -26,8 +26,9 @@ type RunSetup = {
 	pool: EligibleCandidates;
 };
 
-export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p: Progress) => void): Promise<Ranking | PartialRanking> {
-	onProgress?.({ stage: 'resolving' });
+export async function rankUpgrades(input: RankInput, callerDeps: Deps, onProgress?: (p: Progress) => void): Promise<Ranking | PartialRanking> {
+	const deps = stopGuardedDeps(callerDeps);
+	onProgress?.({ stage: 'starting' });
 	const cutoff = CUTOFF;
 
 	onProgress?.({ stage: 'reading-gear' });
@@ -56,8 +57,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 
 	const request = composeFor(equipment);
 
-	const guardedDeps = stopGuardedDeps(deps);
-
 	onProgress?.({ stage: 'building-pool' });
 	const pool = eligibleCandidates(input, deps, equipment);
 
@@ -66,7 +65,6 @@ export async function rankUpgrades(input: RankInput, deps: Deps, onProgress?: (p
 	const ctx: RunContext = {
 		input,
 		deps,
-		guardedDeps,
 		onProgress,
 		cutoff,
 		composeFor,
@@ -90,6 +88,7 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 	const baselineOutcome = await simOrFailure(deps, request, simVersion, runOpts);
 	if ('simError' in baselineOutcome) {
 		const err = baselineOutcome.simError;
+		if (err instanceof SimCancelled) throw err;
 		throw new RankError('sim-failed', err instanceof Error ? err.message : String(err));
 	}
 	const { observation } = baselineOutcome;
@@ -112,7 +111,7 @@ async function runRanking(ctx: RunContext, setup: RunSetup): Promise<Ranking | P
 		try {
 			replicated = await replicateTopItems(ctx, simCounts, ranked, winningRequests);
 		} catch (err) {
-			if (!(err instanceof StopRefusedSim)) throw err;
+			if (!(err instanceof SimCancelled)) throw err;
 		}
 	}
 	if (signal?.aborted) aborted = true;

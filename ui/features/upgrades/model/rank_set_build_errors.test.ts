@@ -61,7 +61,7 @@ describe('set requests that cannot be built', () => {
 });
 
 describe('more set requests that cannot be built', () => {
-	it('a package whose own request cannot be built names the error, not a failed sim', async () => {
+	it('added pieces whose own request cannot be built name the error, not a failed sim', async () => {
 		const thIds: readonly number[] = Object.values(THUNDERHEART);
 		await quiet(async () => {
 			const { ranking } = await runScenario({

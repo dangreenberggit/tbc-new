@@ -91,12 +91,12 @@ describe('exact repair', () => {
 		expect(pairsOf(changesBetween(equipment, out, CHEST))).toEqual([`${BOLD}->${RIGID}`, `${BOLD}->${RIGID}`]);
 	});
 
-	it("the budget caps the layout's total hit: Burning Rage's package gets one Rigid and one Inscribed", () => {
+	it("the budget caps the layout's total hit: Burning Rage's added pieces get one Rigid and one Inscribed", () => {
 		const { equipment, capped } = retCapped();
 		const shoulders = candidateSwapWithRepairs(equipment, SHOULDER, RAGESTEEL_SHOULDERS, capped).equipment;
 		expect(changesBetween(equipment, shoulders, SHOULDER)).toEqual([]);
-		const pkg = candidateSwapWithRepairs(shoulders, CHEST, RAGESTEEL_BREASTPLATE, capped).equipment;
-		expect(pairsOf(changesBetween(shoulders, pkg, CHEST))).toEqual([`${BOLD}->${RIGID}`, `${BOLD}->${INSCRIBED}`]);
+		const addedGear = candidateSwapWithRepairs(shoulders, CHEST, RAGESTEEL_BREASTPLATE, capped).equipment;
+		expect(pairsOf(changesBetween(shoulders, addedGear, CHEST))).toEqual([`${BOLD}->${RIGID}`, `${BOLD}->${INSCRIBED}`]);
 	});
 
 	it('a recolor that switches a socket bonus on earns it: the Nightseye goes to the boots or the belt, not the shoulder', () => {

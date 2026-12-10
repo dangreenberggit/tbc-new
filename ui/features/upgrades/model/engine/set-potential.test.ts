@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FLOOR, idsOf, MALORNE, NORDRASSIL, piece, THUNDERHEART } from '../../testing/set_bonus_scenario';
 import type { RankedItem } from './rank-types';
-import { ownSwapBreaks, rankableSetPotential, setBonusSubLine, setCreditUnmeasured, setPotentialIncrements, setPotentialTerms } from './set-potential';
+import { ownSwapBreaks, rankableSetPotential, setBonusSubLine, setCreditUnmeasured, setPotentialBreakdown, setPotentialIncrements } from './set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
@@ -347,6 +347,6 @@ describe('set potential credit', () => {
 		expect(setCreditUnmeasured(ctx)).toBe(false);
 		expect(rankableSetPotential({ setContext: ctx }, FLOOR)).toBe(140);
 		expect(setBonusSubLine(ctx, true)).toBe('hover_hint');
-		expect(setPotentialTerms(ctx, FLOOR).terms.map(t => t.broken)).toEqual([[]]);
+		expect(setPotentialBreakdown(ctx, FLOOR).terms.map(t => t.broken)).toEqual([[]]);
 	});
 });

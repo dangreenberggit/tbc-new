@@ -29,7 +29,7 @@ export type SetScreenOnSet = {
 	setId: number;
 	worn: number;
 	reach: number;
-	packageItemIds: number[];
+	addedPieceIds: number[];
 	pair: { dps?: number; pairedSe?: number };
 	bestStats?: number;
 	measure?: number;
@@ -198,7 +198,7 @@ async function screenOneSet(
 		setId,
 		worn,
 		reach,
-		packageItemIds: added.map(p => p.itemId),
+		addedPieceIds: added.map(p => p.itemId),
 		pair: {
 			...(pairDps !== undefined ? { dps: pairDps } : {}),
 			...optionalPairedSe('pairedSe', high, low, iterations),

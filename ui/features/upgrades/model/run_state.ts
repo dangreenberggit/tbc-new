@@ -31,7 +31,7 @@ export type MeasuredOn = {
 };
 
 export type RunState =
-	| { status: 'idle' }
+	| { status: 'idle'; runId?: number }
 	| { status: 'running'; runId: number; startedAt: number; landedRows: readonly RankedItem[]; stopping: boolean; measuredOn?: MeasuredOn }
 	| { status: 'done'; runId: number; result: FinishedRanking; measuredOn?: MeasuredOn }
 	| { status: 'stopped'; runId: number; result: StoppedRanking; measuredOn?: MeasuredOn }
@@ -69,6 +69,8 @@ export function runSettled(state: RunState, runId: number, outcome: RunOutcome):
 
 export const runFailed = (state: RunState, runId: number, message: string): RunState =>
 	isCurrentRun(state, runId) ? { status: 'error', runId, message } : state;
+
+export const runStoppedWithoutResult = (state: RunState, runId: number): RunState => (isCurrentRun(state, runId) ? { status: 'idle', runId } : state);
 
 export function visibleRows(run: RunState): readonly RankedItem[] {
 	switch (run.status) {

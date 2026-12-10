@@ -66,7 +66,14 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 
 	const tracker = new RunProgressTracker();
 	tracker.setConcurrency(simRunner.concurrency);
-	deps.signal.addEventListener('abort', () => tracker.noteStop(), { once: true });
+	deps.signal.addEventListener(
+		'abort',
+		() => {
+			tracker.noteStop();
+			simRunner.abortRunningSims().catch(error => console.warn('[upgrades] aborting the running sims failed', error));
+		},
+		{ once: true },
+	);
 
 	const onProgress = (progress: Progress) => {
 		tracker.observe(progress, Date.now() - startedAt);

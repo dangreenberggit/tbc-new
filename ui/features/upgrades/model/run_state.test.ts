@@ -15,6 +15,7 @@ import {
 	runSettled,
 	runStarted,
 	type RunState,
+	runStoppedWithoutResult,
 	stopRequested,
 	TAB_DEFAULT_ITERATIONS,
 	visibleRows,
@@ -86,6 +87,16 @@ describe('the run transitions', () => {
 		expect(runSettled(state, 1, result)).toBe(state);
 		expect(runSettled(state, 1, { ...partial, durationMs: 1 })).toBe(state);
 		expect(runFailed(state, 1, 'late')).toBe(state);
+	});
+
+	it('goes back to idle, keeping the run id, when Stop ended the run before it had a result', () => {
+		expect(runStoppedWithoutResult(stopRequested(running(3), 3), 3)).toEqual({ status: 'idle', runId: 3 });
+	});
+
+	it('ignores a stop with no result from a superseded run, or with no run in flight', () => {
+		const state = running(2);
+		expect(runStoppedWithoutResult(state, 1)).toBe(state);
+		expect(runStoppedWithoutResult(IDLE_RUN, 1)).toBe(IDLE_RUN);
 	});
 
 	it('ignores a result when no run is in flight', () => {

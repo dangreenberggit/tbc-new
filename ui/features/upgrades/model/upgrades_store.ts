@@ -5,7 +5,18 @@ import type { RankedItem } from './engine/rank';
 import type { ContentPhase } from './engine/types';
 import type { ExportFlavor } from './export';
 import { NO_VIEW_TOGGLES, type ViewToggleState, withHiddenSourceToggled } from './results_view';
-import { IDLE_RUN, type MeasuredOn, rowLanded, runFailed, type RunOutcome, runSettled, runStarted, type RunState, stopRequested } from './run_state';
+import {
+	IDLE_RUN,
+	type MeasuredOn,
+	rowLanded,
+	runFailed,
+	type RunOutcome,
+	runSettled,
+	runStarted,
+	type RunState,
+	runStoppedWithoutResult,
+	stopRequested,
+} from './run_state';
 import {
 	afterPhaseChange,
 	appliedSettings,
@@ -36,6 +47,7 @@ export type UpgradesActions = {
 	requestStop: (runId: number) => void;
 	settleRun: (runId: number, outcome: RunOutcome) => void;
 	failRun: (runId: number, message: string) => void;
+	dropStoppedRun: (runId: number) => void;
 	toggleExcludedSource: (key: string, scope: SettingsScope | undefined) => void;
 	toggleGearSet: (key: string, scope: SettingsScope | undefined) => void;
 	setPrune: (prune: boolean, scope: SettingsScope | undefined) => void;
@@ -92,6 +104,7 @@ export function createUpgradesStore(initial: InitialSettings, restored: Restored
 				requestStop: runId => setRun(run => stopRequested(run, runId)),
 				settleRun: (runId, outcome) => setRun(run => runSettled(run, runId, outcome)),
 				failRun: (runId, message) => setRun(run => runFailed(run, runId, message)),
+				dropStoppedRun: runId => setRun(run => runStoppedWithoutResult(run, runId)),
 
 				toggleExcludedSource: (key, scope) => changeWithDefaults(scope, settings => withExcludedSourceToggled(settings, key)),
 				toggleGearSet: (key, scope) => changeWithDefaults(scope, settings => withGearSetToggled(settings, key)),

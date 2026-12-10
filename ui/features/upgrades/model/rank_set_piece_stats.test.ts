@@ -11,20 +11,20 @@ import {
 	THUNDERHEART_2PC_BONUS,
 	THUNDERHEART_4PC_BONUS,
 } from '../testing/set_bonus_scenario';
-import { rankableSetPotential, setPotentialTerms } from './engine/set-potential';
+import { rankableSetPotential, setPotentialBreakdown } from './engine/set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe("other set pieces' own stats", () => {
-	it("a package member's ON figure equals the package's DPS gain", async () => {
+	it("each added piece's ON figure equals the added pieces' DPS gain", async () => {
 		const on = await runMalorneOverThunderheart2pc({
 			676: { b2: THUNDERHEART_2PC_BONUS, b4: THUNDERHEART_4PC_BONUS },
 			640: { b2: 40, b4: 30 },
 		});
 		const r = on.ranking;
 		const p4 = bonusOf(r, 640, 4);
-		expect(sortedIds(p4?.packageItemIds)).toEqual([29096, 29097, 29098, 29100]);
-		for (const id of p4!.packageItemIds!) {
+		expect(sortedIds(p4?.addedPieceIds)).toEqual([29096, 29097, 29098, 29100]);
+		for (const id of p4!.addedPieceIds!) {
 			const row = thRow(r, id);
 			expect(row.deltaDps + rankableSetPotential(row, FLOOR)).toBeCloseTo(320, 9);
 		}
@@ -45,7 +45,7 @@ describe("other set pieces' own stats", () => {
 		expect((f4?.pieces ?? []).map(p => p.itemId)).toEqual([MALORNE.head, MALORNE.shoulder, MALORNE.hands]);
 		expect(f4?.breaks ?? []).toEqual([]);
 		expect(f4?.bonusGearDps).toBeCloseTo(368, 9);
-		const res = setPotentialTerms(chest.setContext, FLOOR);
+		const res = setPotentialBreakdown(chest.setContext, FLOOR);
 		expect(res.creditedThreshold).toBe(4);
 		expect(res.terms.flatMap(t => t.broken)).toEqual([]);
 		expect(rankableSetPotential(chest, FLOOR)).toBeCloseTo(268, 9);

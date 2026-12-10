@@ -409,7 +409,7 @@
 				"progress": {
 					"type": "object",
 					"properties": {
-						"resolving": {
+						"starting": {
 							"type": "string"
 						},
 						"reading_gear": {
@@ -426,7 +426,7 @@
 						}
 					},
 					"additionalProperties": false,
-					"required": ["resolving", "reading_gear", "composing", "building_pool", "ranking"]
+					"required": ["starting", "reading_gear", "composing", "building_pool", "ranking"]
 				},
 				"run_progress": {
 					"type": "object",

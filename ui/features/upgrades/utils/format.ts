@@ -127,13 +127,13 @@ export const describeRunError = (error: unknown): string => {
 export type ProgressStage = Exclude<RunProgressView['stage'], 'simming'> | Exclude<RunActivity, 'preparing'>;
 
 export const progressStageOf = (view: RunProgressView | null): ProgressStage => {
-	if (!view) return 'resolving';
+	if (!view) return 'starting';
 	if (view.activity !== 'preparing') return view.activity;
 	return view.stage === 'simming' ? 'candidates' : view.stage;
 };
 
 const PROGRESS_KEYS = {
-	resolving: 'upgrades_tab.progress.resolving',
+	starting: 'upgrades_tab.progress.starting',
 	'reading-gear': 'upgrades_tab.progress.reading_gear',
 	composing: 'upgrades_tab.progress.composing',
 	'building-pool': 'upgrades_tab.progress.building_pool',

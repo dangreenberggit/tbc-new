@@ -23,7 +23,7 @@ import { rankableSetPotential } from './engine/set-potential';
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 describe('every lost set threshold', () => {
-	it("the legs row's substituted package breaks Malorne 2pc, and that break is measured", async () => {
+	it("the legs row's substituted added pieces break Malorne 2pc, and that break is measured", async () => {
 		const itemValue = new Map(ITEM_VALUE);
 		for (const id of [THUNDERHEART.wrist, THUNDERHEART.waist, THUNDERHEART.feet]) itemValue.set(id, 150);
 		const { ranking: r } = await runScenario({

@@ -5,7 +5,7 @@ import { getItem } from '../model/engine/items';
 import type { ItemSlot } from '../model/engine/pool';
 import { type PartialRanking, type Ranking, rankUpgrades } from '../model/engine/rank';
 import type { RankedItem } from '../model/engine/rank-types';
-import type { RaidSimRequest, SimObservation, SimRunner, SimRunOpts } from '../model/engine/seams/sim-runner';
+import { type RaidSimRequest, SimAborted, type SimObservation, type SimRunner, type SimRunOpts } from '../model/engine/seams/sim-runner';
 import { MemoryStore, type Store } from '../model/engine/seams/store';
 import { setPotentialIncrements } from '../model/engine/set-potential';
 import type { SetScreenMode } from '../model/engine/set-screen';
@@ -214,6 +214,7 @@ export type Scenario = {
 	setScreenMode?: SetScreenMode;
 	store?: Store;
 	stopDuringCall?: number;
+	cancelsOnStop?: boolean;
 	seeds?: number[] | 'engine-default';
 	iterations?: number;
 	reportsSetBonuses?: boolean;
@@ -235,6 +236,8 @@ export type ScenarioRun = {
 	setBonusReadRuns: number[];
 	inFlightAtStart: number[];
 	stackAtStart: string[];
+	startedAfterStop: number;
+	cancelled: number[][];
 };
 
 const getSetId = (id: number): number | null | undefined => getItem(id)?.setId;
@@ -256,6 +259,8 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 	}));
 
 	let runCount = 0;
+	let startedAfterStop = 0;
+	const cancelled: number[][] = [];
 	let inFlight = 0;
 	const inFlightAtStart: number[] = [];
 	const stackAtStart: string[] = [];
@@ -269,6 +274,8 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		computeStats: zeroHitStats,
 		run: (req: RaidSimRequest, opts: SimRunOpts): Promise<SimObservation> => {
 			runCount += 1;
+			const startedBeforeStop = !controller?.signal.aborted;
+			if (!startedBeforeStop) startedAfterStop += 1;
 			if (scenario.concurrency !== undefined) {
 				inFlight += 1;
 				inFlightAtStart.push(inFlight);
@@ -310,7 +317,10 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 				simVersion: SIM_VERSION,
 				...(opts.saveAllValues === true ? { allValues: new Array<number>(opts.iterations).fill(dps) } : {}),
 			};
-			return answer(() => observation);
+			const answered = answer(() => observation);
+			return scenario.cancelsOnStop && controller && startedBeforeStop
+				? cancelledOnStop(answered, controller.signal, () => cancelled.push(ids))
+				: answered;
 		},
 		...(scenario.reportsSetBonuses
 			? {
@@ -373,7 +383,24 @@ export async function runScenario(scenario: Scenario): Promise<ScenarioRun> {
 		setBonusReadRuns,
 		inFlightAtStart,
 		stackAtStart,
+		startedAfterStop,
+		cancelled,
 	};
+}
+
+function cancelledOnStop<T>(answered: Promise<T>, signal: AbortSignal, onCancel: () => void): Promise<T> {
+	if (signal.aborted) {
+		onCancel();
+		return Promise.reject(new SimAborted());
+	}
+	return new Promise((resolve, reject) => {
+		const cancel = () => {
+			onCancel();
+			reject(new SimAborted());
+		};
+		signal.addEventListener('abort', cancel, { once: true });
+		answered.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
+	});
 }
 
 const sentFrom = (stack: string, fn: string) => new RegExp(`\\b${fn}\\b`).test(stack);
