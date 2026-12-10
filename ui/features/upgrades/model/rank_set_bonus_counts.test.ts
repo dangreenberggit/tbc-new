@@ -129,7 +129,7 @@ describe('counts a set has no bonus at', () => {
 		}
 	});
 
-	it("a set whose largest package fails gem repair gets no entry and no count tried, and a line gives the repair's error", async () => {
+	it("a set whose added pieces at its largest count fail gem repair gets no entry and no count tried, and a line gives the repair's error", async () => {
 		const GLOVES_TWO_SOCKETS = 28506;
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {

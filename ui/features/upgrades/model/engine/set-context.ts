@@ -109,7 +109,7 @@ function futureBonusesFor(row: SetRow): FutureBonuses {
 	const { bonusesForSet, piecesWornBefore, piecesAfterSwap } = row;
 	const advancesPieceCount = piecesAfterSwap > piecesWornBefore;
 	const futureThresholds = bonusesForSet
-		.filter(b => advancesPieceCount && b.threshold > piecesAfterSwap && (b.packageItemIds.length > 0 || b.belowNoise === true))
+		.filter(b => advancesPieceCount && b.threshold > piecesAfterSwap && (b.addedPieceIds.length > 0 || b.belowNoise === true))
 		.map(b => b.threshold)
 		.sort((a, b) => a - b);
 	return futureThresholds.map(t => {

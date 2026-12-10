@@ -24,10 +24,10 @@ describe('gear hit matches the sim', () => {
 		}
 	});
 
-	it('the Burning Rage package sums to the set-less reading, 54; the set-kept 74 is out of reach because set-bonus hit is in Go code', () => {
+	it('the Burning Rage added pieces sum to the set-less reading, 54; the set-kept 74 is out of reach because set-bonus hit is in Go code', () => {
 		const { equipment, gems } = retInputs();
 		const shoulders = candidateSwapWithRepairs(equipment, SHOULDER, RAGESTEEL_SHOULDERS, gems).equipment;
-		const pkg = candidateSwapWithRepairs(shoulders, CHEST, RAGESTEEL_BREASTPLATE, gems).equipment;
-		expect(gearHitRating(pkg, Stat.StatMeleeHitRating)).toBe(54);
+		const addedGear = candidateSwapWithRepairs(shoulders, CHEST, RAGESTEEL_BREASTPLATE, gems).equipment;
+		expect(gearHitRating(addedGear, Stat.StatMeleeHitRating)).toBe(54);
 	});
 });

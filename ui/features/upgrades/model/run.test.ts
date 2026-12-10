@@ -59,7 +59,7 @@ const depsFor = (overrides: Partial<RunDeps> = {}): RunDeps => {
 };
 
 const streamRows = async ({ onProgress }: RankCall) => {
-	onProgress?.({ stage: 'resolving' });
+	onProgress?.({ stage: 'starting' });
 	for (const [i, row] of RANKING_FIXTURE.items.entries()) {
 		onProgress?.({ stage: 'simming', done: i + 1, total: RANKING_FIXTURE.items.length });
 		onProgress?.({ kind: 'row', row });

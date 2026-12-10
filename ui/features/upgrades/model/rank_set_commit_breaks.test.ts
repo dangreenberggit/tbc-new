@@ -37,8 +37,8 @@ describe('commit breaks per future', () => {
 		const r = on.ranking;
 		expectNear(r.baseline.dps, 3250, 0.5);
 		expectNear(bsvDps(r, 676, 2)!, 50, 0.5);
-		expect(sortedIds(bonusOf(r, 640, 2)?.packageItemIds)).toEqual([29096, 29098]);
-		expect(sortedIds(bonusOf(r, 640, 4)?.packageItemIds)).toEqual([29096, 29097, 29098, 29100]);
+		expect(sortedIds(bonusOf(r, 640, 2)?.addedPieceIds)).toEqual([29096, 29098]);
+		expect(sortedIds(bonusOf(r, 640, 4)?.addedPieceIds)).toEqual([29096, 29097, 29098, 29100]);
 		for (const id of [MALORNE.chest, MALORNE.head, MALORNE.shoulder]) {
 			const row = thRow(r, id);
 			expectNear(row.deltaDps, 100, 0.5);

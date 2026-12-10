@@ -43,15 +43,15 @@ import {
 	rankableSetPotential,
 	setBonusSubLine,
 	setCreditUnmeasured,
+	setPotentialBreakdown,
 	setPotentialIncrements,
-	setPotentialTerms,
 } from './engine/set-potential';
 import { SIM_ORDER } from './engine/slots';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
 function termsOf(row: Pick<ScenarioRow, 'setContext'>) {
-	return setPotentialTerms(row.setContext, FLOOR).terms;
+	return setPotentialBreakdown(row.setContext, FLOOR).terms;
 }
 
 function incrementsOf(row: Pick<ScenarioRow, 'setContext'>) {
@@ -143,7 +143,7 @@ describe('set rows valued by simmed gear', () => {
 			worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 			pool: TH_FOUR_POOL,
 		});
-		expect(sortedIds(bonusOf(r, 676, 2)?.packageItemIds)).toEqual([THUNDERHEART.chest, THUNDERHEART.shoulder]);
+		expect(sortedIds(bonusOf(r, 676, 2)?.addedPieceIds)).toEqual([THUNDERHEART.chest, THUNDERHEART.shoulder]);
 		const hands = thRow(r, THUNDERHEART.hands);
 		expect((hands.setContext?.singleBreaks ?? []).map(brk)).toEqual([{ setId: 640, threshold: 2, dps: 40 }]);
 		const credit = rankableSetPotential(hands, FLOOR);
@@ -202,7 +202,7 @@ describe('set rows valued by simmed gear', () => {
 		}
 	});
 
-	it('a count with no bonus runs its two check sims and nothing else, and is never a package', async () => {
+	it('a count with no bonus runs its two check sims on its added pieces and nothing else, and no row counts it as a set-bonus term', async () => {
 		const { ranking: r, calls } = await runScenario({
 			worn: wornGear({ hands: MALORNE.hands, legs: MALORNE.legs }),
 			pool: [...TH_FOUR_POOL, { itemId: THUNDERHEART.wrist, slot: 'wrist' }],
@@ -210,7 +210,7 @@ describe('set rows valued by simmed gear', () => {
 		const three = bonusOf(r, 676, 3);
 		expect(three?.sameGearDps).toBe(0);
 		expect(three?.belowNoise).toBe(true);
-		expect(sortedIds(three?.packageItemIds)).toEqual([THUNDERHEART.chest, THUNDERHEART.shoulder, THUNDERHEART.wrist]);
+		expect(sortedIds(three?.addedPieceIds)).toEqual([THUNDERHEART.chest, THUNDERHEART.shoulder, THUNDERHEART.wrist]);
 		const onThreeGear = (ids: readonly number[]) =>
 			ids[CHEST_SLOT] === THUNDERHEART.chest &&
 			ids[WRIST_SLOT] === THUNDERHEART.wrist &&

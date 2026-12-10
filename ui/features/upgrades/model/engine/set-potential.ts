@@ -94,7 +94,7 @@ export function canBeCredited(future: Pick<FutureBonus, 'belowNoise' | 'sameGear
 	return clearsSameGearNoise(future.sameGearDps, future.sameGearSe ?? 0, cutoff);
 }
 
-export function setPotentialTerms(ctx: SetContextLike | undefined, cutoff: Cutoff): CreditBreakdown {
+export function setPotentialBreakdown(ctx: SetContextLike | undefined, cutoff: Cutoff): CreditBreakdown {
 	const ownDeltaDps = ctx?.singleDeltaDps;
 	const eligible = [...(ctx?.futureBonuses ?? [])]
 		.filter(f => f.bonusGearDps !== undefined && canBeCredited(f, cutoff))
@@ -147,7 +147,7 @@ export type SetPotentialIncrement = {
 
 export function setPotentialIncrements(ctx: SetContextLike | undefined, cutoff: Cutoff): SetPotentialIncrement[] | null {
 	if (ctx?.singleDeltaDps === undefined) return null;
-	const terms = setPotentialTerms(ctx, cutoff).terms;
+	const terms = setPotentialBreakdown(ctx, cutoff).terms;
 	const last = terms.findIndex(t => t.isCredited);
 	if (last < 0) return null;
 	let prevIds = new Set<number>();
@@ -184,7 +184,7 @@ export function setPotentialIncrements(ctx: SetContextLike | undefined, cutoff: 
 }
 
 export function setPotentialCredit(ctx: SetContextLike | undefined, cutoff: Cutoff): number {
-	return setPotentialTerms(ctx, cutoff).credit;
+	return setPotentialBreakdown(ctx, cutoff).credit;
 }
 
 export function rankableSetPotential(item: Pick<RankedItem, 'setContext'>, cutoff: Cutoff): number {

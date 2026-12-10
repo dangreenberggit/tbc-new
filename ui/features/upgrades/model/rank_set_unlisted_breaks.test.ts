@@ -22,7 +22,7 @@ import {
 	withSetValues,
 	wornGear,
 } from '../testing/set_bonus_scenario';
-import { rankableSetPotential, setPotentialTerms } from './engine/set-potential';
+import { rankableSetPotential, setPotentialBreakdown } from './engine/set-potential';
 
 vi.mock('@sim/proto/database', importOriginal => import('../testing/database_mock').then(m => m.withTestDatabase(importOriginal)));
 
@@ -74,7 +74,7 @@ describe('set breaks with no list', () => {
 		]);
 		const credit = rankableSetPotential(mantle, FLOOR);
 		expect(credit).toBeCloseTo(380, 9);
-		const outcomes = setPotentialTerms(mantle.setContext, FLOOR).terms;
+		const outcomes = setPotentialBreakdown(mantle.setContext, FLOOR).terms;
 		expect(outcomes.map(t => [t.threshold, t.isCredited])).toEqual([
 			[2, false],
 			[4, true],

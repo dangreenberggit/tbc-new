@@ -94,7 +94,7 @@ type TrackerOptions = {
 export class RunProgressTracker {
 	private readonly options: Required<TrackerOptions>;
 	private activity: RunActivity = 'preparing';
-	private stage: RunProgressView['stage'] = 'resolving';
+	private stage: RunProgressView['stage'] = 'starting';
 	private total: number | undefined;
 	private finalTotal: number | undefined;
 	private doneAtLastCandidate: number | null = null;
@@ -131,7 +131,7 @@ export class RunProgressTracker {
 		}
 		this.stage = p.stage;
 		switch (p.stage) {
-			case 'resolving':
+			case 'starting':
 			case 'reading-gear':
 			case 'composing':
 			case 'building-pool':

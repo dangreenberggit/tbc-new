@@ -77,7 +77,7 @@ async function measureBonusAtCount(ctx: SetPhaseContext, reach: SetReach, tools:
 		setName: label,
 		threshold,
 		piecesWorn,
-		packageItemIds: addedPieces.map(p => p.itemId),
+		addedPieceIds: addedPieces.map(p => p.itemId),
 		sameGearDps: checked.sameGear.dps,
 		sameGearSe: checked.sameGear.se,
 	};
@@ -193,17 +193,13 @@ async function checkSameGear(
 	return { sameGear: measured };
 }
 
-function notValued(
-	at: BonusAt,
-	packageItemIds: number[],
-	tail: Pick<SetBonusValue, 'sameGearDps' | 'sameGearSe' | 'belowNoise' | 'unmeasured'>,
-): SetBonusValue {
+function notValued(at: BonusAt, addedPieceIds: number[], tail: Pick<SetBonusValue, 'sameGearDps' | 'sameGearSe' | 'belowNoise' | 'unmeasured'>): SetBonusValue {
 	return {
 		setId: at.setId,
 		setName: at.label,
 		threshold: at.threshold,
 		piecesWorn: at.piecesWorn,
-		packageItemIds,
+		addedPieceIds,
 		...tail,
 	};
 }

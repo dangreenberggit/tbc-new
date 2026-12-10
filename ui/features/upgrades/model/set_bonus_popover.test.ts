@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
 import type { RankedItem, Ranking, SetContext } from './engine/rank';
-import { SCREEN_ON_RULE } from './engine/set-screen';
+import { SCREEN_ON_RULE, type ScreenReason } from './engine/set-screen';
 
 const THUNDERHEART = { setId: 676, setName: 'Thunderheart Harness' };
 vi.mock('./engine/items', async importOriginal => ({
@@ -52,16 +52,16 @@ const reachable = (dps: number, broken: Array<{ setName: string; threshold: numb
 });
 const totalLine = (dps: number) => ({ type: 'line', label: { kind: 'total' }, dps });
 
-const screenedRanking = (reason: 'outside-band' | 'exact-zero' | 'below-zero', olderMarker = false): Ranking => ({
+const screenedRanking = (reason: ScreenReason, kept = false): Ranking => ({
 	...RANKING_FIXTURE,
-	setBonuses: olderMarker ? [{ setId: 680, setName: LIGHTBRINGER, threshold: 2, piecesWorn: 0, packageItemIds: [], unmeasured: 'screened-out' }] : [],
+	setBonuses: [],
 	setScreen: {
 		mode: 'on',
 		seed: 1,
 		iterations: 1000,
 		rule: SCREEN_ON_RULE,
 		sigma: 6,
-		sets: [{ setId: 680, worn: 0, reach: 2, packageItemIds: [], pair: { dps: 7.17 }, bestStats: -73.6, measure: -66.43, kept: false, reason }],
+		sets: [{ setId: 680, worn: 0, reach: 2, addedPieceIds: [], pair: { dps: 7.17 }, bestStats: -73.6, measure: -66.43, kept, reason }],
 		simmed: 0,
 		fromStore: 0,
 	},
@@ -250,12 +250,9 @@ describe('setBonusPopoverLines', () => {
 			]);
 		});
 
-		it('names a set the screen dropped in an older ranking that also marks it screened out in its set bonuses', () => {
-			const popover = setBonusPopoverLines(bonusGearRow({ futureBonuses: [] }), {
-				ranking: screenedRanking('exact-zero', true),
-				withSetPotential: false,
-			});
-			expect(popover?.entries).toContainEqual({ type: 'line', label: { kind: 'screened', set: LIGHTBRINGER, reason: 'exact-zero' }, dps: undefined });
+		it('names no screened line for a set the screen kept', () => {
+			const popover = setBonusPopoverLines(bonusGearRow({ futureBonuses: [] }), { ranking: screenedRanking('top-k', true) });
+			expect(popover).toBeNull();
 		});
 
 		it('names each bonus within the noise, with no figure, in both states', () => {

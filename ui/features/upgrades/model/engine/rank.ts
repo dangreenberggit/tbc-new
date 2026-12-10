@@ -28,7 +28,7 @@ type RunSetup = {
 
 export async function rankUpgrades(input: RankInput, callerDeps: Deps, onProgress?: (p: Progress) => void): Promise<Ranking | PartialRanking> {
 	const deps = stopGuardedDeps(callerDeps);
-	onProgress?.({ stage: 'resolving' });
+	onProgress?.({ stage: 'starting' });
 	const cutoff = CUTOFF;
 
 	onProgress?.({ stage: 'reading-gear' });

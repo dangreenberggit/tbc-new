@@ -7,7 +7,7 @@ export type SetThreshold = number;
 
 export type CountsAsBreak = (setId: number, count: number) => boolean;
 
-export type UnmeasuredReason = 'insufficient-pieces' | 'sim-failed' | 'repair-failed' | 'unmeasurable-at-this-worn-count' | 'screened-out';
+export type UnmeasuredReason = 'insufficient-pieces' | 'sim-failed' | 'repair-failed' | 'unmeasurable-at-this-worn-count';
 
 export function setCounts(equipment: readonly SimItemSpec[]): Map<number, number> {
 	const counts = new Map<number, number>();

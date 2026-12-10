@@ -54,7 +54,7 @@ describe('run progress tracker, pure', () => {
 		it('names each pre-sim stage as preparing', () => {
 			const t = tracker();
 			expect(t.view().activity).toBe('preparing');
-			for (const stage of ['resolving', 'reading-gear', 'composing', 'building-pool'] as const) {
+			for (const stage of ['starting', 'reading-gear', 'composing', 'building-pool'] as const) {
 				t.observe({ stage }, 10);
 				expect(t.view()).toMatchObject({ activity: 'preparing', stage });
 			}
@@ -98,7 +98,7 @@ describe('run progress tracker, pure', () => {
 
 		it('names a ranking with no sim count, a cached ranking, ranking', () => {
 			const t = tracker();
-			t.observe({ stage: 'resolving' }, 0);
+			t.observe({ stage: 'starting' }, 0);
 			t.observe(RANKING, 50);
 			expect(t.view()).toMatchObject({ activity: 'ranking', stage: 'ranking' });
 			expect(t.view().done).toBeUndefined();

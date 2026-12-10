@@ -157,14 +157,14 @@ describe('set versions get their own repair', () => {
 			baselineHitPercent: BASELINE_HIT_PERCENT,
 			bonusHit: { [BURNING_RAGE]: 20 },
 		});
-		const isPackage = (req: RaidSimRequest) => {
+		const isAddedPiecesRequest = (req: RaidSimRequest) => {
 			const ids = requestItems(req).map(spec => realId(spec.id ?? 0));
 			return ids.includes(RAGESTEEL_SHOULDERS) && ids.includes(RAGESTEEL_BREASTPLATE);
 		};
 		let versionReads = 0;
 		await expect(
 			brRun(20, { setScreenMode }, req => {
-				if (!isPackage(req)) return Promise.resolve(stats(req));
+				if (!isAddedPiecesRequest(req)) return Promise.resolve(stats(req));
 				versionReads += 1;
 				return Promise.reject(new Error('worker died'));
 			}),

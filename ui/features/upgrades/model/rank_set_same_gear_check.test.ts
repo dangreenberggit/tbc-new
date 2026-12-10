@@ -33,8 +33,8 @@ describe('the same-gear check', () => {
 		for (const ids of copyCalls) {
 			expect(ids[LEGS_SLOT]).toBe(THUNDERHEART.legs);
 		}
-		const packageCalls = on.calls.filter(ids => ids[HANDS_SLOT] === THUNDERHEART.hands && ids[LEGS_SLOT] === THUNDERHEART.legs);
-		expect(packageCalls).toHaveLength(1);
+		const addedPieceCalls = on.calls.filter(ids => ids[HANDS_SLOT] === THUNDERHEART.hands && ids[LEGS_SLOT] === THUNDERHEART.legs);
+		expect(addedPieceCalls).toHaveLength(1);
 
 		const b2 = bonusOf(on.ranking, 676, 2);
 		expect(b2?.sameGearDps).toBeCloseTo(50, 9);
@@ -72,8 +72,8 @@ describe('the same-gear check', () => {
 			{ itemId: THUNDERHEART.hands, slot: 'hands' },
 			{ itemId: THUNDERHEART.legs, slot: 'legs' },
 		]);
-		expect(sortedIds(bonusOf(first.ranking, 676, 2)?.packageItemIds)).toEqual([THUNDERHEART.hands, THUNDERHEART.chest]);
-		expect(sortedIds(bonusOf(second.ranking, 676, 2)?.packageItemIds)).toEqual([THUNDERHEART.hands, THUNDERHEART.legs]);
+		expect(sortedIds(bonusOf(first.ranking, 676, 2)?.addedPieceIds)).toEqual([THUNDERHEART.hands, THUNDERHEART.chest]);
+		expect(sortedIds(bonusOf(second.ranking, 676, 2)?.addedPieceIds)).toEqual([THUNDERHEART.hands, THUNDERHEART.legs]);
 		for (const { ranking } of [first, second]) {
 			expect(bonusOf(ranking, 676, 2)?.sameGearDps).toBeCloseTo(50, 9);
 		}

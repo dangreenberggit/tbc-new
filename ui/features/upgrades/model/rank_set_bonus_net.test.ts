@@ -75,7 +75,7 @@ describe('worn set values', () => {
 		expect(row3?.setContext?.crossesThreshold).toBe(true);
 	});
 
-	it('a worn Malorne 2pc that a package takes from three pieces to one is valued at its model bonus', async () => {
+	it('a worn Malorne 2pc that added pieces take from three pieces to one is valued at its model bonus', async () => {
 		const { ranking } = await runScenario({
 			worn: wornGear(
 				{
