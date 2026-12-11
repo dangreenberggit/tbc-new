@@ -1,8 +1,10 @@
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import i18n from '@i18n/config';
+import { Icon } from '@ui-kit/Icon';
 import { Popover, type PopoverSide } from '@ui-kit/Popover';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
+import { hasTouch } from '../../../../shared/pointer';
 import type { SetBonusPopoverContent } from '../../model/set_bonus_popover';
 import { popoverSections, setBonusPopoverText } from '../../utils/set_bonus_labels';
 
@@ -28,7 +30,12 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 	const measure = (event: SyntheticEvent<HTMLButtonElement>) => setSide(sideFor(event.currentTarget));
 	return (
 		<Popover
-			trigger={children}
+			trigger={
+				<>
+					{hasTouch() && <Icon name="circle-question" style="regular" className="mr-1" data-testid="upgrades-set-bonus-mark" />}
+					{children}
+				</>
+			}
 			triggerClassName="cursor-help text-inherit underline decoration-dotted underline-offset-2 [font:inherit] focus-visible:focus-ring"
 			triggerProps={{ onPointerEnter: measure, onFocus: measure }}
 			openOnHover
