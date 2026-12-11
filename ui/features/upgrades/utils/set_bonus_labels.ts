@@ -5,7 +5,7 @@ import { NO_BREAK_SPACE } from './format';
 
 export type PopoverTextRow =
 	| { type: 'heading'; id: string; text: string }
-	| { type: 'line'; id: string; label: string; value: string; marker?: string; total: boolean; muted?: boolean };
+	| { type: 'line'; id: string; label: string; value: string; marker?: string; total: boolean; ruleAbove?: true; muted?: boolean };
 
 const joinNames = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -135,7 +135,7 @@ export const setBonusPopoverText = (popover: SetBonusPopoverContent): PopoverTex
 		seen.set(id, count);
 		return count === 1 ? id : `${id}#${count}`;
 	};
-	return popover.entries.map((entry): PopoverTextRow => {
+	return popover.entries.map((entry, index): PopoverTextRow => {
 		if (entry.type === 'heading') {
 			return {
 				type: 'heading',
@@ -150,6 +150,7 @@ export const setBonusPopoverText = (popover: SetBonusPopoverContent): PopoverTex
 			value: valueText(popover.kind, entry),
 			...(entry.marker ? { marker: i18n.t('upgrades_tab.set_bonus.popover_figure_marker', { ns: 'upgrades' }) } : {}),
 			total: entry.label.kind === 'total',
+			...(entry.label.kind === 'total' && popover.entries.slice(0, index).some(earlier => earlier.type === 'line') ? { ruleAbove: true as const } : {}),
 			...(entry.outcome || entry.label.kind === 'screened' || entry.label.kind === 'noise' ? { muted: true } : {}),
 		};
 	});

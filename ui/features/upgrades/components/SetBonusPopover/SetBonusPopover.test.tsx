@@ -69,6 +69,8 @@ describe('SetBonusPopover', () => {
 
 		expect(popupLines()).toEqual(['Item stats +22.8', 'Breaks Crystalforge Battlegear 2pc -18.4', 'Total +4.4']);
 		expect(screen.getByTestId('upgrades-set-bonus-popover-total').textContent).toBe('Total+4.4');
+		const [term, value] = screen.getByTestId('upgrades-set-bonus-popover-total').children;
+		expect([term, value].map(cell => cell?.hasAttribute('data-rule-above'))).toEqual([true, true]);
 	});
 
 	it('keeps the total marked when not-counted lines follow it', () => {
@@ -91,6 +93,8 @@ describe('SetBonusPopover', () => {
 		expect(within(popup()).getByText('Not counted (Set potential is off)')).toBeTruthy();
 		expect(popupLines()).toEqual(['Total +26.3', 'Thunderheart Harness 4pc with Thunderheart Pauldrons 74.1 DPS more']);
 		expect(screen.getAllByTestId('upgrades-set-bonus-popover-total').map(total => total.textContent)).toEqual(['Total+26.3']);
+		const [totalTerm, totalValue] = screen.getByTestId('upgrades-set-bonus-popover-total').children;
+		expect([totalTerm, totalValue].map(cell => cell?.hasAttribute('data-rule-above'))).toEqual([false, false]);
 		const [total, reachable] = within(popup()).getAllByRole('term');
 		expect([total, total?.nextElementSibling].map(cell => (cell as HTMLElement).dataset.muted)).toEqual([undefined, undefined]);
 		expect([reachable, reachable?.nextElementSibling].map(cell => (cell as HTMLElement).dataset.muted)).toEqual(['', '']);
