@@ -9,9 +9,11 @@ vi.mock('../../model/engine/items', async importOriginal => ({
 	...(await importOriginal<typeof import('../../model/engine/items')>()),
 	getItem: () => ({ setId: null, setName: null }),
 }));
+vi.mock('../../../../shared/pointer', () => ({ hasTouch: vi.fn(() => false) }));
 
 const { SetBonusPopover } = await import('./SetBonusPopover');
 const { setBonusPopoverLines } = await import('../../model/set_bonus_popover');
+const { hasTouch } = await import('../../../../shared/pointer');
 
 loadEnglishBundles();
 
@@ -40,7 +42,10 @@ const hover = (trigger: HTMLElement) => {
 	fireEvent.mouseMove(trigger);
 	act(() => vi.advanceTimersByTime(1000));
 };
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.mocked(hasTouch).mockReturnValue(false);
+});
 
 const popup = () => screen.getByRole('dialog', { name: 'Set-bonus breakdown' });
 const popupLines = () =>
@@ -49,6 +54,17 @@ const popupLines = () =>
 		.map(term => `${term.textContent} ${term.nextElementSibling?.textContent}`);
 
 describe('SetBonusPopover', () => {
+	it.each([
+		{ device: 'a touch screen', touch: true, marks: 1 },
+		{ device: 'a screen with no touch', touch: false, marks: 0 },
+	])('on $device, puts $marks mark(s) on the figure', ({ touch, marks }) => {
+		vi.mocked(hasTouch).mockReturnValue(touch);
+		const trigger = show(FACEGUARD_POPOVER);
+
+		expect(within(trigger).queryAllByTestId('upgrades-set-bonus-mark')).toHaveLength(marks);
+		expect(trigger.textContent).toBe('+4.4');
+	});
+
 	it('opens when the pointer rests on the figure', () => {
 		const trigger = show(FACEGUARD_POPOVER);
 		expect(screen.queryByRole('dialog')).toBeNull();

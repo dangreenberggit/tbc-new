@@ -194,6 +194,12 @@
 						"only_bis_tooltip": {
 							"type": "string"
 						},
+						"mark_label": {
+							"type": "string"
+						},
+						"tap_hint": {
+							"type": "string"
+						},
 						"bis_phase_notice": {
 							"type": "string"
 						},
@@ -220,6 +226,8 @@
 						"set_potential_tooltip",
 						"only_bis",
 						"only_bis_tooltip",
+						"mark_label",
+						"tap_hint",
 						"bis_phase_notice",
 						"filter_by_source",
 						"sources_summary_none",
