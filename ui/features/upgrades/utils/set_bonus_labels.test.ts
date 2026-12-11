@@ -1,7 +1,7 @@
 import { loadEnglishBundles } from '@features/upgrades/testing/locales';
 import { describe, expect, it } from 'vitest';
 
-import { type PopoverLabel, setBonusPopoverLines } from '../model/set_bonus_popover';
+import { type PopoverLabel, type SetBonusPopoverContent, setBonusPopoverLines } from '../model/set_bonus_popover';
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
 import { popoverLabelId, popoverLabelText, popoverSections, setBonusPopoverText } from './set_bonus_labels';
 
@@ -17,7 +17,7 @@ describe('setBonusPopoverText', () => {
 		expect(setBonusPopoverText(popover)).toEqual([
 			{ type: 'line', id: 'item_stats', label: 'Item stats', value: '+22.8', total: false },
 			{ type: 'line', id: 'breaks:Crystalforge Battlegear:2', label: `Breaks Crystalforge Battlegear${NBSP}2pc`, value: '-18.4', total: false },
-			{ type: 'line', id: 'total', label: 'Total', value: '+4.4', total: true },
+			{ type: 'line', id: 'total', label: 'Total', value: '+4.4', total: true, ruleAbove: true },
 		]);
 	});
 
@@ -52,6 +52,58 @@ describe('setBonusPopoverText', () => {
 			{ type: 'heading', id: 'set_potential', text: 'Set potential' },
 			{ type: 'line', id: 'bonus:Lightbringer Battlegear:2', label: `Lightbringer Battlegear${NBSP}2pc (1/2)`, value: "couldn't measure", total: false },
 		]);
+	});
+});
+
+describe('the rule above the total', () => {
+	const total = { type: 'line' as const, label: { kind: 'total' as const }, dps: 4.5 };
+	const itemStats = { type: 'line' as const, label: { kind: 'item_stats' as const, unmeasuredBreaks: [] }, dps: 4.5 };
+	const reachableLine = {
+		type: 'line' as const,
+		label: { kind: 'reachable' as const, set: 'Lightbringer Battlegear', threshold: 2, worn: 0, pieces: ['Lightbringer Breastplate'], broken: [] },
+		dps: 26,
+		outcome: true as const,
+	};
+	const totalRow = (entries: SetBonusPopoverContent['entries']) =>
+		setBonusPopoverText({ subLine: 'hover_hint', kind: 'receipt', entries }).find(row => row.type === 'line' && row.total);
+
+	it.each<[string, boolean, SetBonusPopoverContent['entries']]>([
+		[
+			'a swap that breaks a worn bonus, with not-counted lines after the total',
+			true,
+			[
+				itemStats,
+				{ type: 'line', label: { kind: 'breaks', broken: [crystalforge] }, dps: -18.4 },
+				total,
+				{ type: 'heading', heading: 'not_counted_off' },
+				reachableLine,
+			],
+		],
+		['a set piece that only reaches bonuses, Set potential off', false, [total, { type: 'heading', heading: 'not_counted_off' }, reachableLine]],
+		[
+			'the same row with Set potential on and the bonus credited',
+			true,
+			[
+				itemStats,
+				{ type: 'heading', heading: 'set_potential' },
+				{ type: 'line', label: { kind: 'pieces', form: 'increment', pieces: ['Lightbringer Breastplate'], threshold: 2, broken: [] }, dps: 26 },
+				total,
+			],
+		],
+		['a bonus that would lose DPS, Set potential on', false, [total, { type: 'heading', heading: 'not_counted_no_gain' }, reachableLine]],
+		[
+			'an unmeasured figure, Set potential on',
+			true,
+			[
+				{ type: 'heading', heading: 'set_potential' },
+				{ type: 'line', label: { kind: 'bonus', set: 'Lightbringer Battlegear', threshold: 2, worn: 1 }, dps: undefined },
+				total,
+			],
+		],
+	])('%s: a rule above the total is %s', (_state, ruled, entries) => {
+		const row = totalRow(entries);
+		if (ruled) expect(row).toMatchObject({ ruleAbove: true });
+		else expect(row).not.toHaveProperty('ruleAbove');
 	});
 });
 

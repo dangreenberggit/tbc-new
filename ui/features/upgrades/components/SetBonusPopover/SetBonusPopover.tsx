@@ -46,15 +46,21 @@ export const SetBonusPopover = ({ content, children }: SetBonusPopoverProps) => 
 								<div key={line.id} className="contents" data-testid={line.total ? 'upgrades-set-bonus-popover-total' : undefined}>
 									<dt
 										data-muted={line.muted ? '' : undefined}
-										className={line.total ? 'border-t border-t-border pt-0.5 font-semibold' : 'font-normal data-muted:text-muted'}>
+										data-rule-above={line.ruleAbove ? '' : undefined}
+										className={
+											line.total
+												? 'font-semibold data-rule-above:border-t data-rule-above:border-t-border data-rule-above:pt-0.5'
+												: 'font-normal data-muted:text-muted'
+										}>
 										{line.label}
 										{line.marker && <small className="block text-muted">{line.marker}</small>}
 									</dt>
 									<dd
 										data-muted={line.muted ? '' : undefined}
+										data-rule-above={line.ruleAbove ? '' : undefined}
 										className={
 											line.total
-												? 'm-0 border-t border-t-border pt-0.5 text-right font-semibold tabular-nums'
+												? 'm-0 text-right font-semibold tabular-nums data-rule-above:border-t data-rule-above:border-t-border data-rule-above:pt-0.5'
 												: 'm-0 text-right tabular-nums data-muted:text-muted'
 										}>
 										{line.value}
