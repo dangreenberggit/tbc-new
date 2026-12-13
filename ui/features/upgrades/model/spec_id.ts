@@ -1,8 +1,9 @@
 import { Spec } from '@generated/proto/common';
+import type { Player } from '@sim/player/player';
 
 import type { SpecId } from './engine/types';
 
-const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
+const SPEC_ID_BY_RANKED_SPEC: Partial<Record<Spec, SpecId>> = {
 	[Spec.SpecBalanceDruid]: 'balance',
 	[Spec.SpecFeralCatDruid]: 'feral',
 	[Spec.SpecHunter]: 'hunter',
@@ -16,4 +17,6 @@ const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
 	[Spec.SpecDpsWarrior]: 'warrior',
 };
 
-export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_PROTO_SPEC[spec];
+export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_RANKED_SPEC[spec];
+
+export const shouldShowUpgradesTab = (player: Player<any>): boolean => specIdFor(player.getSpec()) !== undefined;
