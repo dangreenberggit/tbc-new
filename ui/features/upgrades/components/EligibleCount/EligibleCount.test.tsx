@@ -13,11 +13,4 @@ describe('EligibleCount', () => {
 		expect(count.textContent).toBe('523 eligible items');
 		expect(count.dataset.count).toBe('523');
 	});
-
-	it('says so for a spec with no ranking data', () => {
-		render(<EligibleCount count={undefined} />);
-		const count = screen.getByTestId('upgrades-eligible-count');
-		expect(count.textContent).toBe('No ranking data for this spec');
-		expect(count.dataset.count).toBeUndefined();
-	});
 });

@@ -25,7 +25,6 @@ vi.mock('@features/upgrades/model/run', () => ({
 		contexts.push(context);
 		return context;
 	},
-	specIdFor: () => 'ret',
 }));
 
 const POOLS: Record<number, PoolEntry[]> = {

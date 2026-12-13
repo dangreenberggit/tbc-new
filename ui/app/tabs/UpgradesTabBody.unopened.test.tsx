@@ -30,7 +30,6 @@ const savedEntry = (settings: object) =>
 	JSON.stringify({ version: SAVED_VERSION, settings, sort: [{ id: 'source', desc: true }], view: {}, exportFlavour: 'gear' });
 
 const closedPage = async (
-	spec: Spec,
 	storage: ReturnType<typeof memoryStorage>,
 	{ load, startPhase = 3 }: { load?: (setPhase: (phase: number) => void) => void; startPhase?: number } = {},
 ) => {
@@ -43,7 +42,7 @@ const closedPage = async (
 	if (load) void init.then(() => load(setPhase));
 	const host = fakeTabHost({
 		sim: { store, env: { storage }, waitForInit: () => init, getPhase: () => store.getState().sim.phase },
-		player: { getSpec: () => spec },
+		player: { getSpec: () => Spec.SpecRetributionPaladin },
 	});
 	render(
 		<SimHostProvider host={host}>
@@ -62,11 +61,8 @@ const closedPage = async (
 };
 
 describe('UpgradesTabBody while its tab has not been opened', () => {
-	it.each([
-		['a spec with ranking data', Spec.SpecRetributionPaladin],
-		['a spec with none', Spec.SpecProtectionPaladin],
-	])('downloads none of the tab’s data on a phase change, on %s', async (_, spec) => {
-		const page = await closedPage(spec, memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: [], defaultsFor: 'ret:3' }) }));
+	it('downloads none of the tab’s data on a phase change', async () => {
+		const page = await closedPage(memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: [], defaultsFor: 'ret:3' }) }));
 		await page.finishInit();
 
 		act(() => page.setPhase(4));
@@ -80,7 +76,7 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 		const storage = memoryStorage({
 			[KEY]: savedEntry({ selectedSetKeys: [], excludedSources: ['Hyjal Summit'], iterations: 4321, defaultsFor: 'ret:3' }),
 		});
-		const page = await closedPage(Spec.SpecRetributionPaladin, storage);
+		const page = await closedPage(storage);
 		await page.finishInit();
 
 		act(() => page.setPhase(4));
@@ -99,7 +95,7 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 		expect(loaded.data).toBe(true);
 		const onlyAt4 = "Zul'Aman";
 		const storage = memoryStorage({ [KEY]: savedEntry({ selectedSetKeys: ['preset:4:P4'], excludedSources: [onlyAt4], defaultsFor: 'ret:4' }) });
-		const page = await closedPage(Spec.SpecRetributionPaladin, storage, { startPhase: 4 });
+		const page = await closedPage(storage, { startPhase: 4 });
 		await page.finishInit();
 
 		act(() => page.setPhase(3));
@@ -110,7 +106,7 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 
 	it('writes nothing on a phase change when the page has saved no settings', async () => {
 		const storage = memoryStorage();
-		const page = await closedPage(Spec.SpecRetributionPaladin, storage);
+		const page = await closedPage(storage);
 		await page.finishInit();
 
 		act(() => page.setPhase(4));
@@ -123,7 +119,7 @@ describe('UpgradesTabBody while its tab has not been opened', () => {
 	it('keeps the saved sets through the page’s own start-up phase write', async () => {
 		const saved = savedEntry({ selectedSetKeys: ['preset:4:P4'], defaultsFor: 'ret:4' });
 		const storage = memoryStorage({ [KEY]: saved });
-		const page = await closedPage(Spec.SpecRetributionPaladin, storage, { load: setPhase => setPhase(4) });
+		const page = await closedPage(storage, { load: setPhase => setPhase(4) });
 
 		await page.finishInit();
 

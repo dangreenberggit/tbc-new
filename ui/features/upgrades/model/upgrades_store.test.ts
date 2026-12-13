@@ -81,7 +81,7 @@ describe('appliedSettings', () => {
 		expect(appliedSettings(stored, SCOPE)).toBe(stored);
 	});
 
-	it('applies nothing for a page whose spec has no ranking data', () => {
+	it('applies nothing for a page whose spec the tab does not rank', () => {
 		const raw = createUpgradesStore(INITIAL_SETTINGS).getState().settings;
 		expect(appliedSettings(raw, undefined)).toBe(raw);
 	});

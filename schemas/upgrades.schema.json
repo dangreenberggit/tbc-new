@@ -140,16 +140,10 @@
 				"eligible_count": {
 					"type": "string"
 				},
-				"eligible_count_unknown": {
-					"type": "string"
-				},
 				"status": {
 					"type": "object",
 					"properties": {
 						"idle": {
-							"type": "string"
-						},
-						"unsupported_spec": {
 							"type": "string"
 						},
 						"error": {
@@ -181,19 +175,7 @@
 						}
 					},
 					"additionalProperties": false,
-					"required": [
-						"idle",
-						"unsupported_spec",
-						"error",
-						"done",
-						"stale",
-						"stale_hint",
-						"stopped",
-						"done_took",
-						"running",
-						"stopped_partial",
-						"stopping"
-					]
+					"required": ["idle", "error", "done", "stale", "stale_hint", "stopped", "done_took", "running", "stopped_partial", "stopping"]
 				},
 				"view": {
 					"type": "object",
@@ -649,7 +631,6 @@
 				"iterations_label",
 				"candidates_label",
 				"eligible_count",
-				"eligible_count_unknown",
 				"status",
 				"view",
 				"export",

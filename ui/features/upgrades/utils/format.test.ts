@@ -3,11 +3,9 @@ import { DungeonDifficulty } from '@generated/proto/ui';
 import i18n from '@i18n/config';
 import { describe, expect, it } from 'vitest';
 
-import { RankError } from '../model/engine/rank';
 import type { RunProgressView } from '../model/run_progress';
 import { sourceKeysMatching } from '../model/settings_pool';
 import {
-	describeRunError,
 	fixtureOutcomeText,
 	formatDelta,
 	formatDps,
@@ -248,19 +246,6 @@ describe('fixtureOutcomeText', () => {
 		);
 		expect(fixtureOutcomeText({ ok: false, reason: 'phase missing' })).toBe('Fixture rejected: phase missing');
 		expect(fixtureOutcomeText({ ok: false, reason: 'not_json' })).toBe('The file is not JSON.');
-	});
-});
-
-describe('describeRunError', () => {
-	it('explains a spec the engine has no data for', () => {
-		expect(describeRunError(new RankError('not-implemented', 'no data'))).toBe('This spec has no ranking data yet.');
-	});
-
-	it('says only that the ranking failed, for any other failure', () => {
-		const panic = 'sim error (ErrorOutcome): runtime error: index out of range\nStack Trace:\ngoroutine 7 [running]:';
-		expect(describeRunError(new Error('worker died'))).toBe('Ranking failed.');
-		expect(describeRunError('boom')).toBe('Ranking failed.');
-		expect(describeRunError(new Error(panic))).toBe('Ranking failed.');
 	});
 });
 

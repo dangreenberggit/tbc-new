@@ -154,9 +154,8 @@ describe('useUpgradesSettings', () => {
 		expect(view.result.current.selectedGearSets).not.toBe(before);
 	});
 
-	it('offers nothing and counts nothing for a spec with no ranking data', () => {
+	it('offers nothing for a spec the tab does not rank', () => {
 		const { view } = mount(Spec.SpecProtectionPaladin);
-		expect(view.result.current.eligibleCount).toBeUndefined();
 		expect(view.result.current.sources).toEqual({ raids: [], other: [] });
 		expect(selectedKeys(view.result.current)).toEqual([]);
 	});

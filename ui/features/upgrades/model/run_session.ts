@@ -6,12 +6,13 @@ import { toastManager } from '@ui-kit/Toast';
 import { equippedItemIds } from './adapters/player_gear_source';
 import type { RunnerEnv } from './adapters/worker_pool_sim_runner';
 import { type AssumptionsContext, assumptionsLine, noteConsoleLines } from './assumptions';
-import { RankError, type Ranking } from './engine/rank';
+import type { Ranking } from './engine/rank';
 import { SimCancelled } from './engine/sim-calls';
 import { clearProgress } from './progress_channel';
-import { createRunContext, type RunContext, type RunFn, specIdFor } from './run';
+import { createRunContext, type RunContext, type RunFn } from './run';
 import type { MeasuredOn, RunSettings } from './run_state';
 import type { GearSetOption } from './settings_pool';
+import { specIdFor } from './spec_id';
 import type { UpgradesStore } from './upgrades_store';
 
 export type RunSessionEnv = {
@@ -84,8 +85,7 @@ export function createRunSession(store: UpgradesStore, host: IndividualSimHost<S
 				}
 				if (id === runId) {
 					console.error('[upgrades] the run failed', error);
-					const noSpecData = error instanceof RankError && error.kind === 'not-implemented';
-					if (!current.signal.aborted && !noSpecData) toastErrorMessage(error);
+					if (!current.signal.aborted) toastErrorMessage(error);
 				}
 				store.getState().failRun(id, env.describeError(error));
 			},
