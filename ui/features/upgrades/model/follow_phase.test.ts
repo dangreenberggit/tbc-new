@@ -50,7 +50,7 @@ describe('followPhase', () => {
 		expect(store.getState().settings).toBe(before);
 	});
 
-	it('leaves the settings alone for a spec with no ranking data', async () => {
+	it('leaves the settings alone for a spec the tab does not rank', async () => {
 		const { store, patchSim } = await pageAt3(Spec.SpecProtectionPaladin);
 		const before = store.getState().settings;
 		patchSim({ phase: 4 });

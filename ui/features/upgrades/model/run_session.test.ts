@@ -9,7 +9,7 @@ import { flushPromises } from '../testing/fake_tab_host';
 import { fixtureRow, RANKING_FIXTURE } from '../testing/ranking_fixture';
 import { controllableRun } from '../testing/ui_controllable_run';
 import type { RunnerEnv } from './adapters/worker_pool_sim_runner';
-import { type PartialRanking, RankError } from './engine/rank';
+import type { PartialRanking } from './engine/rank';
 import { candidateSkipNote, hitCapUnknownNote, SET_BONUS_SKIP_REASONS, setBonusSkipNote } from './engine/run-notes';
 import { SimCancelled } from './engine/sim-calls';
 import type { RunResult } from './run_state';
@@ -248,16 +248,6 @@ describe('createRunSession', () => {
 			second.session.start(SETTINGS, SIGNATURE, []);
 			expect(second.run()).toMatchObject({ status: 'running', runId: 4 });
 		});
-	});
-
-	it('shows no toast for a run on a spec with no Upgrades data', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const toast = vi.spyOn(toastManager, 'add');
-		const { session, call, run } = setup();
-		session.start(SETTINGS, SIGNATURE, []);
-		call(0).fail(new RankError('not-implemented', 'no Upgrades data for spec SpecProtectionWarrior'));
-		await vi.waitFor(() => expect(run()).toMatchObject({ status: 'error' }));
-		expect(toast).not.toHaveBeenCalled();
 	});
 
 	describe('a run that ends with failed sims', () => {

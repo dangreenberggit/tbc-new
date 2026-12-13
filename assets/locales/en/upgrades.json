@@ -34,10 +34,8 @@
 		},
 		"iterations_label": "Iterations",
 		"eligible_count": "{{count}} eligible items",
-		"eligible_count_unknown": "No ranking data for this spec",
 		"status": {
 			"idle": "Ranks upgrades against your current gear and settings on this page.",
-			"unsupported_spec": "This spec has no ranking data yet.",
 			"error": "Ranking failed.",
 			"done": "Your current gear: {{dps}} DPS.",
 			"stale": "These results were simmed with different settings.",

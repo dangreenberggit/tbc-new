@@ -9,13 +9,14 @@ import { type RunnerEnv, workerCountFor, WorkerPoolSimRunner } from './adapters/
 import { poolFor } from './data/data';
 import { type Progress, type RankedItem, RankError, type RankInput, rankUpgrades } from './engine/rank';
 import { MemoryStore } from './engine/seams/store';
-import type { ContentPhase, SpecId } from './engine/types';
+import type { ContentPhase } from './engine/types';
 import { epWeightRecord } from './ep_weights';
 import { itemEpFor } from './item_ep';
 import { emitProgress } from './progress_channel';
 import { RunProgressTracker } from './run_progress';
 import type { RunOutcome, RunSettings } from './run_state';
 import { effectivePool } from './settings_pool';
+import { specIdFor } from './spec_id';
 
 export type RunContext = {
 	simRunner: WorkerPoolSimRunner;
@@ -30,22 +31,6 @@ export type RunDeps = {
 
 export type RunFn = (host: IndividualSimHost<Spec>, settings: RunSettings, deps: RunDeps) => Promise<RunOutcome>;
 
-const SPEC_ID_BY_PROTO_SPEC: Partial<Record<Spec, SpecId>> = {
-	[Spec.SpecBalanceDruid]: 'balance',
-	[Spec.SpecFeralCatDruid]: 'feral',
-	[Spec.SpecHunter]: 'hunter',
-	[Spec.SpecMage]: 'mage',
-	[Spec.SpecRetributionPaladin]: 'ret',
-	[Spec.SpecDpsPriest]: 'shadow',
-	[Spec.SpecRogue]: 'rogue',
-	[Spec.SpecElementalShaman]: 'ele',
-	[Spec.SpecEnhancementShaman]: 'enh',
-	[Spec.SpecWarlock]: 'warlock',
-	[Spec.SpecDpsWarrior]: 'warrior',
-};
-
-export const specIdFor = (spec: Spec): SpecId | undefined => SPEC_ID_BY_PROTO_SPEC[spec];
-
 export function createRunContext(env: RunnerEnv, sim: Pick<Sim, 'getWasmConcurrency'>): RunContext {
 	const simRunner = new WorkerPoolSimRunner(workerCountFor(sim.getWasmConcurrency(), env), env.deviceMemoryGiB);
 	return { simRunner, store: new MemoryStore() };
@@ -57,7 +42,7 @@ export const rankForPlayer: RunFn = async (host, settings, deps) => {
 
 	const specId = specIdFor(host.player.getSpec());
 	if (!specId) {
-		throw new RankError('not-implemented', `no Upgrades data for spec ${Spec[host.player.getSpec()]}`);
+		throw new RankError('internal', `the Upgrades tab does not rank ${Spec[host.player.getSpec()]}`);
 	}
 
 	await host.sim.waitForInit();

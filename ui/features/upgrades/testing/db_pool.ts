@@ -14,7 +14,7 @@ import type { PoolEntry } from '../model/engine/pool';
 import type { SpecId } from '../model/engine/types';
 import { type PresetGearSet, selectPool } from '../model/pool_source';
 import presetsFixture from '../model/pool_source.presets.fixture.json';
-import { specIdFor } from '../model/run';
+import { specIdFor } from '../model/spec_id';
 import { indexExchange, itemSourcesFromDb, type SourceDb, type TierExchange } from '../utils/item_sources';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');

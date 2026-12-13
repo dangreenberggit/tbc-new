@@ -9,7 +9,7 @@ import type { ProgressTrackerProgress } from '@ui-kit/ProgressTrackerDialog';
 import { noteFirstLine } from '../model/assumptions';
 import type { RunNote } from '../model/engine/disclosure';
 import type { ItemSource } from '../model/engine/pool';
-import { type RankedItem, RankError } from '../model/engine/rank';
+import type { RankedItem } from '../model/engine/rank';
 import type { SimOrderName } from '../model/engine/slots';
 import { ZONELESS_SOURCE_KEYS } from '../model/engine/view';
 import type { SortLabels } from '../model/results_columns';
@@ -119,10 +119,7 @@ export const noteLabel = (note: RunNote): string =>
 
 export const noteText = (detail: string): string => noteFirstLine(detail).line;
 
-export const describeRunError = (error: unknown): string => {
-	if (error instanceof RankError && error.kind === 'not-implemented') return i18n.t('upgrades_tab.status.unsupported_spec', { ns: 'upgrades' });
-	return i18n.t('upgrades_tab.status.error', { ns: 'upgrades' });
-};
+export const describeRunError = (): string => i18n.t('upgrades_tab.status.error', { ns: 'upgrades' });
 
 export type ProgressStage = Exclude<RunProgressView['stage'], 'simming'> | Exclude<RunActivity, 'preparing'>;
 

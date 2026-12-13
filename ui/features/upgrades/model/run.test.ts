@@ -188,12 +188,12 @@ describe('rankForPlayer', () => {
 		return pending;
 	});
 
-	it('refuses a spec it has no data for, before the engine reports any progress or row', async () => {
+	it('refuses a spec the tab does not rank, before the engine reports any progress or row', async () => {
 		const host = fakeHost(Spec.SpecProtectionWarrior);
 		const landed: RankedItem[] = [];
 		await expect(rankForPlayer(host, SETTINGS, depsFor({ onLanded: row => landed.push(row) }))).rejects.toMatchObject({
 			name: 'RankError',
-			kind: 'not-implemented',
+			kind: 'internal',
 		});
 		expect(progressOf(host.player)).toBeNull();
 		expect(landed).toEqual([]);

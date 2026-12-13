@@ -10,7 +10,6 @@ import { useStore } from 'zustand';
 
 import { bisTagPhaseFor, poolFor, presetsWithPhase, twinIdsFor } from '../model/data/data';
 import type { ContentPhase } from '../model/engine/types';
-import { specIdFor } from '../model/run';
 import type { RunSettings } from '../model/run_state';
 import {
 	bisHeadingIndex,
@@ -23,6 +22,7 @@ import {
 	settingsOffer,
 } from '../model/settings_pool';
 import { appliedSettings, type SettingsScope } from '../model/settings_state';
+import { specIdFor } from '../model/spec_id';
 import { selectSettledPhase, type UpgradesStore } from '../model/upgrades_store';
 import { useUpgradesStoreApi } from './useUpgradesStore';
 
@@ -32,7 +32,7 @@ export type UpgradesSettings = Omit<GearSetSelection, 'selectedItemIds'> & {
 	bisHeadingsOf: (itemId: number) => readonly string[];
 	excludedSources: readonly string[];
 	prune: boolean;
-	eligibleCount: number | undefined;
+	eligibleCount: number;
 	store: UpgradesStore;
 	toggleExcludedSource: (key: string) => void;
 	toggleGearSet: (key: string) => void;
@@ -106,7 +106,7 @@ export function useUpgradesSettings(): UpgradesSettings {
 			bisHeadingsOf,
 			excludedSources,
 			prune: effectiveSettings.prune,
-			eligibleCount: specId ? eligibleCount : undefined,
+			eligibleCount,
 			store,
 			toggleExcludedSource: key => toggleExcludedSource(key, scope),
 			toggleGearSet: key => toggleGearSet(key, scope),
@@ -120,7 +120,6 @@ export function useUpgradesSettings(): UpgradesSettings {
 			bisHeadingsOf,
 			excludedSources,
 			effectiveSettings.prune,
-			specId,
 			eligibleCount,
 			store,
 			scope,

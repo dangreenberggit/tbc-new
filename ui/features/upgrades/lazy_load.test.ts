@@ -10,6 +10,7 @@ const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.dirname(UI);
 const FEATURE = path.join(UI, 'features', 'upgrades');
 const TAB_BODY = path.join(UI, 'app', 'tabs', 'UpgradesTabBody.tsx');
+const TAB_LIST = path.join(UI, 'app', 'SimTabsSection.tsx');
 
 const staticImports = (source: string): string[] => {
 	const specifiers: string[] = [];
@@ -61,7 +62,7 @@ const resolvesIntoFeature = (file: string, specifier: string): boolean => {
 	return target === FEATURE || target.startsWith(FEATURE + path.sep);
 };
 
-const EAGER_FILES = ['model/phase_changes.ts', 'model/saved_entry.ts', 'utils/is_record.ts'];
+const EAGER_FILES = ['model/phase_changes.ts', 'model/saved_entry.ts', 'model/spec_id.ts', 'utils/is_record.ts'];
 const EAGER_SPECIFIERS = new Set(EAGER_FILES.map(file => `@features/upgrades/${file.replace(/\.ts$/, '')}`));
 
 const sourceFiles = (dir: string): string[] =>
@@ -81,7 +82,7 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it.each(EAGER_FILES)('lets %s, which the tab body reaches statically, import nothing from the feature but the eager files', file => {
+	it.each(EAGER_FILES)('lets %s, which the page reaches statically, import nothing from the feature but the eager files', file => {
 		const full = path.join(FEATURE, file);
 		const source = readFileSync(full, 'utf8');
 		const eager = new Set(EAGER_FILES.map(name => path.join(FEATURE, name)));
@@ -100,8 +101,8 @@ describe('the Upgrades feature loads lazily', () => {
 		expect(dynamicImports(readFileSync(TAB_BODY, 'utf8'))).toEqual(['@features/upgrades/components/UpgradesTab']);
 	});
 
-	it('reaches, from the tab body’s static imports, no feature file but the eager ones, so not the tab’s data', () => {
-		const reachedInFeature = [...staticallyReached(TAB_BODY)]
+	it('reaches, from the tab list’s static imports, no feature file but the eager ones, so not the tab’s data', () => {
+		const reachedInFeature = [...staticallyReached(TAB_LIST)]
 			.filter(file => file.startsWith(FEATURE + path.sep))
 			.map(file => path.relative(FEATURE, file).split(path.sep).join('/'))
 			.sort();
