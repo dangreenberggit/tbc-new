@@ -1,5 +1,5 @@
 import { DetailedResults } from '@features/results/components/DetailedResults';
-import { specIdFor } from '@features/upgrades/model/spec_id';
+import { shouldShowUpgradesTab } from '@features/upgrades/model/spec_id';
 import i18n from '@i18n/config';
 import { SimTabPane } from '@ui-kit/SimTabPane';
 import { memo } from 'react';
@@ -58,7 +58,7 @@ export const SimTabsSection = memo(({ host }: SimTabsSectionProps) => (
 						<BulkTabBody />
 					</SimTabPane>
 				</SimTabDef>
-				{specIdFor(host.player.getSpec()) && (
+				{shouldShowUpgradesTab(host.player) && (
 					<SimTabDef id="upgrades-tab" title={i18n.t('tab_title', { ns: 'upgrades' })} badge={i18n.t('tab_badge', { ns: 'upgrades' })}>
 						<SimTabPane id="upgrades-tab">
 							<UpgradesTabBody />
