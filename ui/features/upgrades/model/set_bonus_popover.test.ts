@@ -182,7 +182,7 @@ describe('setBonusPopoverLines', () => {
 		expect(setBonusPopoverLines(legs, { ranking, wornItemIds: worn })).toBeNull();
 	});
 
-	it('keeps today’s Set potential section with the toggle on when a figure is unmeasured', () => {
+	it('with the toggle on, lists an unmeasured bonus under Set potential with no figure', () => {
 		const row: RankedItem = {
 			...fixtureRow(10),
 			setContext: { ...fixtureRow(10).setContext!, futureBonuses: [{ threshold: 2, piecesNeeded: 1 }] },
@@ -201,7 +201,7 @@ describe('setBonusPopoverLines', () => {
 			expect(addsUp(popover)).toBe(true);
 		});
 
-		it('keeps today’s lines with the toggle on when the bonus is credited', () => {
+		it('with the toggle on, lists the item’s stats, the credited bonus under Set potential, then the total', () => {
 			const popover = setBonusPopoverLines(bonusGearRow({ futureBonuses: [future()] }), { ...context, withSetPotential: true });
 			expect(popover?.entries).toEqual([
 				{ type: 'line', label: { kind: 'item_stats', unmeasuredBreaks: [] }, dps: 4.5 },

@@ -119,7 +119,7 @@ describe("tab requests carry the page's consumables", () => {
 		expect(swappedItems).not.toContain(JUSTICAR_CROWN);
 	});
 
-	it('item-swap rows are still merged (ret P2 skeleton)', () => {
+	it('adds the item-swap gear’s items to the rows (ret P2 skeleton)', () => {
 		const skeleton = pageSkeleton(retSkeleton);
 		const gorehowl = Database.getSync().lookupItemSpec(ItemSpec.create({ id: 28773 }));
 		expect(gorehowl).not.toBeNull();

@@ -118,7 +118,7 @@ describe('ResultsPanes', () => {
 		expect(exportedIds(container)).not.toContain(32373);
 	});
 
-	it('closes a below-cutoff group that a new result took away, as before its state moved here', () => {
+	it('closes a below-cutoff group that a new result took away, and shows it closed when it comes back', () => {
 		const { container, rerender } = render(panes(VIEW));
 		const trigger = () => within(activePane(container)).queryByRole('button', { name: BELOW_CUTOFF });
 		fireEvent.click(trigger()!);

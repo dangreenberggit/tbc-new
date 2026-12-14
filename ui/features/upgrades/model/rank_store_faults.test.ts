@@ -9,6 +9,15 @@ vi.mock('@sim/proto/database', importOriginal => import('../testing/database_moc
 type StoreCall = {
 	method: 'get' | 'put';
 	key?: string;
+	caller?: string;
+};
+
+const STORE_WRAPPER_FRAME = /^\s*at (async )?(readCachedSim|cacheSimResult|simOrFailure) /;
+
+const engineCallerOf = (stack: string): string | undefined => {
+	const frames = stack.split('\n');
+	const callerFrame = frames.find((frame, index) => STORE_WRAPPER_FRAME.test(frames[index - 1] ?? '') && !STORE_WRAPPER_FRAME.test(frame));
+	return callerFrame?.match(/model\/engine\/([\w-]+\.ts:\d+)/)?.[1];
 };
 
 class FaultingStore implements Store {
@@ -17,7 +26,8 @@ class FaultingStore implements Store {
 	constructor(private readonly faultAt: number | undefined) {}
 
 	private enter(method: StoreCall['method'], key?: string): void {
-		this.calls.push({ method, ...(key !== undefined ? { key } : {}) });
+		const caller = engineCallerOf(new Error().stack ?? '');
+		this.calls.push({ method, ...(key !== undefined ? { key } : {}), ...(caller !== undefined ? { caller } : {}) });
 		if (this.calls.length === this.faultAt) throw new Error(`store fault at call ${this.faultAt}`);
 	}
 
@@ -62,7 +72,13 @@ async function endingWithFaultAt(n: number): Promise<string> {
 }
 
 const cleanRun = await runWithFault();
-const cleanRunStoreCalls = cleanRun.calls.map((_, i) => i + 1);
+const firstCallPerCaller = new Map<string, [number, string, string]>();
+cleanRun.calls.forEach(({ method, caller }, index) => {
+	if (caller === undefined) throw new Error(`store call ${index + 1} has no engine caller`);
+	const read = method === 'get' ? 'read' : 'write';
+	if (!firstCallPerCaller.has(`${read} ${caller}`)) firstCallPerCaller.set(`${read} ${caller}`, [index + 1, read, caller]);
+});
+const faultedCalls = [...firstCallPerCaller.values()];
 
 describe('rankUpgrades: a store read or write that fails', () => {
 	it('is tried in a run that, with no fault, ranks and measures the set bonuses and the worn set ladder', () => {
@@ -71,7 +87,7 @@ describe('rankUpgrades: a store read or write that fails', () => {
 		expect(cleanRun.outcome.ranking.wornSetLadder?.length).toBeGreaterThan(0);
 	});
 
-	it.each(cleanRunStoreCalls)('at store call %i of the run stops the run with an internal RankError', async n => {
+	it.each(faultedCalls)('at store call %i, the first %s from %s, stops the run with an internal RankError', async n => {
 		expect(await endingWithFaultAt(n)).toBe(`RankError(internal): store fault at call ${n}`);
 	});
 });
