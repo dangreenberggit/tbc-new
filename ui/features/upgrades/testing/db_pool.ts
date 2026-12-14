@@ -14,7 +14,7 @@ import type { PoolEntry } from '../model/engine/pool';
 import type { SpecId } from '../model/engine/types';
 import { type PresetGearSet, selectPool } from '../model/pool_source';
 import presetsFixture from '../model/pool_source.presets.fixture.json';
-import { specIdFor } from '../model/spec_id';
+import { protoSpecFor, specIdFor } from '../model/spec_id';
 import { indexExchange, itemSourcesFromDb, type SourceDb, type TierExchange } from '../utils/item_sources';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -38,17 +38,12 @@ export const testSourcesOf = (item: UIItem) => itemSourcesFromDb(item, TEST_SOUR
 
 export const TEST_PRESETS = (presetsFixture as { specs: Record<string, PresetGearSet[]> }).specs;
 
-export const PROTO_SPEC_BY_SPEC_ID = Object.fromEntries(
-	Object.values(Spec)
-		.filter((spec): spec is Spec => typeof spec === 'number')
-		.flatMap(spec => {
-			const specId = specIdFor(spec);
-			return specId ? [[specId, spec] as const] : [];
-		}),
-) as Record<SpecId, Spec>;
+export const RANKED_SPEC_IDS: readonly SpecId[] = Object.values(Spec)
+	.filter((spec): spec is Spec => typeof spec === 'number')
+	.flatMap(spec => specIdFor(spec) ?? []);
 
 const canEquipFor = (spec: SpecId) => {
-	const playerSpec = PlayerSpecs.fromProto(PROTO_SPEC_BY_SPEC_ID[spec]);
+	const playerSpec = PlayerSpecs.fromProto(protoSpecFor(spec));
 	return (item: UIItem) => canEquipItem(item, playerSpec, undefined);
 };
 
@@ -58,7 +53,7 @@ export const dbPoolFor = (spec: SpecId, phase: number): PoolEntry[] =>
 export const dbPoolHost = (spec: SpecId) =>
 	({
 		sim: { db: { getAllItems: () => TEST_DB.items, ...TEST_SOURCE_DB } },
-		player: { getPlayerSpec: () => PlayerSpecs.fromProto(PROTO_SPEC_BY_SPEC_ID[spec]), getGear: () => ({ getEquippedItems: () => [] }) },
+		player: { getPlayerSpec: () => PlayerSpecs.fromProto(protoSpecFor(spec)), getGear: () => ({ getEquippedItems: () => [] }) },
 		individualConfig: {
 			presets: {
 				gear: TEST_PRESETS[spec]!.map(p => ({

@@ -1,5 +1,7 @@
 import { HandType } from '@generated/proto/common';
+import { PlayerSpecs } from '@sim/player/specs';
 
+import { protoSpecFor } from '../spec_id';
 import { getItem } from './items';
 import type { SimOrderName } from './slots';
 import type { SpecId } from './types';
@@ -72,8 +74,6 @@ export function sourceMatchesBoss(source: ItemSource, boss: string, zone: string
 
 export type SimSlotName = SimOrderName;
 
-export const DUAL_WIELD_SPECS: ReadonlySet<SpecId> = new Set<SpecId>(['rogue', 'enh', 'warrior', 'hunter']);
-
 function itemFitsSimSlot(itemId: number, slotName: SimSlotName): boolean {
 	if (slotName !== 'mainhand' && slotName !== 'offhand') return true;
 	const handType = getItem(itemId)?.handType;
@@ -95,7 +95,7 @@ export function simSlotsForPoolSlot(slot: ItemSlot, spec?: SpecId, itemId?: numb
 				if (itemId !== undefined && getItem(itemId)?.handType === HandType.HandTypeOffHand) {
 					return ['offhand'];
 				}
-				return spec !== undefined && DUAL_WIELD_SPECS.has(spec) ? ['mainhand', 'offhand'] : ['mainhand'];
+				return spec !== undefined && PlayerSpecs.fromProto(protoSpecFor(spec)).canDualWield ? ['mainhand', 'offhand'] : ['mainhand'];
 			default:
 				return [slot];
 		}

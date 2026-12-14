@@ -174,7 +174,7 @@ describe('ViewToggles', () => {
 	describe('on a touch screen, a line that says the marks can be tapped', () => {
 		const HINT = 'Tap a question mark on this tab to see more detail.';
 
-		it('reads the approved text, before the view options', () => {
+		it('gives its text before the view options', () => {
 			vi.mocked(hasTouch).mockReturnValue(true);
 			const { getByTestId } = render(<ViewToggles offered={BOTH} toggles={NO_VIEW_TOGGLES} rankedPhase={3} onChange={vi.fn()} sources={NO_SOURCES} />);
 			const hint = getByTestId('upgrades-tap-hint');

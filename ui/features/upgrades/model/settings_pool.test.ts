@@ -92,7 +92,7 @@ describe('sourceKeysInPool', () => {
 		expect([...raids, ...other].map(o => o.key)).toEqual(sourceKeysInPool(POOL));
 	});
 
-	it('offers every zone an entry matches, each zone that is some entry’s first in its old place', () => {
+	it('offers every zone an entry matches: each entry’s first zone in pool order, then any zone only a later source names, then sources with no zone', () => {
 		expect(sourceKeysInPool(TWO_ZONE_POOL)).toEqual(['Hyjal Summit', 'Tempest Keep', "Zul'Aman", 'Badge vendor']);
 		expect(sourceOptions(TWO_ZONE_POOL).raids).toEqual([
 			{ key: 'Hyjal Summit', count: 1 },
@@ -207,7 +207,7 @@ describe('gearSetOptions over presets that share a phase and a name', () => {
 		expect(selection.selectedGearSets.map(o => o.itemIds)).toEqual([[3]]);
 	});
 
-	it('restores a saved pick of an ungrouped preset by its old key', () => {
+	it('restores a saved pick of an ungrouped preset by its key, which has no group part', () => {
 		const offer = settingsOffer({ pool: POOL, presets: [{ name: 'P3', phase: 3, gear: gear(1, 3) }], savedGearSets: [], bisTagPhase: 3 });
 		expect(gearSetSelection(offer, ['preset:3:P3'], 3).selectedKeys).toEqual(['preset:3:P3']);
 	});
@@ -289,7 +289,7 @@ describe('badges on a page whose sets sit under more than one heading', () => {
 		expect(rowBadges(sharedId, furyBis).map(tag => tag.label)).toEqual(['P3 BIS (Fury)', 'P4 BIS (Fury)']);
 	});
 
-	it('keeps today’s badges on ret’s page, whose sets sit under no heading', () => {
+	it('labels ret’s badges by set name alone, since its sets sit under no heading', () => {
 		const { bisHeadingsOf, labelsOf } = pageAt('ret', 4);
 		expect(labelsOf(32235)).toEqual(['P3', 'Bulwark']);
 		expect(bisHeadingsOf(32235)).toEqual([]);

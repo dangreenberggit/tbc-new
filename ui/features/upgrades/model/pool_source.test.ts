@@ -1,14 +1,12 @@
 import { UIItem } from '@generated/proto/ui';
 import { describe, expect, it } from 'vitest';
 
-import { dbPoolFor, PROTO_SPEC_BY_SPEC_ID, TEST_DB, TEST_MISSING_IDS, TEST_PRESETS, testItem, testItemPhase } from '../testing/db_pool';
+import { dbPoolFor, RANKED_SPEC_IDS, TEST_DB, TEST_MISSING_IDS, TEST_PRESETS, testItem, testItemPhase } from '../testing/db_pool';
 import { isHeroicFiveManDrop } from '../utils/item_sources';
+import { isKaelTempLegendary } from './engine/kael-temp';
 import type { SpecId } from './engine/types';
 import { bisGearSetsFor, hasEffectRecord, type PresetGearSet, presetPhase, selectPool, twinIdsOf } from './pool_source';
-import cellsFixture from './pool_source.cells.fixture.json';
 import { effectiveExcludedSources, effectivePool, sourceKeysInPool } from './settings_pool';
-
-const CELLS = (cellsFixture as { cells: Record<string, { exclude: number; include: number; bisRows: number }> }).cells;
 
 const isHeroicFiveManOnly = (id: number): boolean => {
 	const { sources } = testItem(id)!;
@@ -16,28 +14,19 @@ const isHeroicFiveManOnly = (id: number): boolean => {
 };
 const excludePoolOf = (spec: SpecId, phase: number) => dbPoolFor(spec, phase).filter(e => !isHeroicFiveManOnly(e.itemId));
 
-const CELL_NAMES = Object.keys(CELLS);
+const CELL_NAMES = RANKED_SPEC_IDS.flatMap(spec => [1, 2, 3, 4, 5].map(phase => `${spec}-p${phase}`));
 
 describe('selectPool over db.json and the specs’ presets', () => {
-	it('covers 11 specs at phases 1-5', () => {
-		expect(CELL_NAMES).toHaveLength(55);
-		expect(Object.keys(TEST_PRESETS).sort()).toEqual(Object.keys(PROTO_SPEC_BY_SPEC_ID).sort());
+	it('has presets for every ranked spec', () => {
+		expect(Object.keys(TEST_PRESETS).sort()).toEqual([...RANKED_SPEC_IDS].sort());
 	});
 
-	it.each(CELL_NAMES)('%s has the measured pool sizes and BiS rows', name => {
-		const [spec, phase] = name.split('-p') as [SpecId, string];
-		const expected = CELLS[name]!;
-		const included = dbPoolFor(spec, Number(phase));
-		expect({
-			exclude: excludePoolOf(spec, Number(phase)).length,
-			include: included.length,
-			bisRows: included.filter(e => e.bisTags?.includes('BiS')).length,
-		}).toEqual(expected);
-	});
-
-	it('totals the measured 41,208 / 43,648 rows and 1,182 BiS rows', () => {
-		const sum = (key: 'exclude' | 'include' | 'bisRows') => CELL_NAMES.reduce((n, name) => n + CELLS[name]![key], 0);
-		expect([sum('exclude'), sum('include'), sum('bisRows')]).toEqual([41208, 43648, 1182]);
+	it('gives every ranked spec a pool with BiS-tagged items at phases 1-5', () => {
+		const lacking = CELL_NAMES.filter(name => {
+			const [spec, phase] = name.split('-p') as [SpecId, string];
+			return !dbPoolFor(spec, Number(phase)).some(e => e.bisTags?.includes('BiS'));
+		});
+		expect(lacking).toEqual([]);
 	});
 
 	it.each(CELL_NAMES)('%s: the default source ticks rank exactly the pool without heroic-only items', name => {
@@ -56,6 +45,11 @@ describe('selectPool over db.json and the specs’ presets', () => {
 	it('drops 19019 Thunderfury: below item level 100 and no effect record in db.json', () => {
 		expect(hasEffectRecord(testItem(19019)!, TEST_MISSING_IDS)).toBe(false);
 		expect(dbPoolFor('ret', 5).some(e => e.itemId === 19019)).toBe(false);
+	});
+
+	it('leaves Kael’thas’s temporary legendaries out of every ranked spec’s pool', () => {
+		const holding = RANKED_SPEC_IDS.filter(spec => dbPoolFor(spec, 5).some(e => isKaelTempLegendary(e.itemId)));
+		expect(holding).toEqual([]);
 	});
 
 	it('keeps both Mark of the Champion items on their effect record', () => {

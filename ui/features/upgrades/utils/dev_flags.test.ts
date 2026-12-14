@@ -50,7 +50,7 @@ describe('DEV_FLAGS', () => {
 		expect(fresh.DEV_FLAGS).toEqual({ cap: 40, dev: true });
 	});
 
-	it('reads the page query in the gate harness build', async () => {
+	it('reads the page query in a build with VITE_TBC_TAB_FIXTURES set to 1', async () => {
 		const fresh = await importWith(false, '1');
 		expect(fresh.FIXTURES_ENABLED).toBe(true);
 		expect(fresh.DEV_FLAGS).toEqual({ cap: 40, dev: true });

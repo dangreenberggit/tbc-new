@@ -133,7 +133,7 @@ describe('sourceDetail', () => {
 		expect(sourceDetail({ kind: 'raid', zone: 'Magisters’ Terrace', boss: 'Kael’thas Sunstrider' })).toBe('Magisters’ Terrace · Kael’thas Sunstrider');
 	});
 
-	it('names a badge, crafted, world or unrecorded source by its kind alone, as before', () => {
+	it('names a badge, crafted, world or unrecorded source by its kind alone', () => {
 		expect(sourceDetail({ kind: 'badge', cost: 75 })).toBe('Badge vendor');
 		expect(sourceDetail({ kind: 'crafted', profession: 'Blacksmithing' })).toBe('Crafted');
 		expect(sourceDetail({ kind: 'world' })).toBe('World drop');

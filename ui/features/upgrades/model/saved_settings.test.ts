@@ -50,7 +50,7 @@ describe('openSavedUpgradesStore', () => {
 		expect(openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY).getState().hiddenSources).toEqual(['Black Temple', 'Crafted']);
 	});
 
-	it('restores an entry saved before the source filter was, with every source shown', () => {
+	it('restores an entry with no source filter, with every source shown', () => {
 		const raw = JSON.stringify({ version: SAVED_VERSION, settings: { iterations: 5000 }, view: { onlyBis: true }, exportFlavour: 'gear' });
 		const state = openSavedUpgradesStore(INITIAL_SETTINGS, memoryStorage({ [KEY]: raw }), KEY).getState();
 		expect(state.hiddenSources).toEqual([]);
@@ -70,14 +70,14 @@ describe('openSavedUpgradesStore', () => {
 		expect(openSavedUpgradesStore(INITIAL_SETTINGS, storage, KEY).getState().exportFlavour).toBe('gear');
 	});
 
-	it('restores token for an entry saved before the export choice was', () => {
+	it('restores token for an entry with no export choice', () => {
 		const raw = JSON.stringify({ version: SAVED_VERSION, settings: { iterations: 5000 }, view: { onlyBis: true } });
 		const state = openSavedUpgradesStore(INITIAL_SETTINGS, memoryStorage({ [KEY]: raw }), KEY).getState();
 		expect(state.exportFlavour).toBe('token');
 		expect(state.view.onlyBis).toBe(true);
 	});
 
-	it('restores an entry saved before the view toggles were, with the toggles off', () => {
+	it('restores an entry with no view toggles, with the toggles off', () => {
 		const raw = JSON.stringify({ version: SAVED_VERSION, settings: { iterations: 5000 }, sort: [{ id: 'slot', desc: true }] });
 		const state = openSavedUpgradesStore(INITIAL_SETTINGS, memoryStorage({ [KEY]: raw }), KEY).getState();
 		expect(state.settings.iterations).toBe(5000);

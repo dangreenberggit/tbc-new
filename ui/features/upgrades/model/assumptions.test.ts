@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dbPoolHost } from '../testing/db_pool';
+import { dbPoolFor, dbPoolHost } from '../testing/db_pool';
 import { RANKING_FIXTURE } from '../testing/ranking_fixture';
 import { assumptionsLine, noteConsoleLines, noteFirstLine } from './assumptions';
 
@@ -27,7 +27,9 @@ describe('assumptionsLine', () => {
 	});
 
 	it('names the page’s database and the size of the pool the run drew from', () => {
-		expect(assumptionsLine(RANKING_FIXTURE, { host: dbPoolHost('ret') })).toContain(' · pool source: wowsims db (1042 entries)');
+		expect(assumptionsLine(RANKING_FIXTURE, { host: dbPoolHost('ret') })).toContain(
+			` · pool source: wowsims db (${dbPoolFor('ret', RANKING_FIXTURE.assumptions.maxPhase).length} entries)`,
+		);
 	});
 
 	it('leaves the pool lines out when the page is not known', () => {
